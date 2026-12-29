@@ -17,7 +17,7 @@ El Tablero SHALL mostrar un bloque "Resumen KPI" con 5 tarjetas (Ganancia Neta, 
 - **THEN** cada tarjeta muestra un valor calculado por el backend (RPC), no un valor estático
 
 ### Requirement: Cálculo mensual de los KPIs con scope por cuenta
-El sistema SHALL calcular los KPIs del período activo (mes en curso por defecto) agregando únicamente datos de la cuenta del usuario (`account_id`), sumando el total de cada línea (`COALESCE(total, amount)`). Las notas de crédito del período (`customer_account_movements.movement_type = 'credit_note'`, imputadas por `created_at`) SHALL restarse del ingreso del período (RN-D1).
+El sistema SHALL calcular los KPIs del período activo (mes en curso por defecto) agregando únicamente datos de la cuenta del usuario (`account_id`), sumando el total de cada línea (`COALESCE(total, amount)`). Las notas de crédito del período (`customer_account_movements.movement_type = 'credit_note'` sin la marca `is_compensation`, imputadas por `created_at`) SHALL restarse del ingreso del período (RN-D1). Las compensaciones que registran la edición y el borrado de una venta a crédito NOT SHALL restarse.
 
 Cuando el Tablero tiene una sucursal seleccionada, el filtro SHALL aplicarse a todos los términos atribuibles: ventas, gastos, compras, notas de crédito (por la sucursal de su documento origen) y stock sin rotación. El stock sin rotación SHALL calcularse por sucursal sobre `branch_stock` —no sobre el stock agregado de todas las sucursales— valorizando `SUM(cantidad de la sucursal × costo)` y contando productos distintos, y SHALL excluir los productos soft-deleted además de los `untracked` y `variant_only`. Un producto cuenta como "sin rotación" en una sucursal cuando no tuvo ventas en el período en esa sucursal; las ventas legacy sin sucursal asignada cuentan como rotación en cualquier sucursal (fail-open), porque son evidencia real de movimiento cuya sucursal no quedó registrada.
 
@@ -68,8 +68,13 @@ El costo del catálogo es un dato **opcional** (capability `product-cost`). Un p
 - **WHEN** un usuario consulta los KPIs
 - **THEN** el resultado NUNCA incluye datos de otra cuenta, aunque se manipulen los parámetros de la llamada
 
+#### Scenario: «Ventas del mes» coincide con el listado de ventas del mismo mes
+- **GIVEN** un mes con ventas a crédito que fueron editadas o borradas, sin devoluciones reales
+- **WHEN** se compara «Ventas del mes» con el total del listado de ventas filtrado al mismo mes
+- **THEN** los dos importes son iguales
+
 ### Requirement: Métricas de ingreso devengado y percibido en el resumen KPI
-El RPC `rpc_dashboard_kpi_summary` SHALL devolver, además de los KPIs existentes, cuatro columnas nuevas (RN-D3): `invoiced_revenue` y `prev_invoiced_revenue` (devengado = Σ `COALESCE(total, amount)` de ventas del período − Σ NC del período) y `collected_revenue` y `prev_collected_revenue` (percibido = devengado − Σ cargos a cta cte del período + Σ `payments_received` del período). Los parámetros de entrada del RPC NO cambian; la extensión de `RETURNS TABLE` se aplica vía `DROP FUNCTION` + `CREATE` en la misma migración (D4). La tarjeta Ganancia Neta del Tablero SHALL mostrar una línea secundaria "Cobrado: $X" únicamente cuando `collected_revenue ≠ invoiced_revenue`.
+El RPC `rpc_dashboard_kpi_summary` SHALL devolver, además de los KPIs existentes, cuatro columnas nuevas (RN-D3): `invoiced_revenue` y `prev_invoiced_revenue` (devengado = Σ `COALESCE(total, amount)` de ventas del período − Σ NC del período) y `collected_revenue` y `prev_collected_revenue` (percibido = devengado − Σ cargos netos a cta cte del período, es decir, descontadas sus compensaciones (RN-D3), + Σ `payments_received` del período). Los parámetros de entrada del RPC NO cambian; la extensión de `RETURNS TABLE` se aplica vía `DROP FUNCTION` + `CREATE` en la misma migración (D4). La tarjeta Ganancia Neta del Tablero SHALL mostrar una línea secundaria "Cobrado: $X" únicamente cuando `collected_revenue ≠ invoiced_revenue`.
 
 Con una sucursal seleccionada, el percibido no es computable (los cobros no son atribuibles a una sucursal, RN-D3): `collected_revenue` y `prev_collected_revenue` SHALL ser `NULL` y la línea secundaria "Cobrado" no SHALL mostrarse, sin que aparezca un cero falso en su lugar.
 
@@ -100,6 +105,11 @@ Con una sucursal seleccionada, el percibido no es computable (los cobros no son 
 - **GIVEN** un frontend desplegado antes de esta migración
 - **WHEN** llama a `rpc_dashboard_kpi_summary` con los mismos parámetros de siempre
 - **THEN** recibe las columnas previas intactas (las nuevas se ignoran sin error)
+
+#### Scenario: La línea «Cobrado» no se distorsiona al corregir una venta a crédito
+- **GIVEN** un mes con una venta al contado de $500 y una venta a crédito de $1.000 sin cobrar
+- **WHEN** la venta a crédito se edita a $1.200
+- **THEN** la tarjeta muestra «Cobrado: $500»
 
 ### Requirement: Badge de variación contra el mes anterior
 Cada tarjeta SHALL mostrar un badge de variación comparando el valor del período contra el mismo KPI del mes anterior, con color según la polaridad del KPI.
@@ -301,4 +311,12 @@ La tarjeta «Resumen IA del día» SHALL mostrar el texto que genera la Edge Fun
 #### Scenario: Regenerar pide uno nuevo
 - **WHEN** el usuario toca «Regenerar»
 - **THEN** se invoca `ai-resumen` una vez y la tarjeta muestra el texto nuevo
+
+### Requirement: Las explicaciones de los KPI distinguen una devolución de una corrección
+Las explicaciones de «Ventas del mes», «Ganancia Neta» y «Ganancia neta del mes» SHALL decir, entre lo que el número no incluye, que editar o borrar una venta a cuenta corriente no cuenta como devolución: el número toma la venta como quedó. La redacción SHALL ser en lenguaje llano y SHALL conservar que las devoluciones (notas de crédito) sí se descuentan.
+
+#### Scenario: El diálogo de «Ventas del mes» aclara las correcciones
+- **WHEN** el usuario abre el origen de «Ventas del mes»
+- **THEN** el diálogo dice que se descuentan las devoluciones
+- **AND** entre lo que no incluye dice que editar o borrar una venta a cuenta corriente no cuenta como devolución
 

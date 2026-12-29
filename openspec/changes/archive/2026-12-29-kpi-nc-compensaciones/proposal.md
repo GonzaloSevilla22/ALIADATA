@@ -35,7 +35,7 @@ Ninguna.
 
 ## Impact
 
-- **Base de datos**: migración `20261096000001_kpi_nc_compensaciones.sql` (o el siguiente número libre). Dos columnas y dos CHECK; `CREATE OR REPLACE` de cuatro funciones: `_pay_reverse_party_charge`, `reporting_credit_notes_in_window`, `rpc_period_comparison` y `rpc_dashboard_kpi_summary`.
+- **Base de datos**: migración `20261097000001_kpi_nc_compensaciones.sql` (o el siguiente número libre). Dos columnas y dos CHECK; `CREATE OR REPLACE` de cuatro funciones: `_pay_reverse_party_charge`, `reporting_credit_notes_in_window`, `rpc_period_comparison` y `rpc_dashboard_kpi_summary`.
 - **CI**: gate SQL nuevo y paso de reaplicación en `KPI_Validation.yml`.
 - **Frontend**: `lib/dashboard-kpi-explanations.ts`, su test y `lib/database.types.ts`.
 - **Backend y Edge Functions**: sin cambios.
