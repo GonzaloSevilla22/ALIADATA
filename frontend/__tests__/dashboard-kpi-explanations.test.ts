@@ -79,6 +79,19 @@ describe("KPI_EXPLANATIONS — fidelidad con la definición vigente de cada RPC"
     }
   })
 
+  it.each(["month_sales", "net_profit", "month_net_profit"] as const)(
+    "%s: editar o borrar una venta a cuenta corriente no cuenta como devolución (kpi-nc-compensaciones)",
+    (id) => {
+      const excludes = KPI_EXPLANATIONS[id].excludes.join(" ")
+      expect(excludes).toMatch(/cuenta corriente que editaste o borraste: no cuentan como devolución/i)
+      expect(excludes).toMatch(/la venta suma como quedó/i)
+    },
+  )
+
+  it("Ventas del mes sigue diciendo que se descuentan las devoluciones", () => {
+    expect(KPI_EXPLANATIONS.month_sales.what).toContain("descontadas las devoluciones")
+  })
+
   it("Gastos del mes aclara que no incluye compras", () => {
     expect(KPI_EXPLANATIONS.month_expenses.excludes.join(" ").toLowerCase()).toContain("compras")
   })

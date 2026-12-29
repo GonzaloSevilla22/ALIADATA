@@ -143,6 +143,12 @@ La tanda A deja la base, la Edge Function `ai-copilot` y las evals listas, **sin
 - [ ] Mirá el contador de arriba («Te quedan N consultas este mes») antes y después de preguntar. **Qué esperar**: baja de N a N-1 por cada pregunta contestada. Si llegás a 0, el campo se bloquea y dice cuándo se renuevan.
 - [ ] Tocá **«Nueva conversación»**. **Qué esperar**: la conversación se limpia, lo anterior queda arriba en «Conversaciones anteriores» y una pregunta de seguimiento («¿y el mes pasado?») ya no arrastra el contexto viejo.
 
+## 13. `kpi-nc-compensaciones` — humo real (DB + textos del Tablero; propose #710, apply en su PR)
+Cuando el PR esté mergeado y desplegado:
+
+- [ ] **«Ventas del mes» coincide con `/ventas`**: filtrá `/ventas` al mes en curso y compará el total con la tarjeta «Ventas del mes» del Tablero (sin sucursal elegida). Tienen que coincidir.
+- [ ] **Editar una venta a crédito**: creá una venta de prueba a cuenta corriente, anotá la tarjeta, editá el importe y volvé al Tablero. Se tiene que mover **sólo por la diferencia**. Después borrala: tiene que volver al valor inicial.
+
 ## Registro de la corrida autónoma del 2026-11-04 (lo que hizo el agente)
 
 Se completa a medida que se mergea cada PR. Orden pactado: changes de a uno, siempre con la opción recomendada en cada OQ.

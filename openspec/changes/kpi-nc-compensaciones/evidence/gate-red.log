@@ -1,0 +1,34 @@
+BEGIN
+CREATE TABLE
+CREATE FUNCTION
+CREATE FUNCTION
+CREATE FUNCTION
+CREATE FUNCTION
+CREATE FUNCTION
+CREATE FUNCTION
+CREATE FUNCTION
+CREATE FUNCTION
+CREATE FUNCTION
+CREATE FUNCTION
+CREATE FUNCTION
+CREATE FUNCTION
+CREATE FUNCTION
+CREATE FUNCTION
+CREATE FUNCTION
+CREATE FUNCTION
+CREATE FUNCTION
+CREATE FUNCTION
+CREATE FUNCTION
+CREATE FUNCTION
+CREATE FUNCTION
+psql:supabase/tests/test_kpi_nc_compensaciones.sql:167: NOTICE:  send_email_log_webhook: Vault secrets not configured (send_email_webhook_secret / edge_functions_base_url) â€” skipping HTTP call for email_logs.id=6e4e230f-d537-4023-ae31-9269ea9c8f45
+psql:supabase/tests/test_kpi_nc_compensaciones.sql:167: NOTICE:  send_email_log_webhook: Vault secrets not configured (send_email_webhook_secret / edge_functions_base_url) â€” skipping HTTP call for email_logs.id=ed11a392-3d7b-42c0-8672-a79eb717e349
+DO
+SAVEPOINT
+psql:supabase/tests/test_kpi_nc_compensaciones.sql:190: ERROR:  GATE KPI-NC FAILED [2.2 editada diario]: esperaba <1200.00> y dio <200.00>
+CONTEXT:  PL/pgSQL function pg_temp_63.eq(text,text,text) line 4 at RAISE
+SQL statement "SELECT pg_temp.eq(p_label || ' diario', v_got, v_want)"
+PL/pgSQL function pg_temp_63.rev(text,numeric,uuid) line 6 at PERFORM
+SQL statement "SELECT pg_temp.rev('2.2 editada', 1200)"
+PL/pgSQL function inline_code_block line 7 at PERFORM
+run_gate_strict: psql terminó con código 3
