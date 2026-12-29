@@ -5,9 +5,11 @@
  * Los textos están redactados contra los cuerpos VIVOS de las RPC que calculan
  * cada tarjeta, leídos con `pg_get_functiondef` en prod el 2026-11-06. Si una
  * de esas funciones cambia, hay un texto acá que revisar. md5 del cuerpo vivo
- * (sin CR) al momento de escribir el catálogo:
+ * (sin CR) al momento de escribir el catálogo (`rpc_dashboard_kpi_summary`:
+ * actualizado el 2026-12-29 con el cuerpo de la migración
+ * 20261097000001_kpi_nc_compensaciones):
  *
- *   rpc_dashboard_kpi_summary     3947671c25c1706fb255cbfc66454eef
+ *   rpc_dashboard_kpi_summary     16880ecc5ca9b9fcc88c7dc3a3518be2
  *   rpc_dashboard_channel_margin  7ddc661b4e1fa3fb7fb31ade4eceb308
  *   get_dashboard_financials      b32ce1c01a224e4eb86cb21c29f42f78
  *   get_dashboard_critical_stock  055c8d84499cfc75a53520e2ada3f6c3
@@ -63,6 +65,10 @@ export interface KpiExplanation {
     | "get_dashboard_critical_stock"
 }
 
+/** kpi-nc-compensaciones: corregir una venta a crédito no es una devolución. */
+const CORRECCIONES_NO_SON_DEVOLUCION =
+  "Ventas a cuenta corriente que editaste o borraste: no cuentan como devolución. La venta suma como quedó."
+
 export const KPI_EXPLANATIONS: Record<DashboardKpiId, KpiExplanation> = {
   net_profit: {
     title: "Ganancia Neta",
@@ -74,6 +80,7 @@ export const KPI_EXPLANATIONS: Record<DashboardKpiId, KpiExplanation> = {
       "Lo cobrado o no cobrado: una venta a cuenta corriente cuenta el día que se vende.",
       "Presupuestos y remitos.",
       "El costo de la mercadería vendida: lo que se resta es lo que compraste en el mes, no el costo de lo que vendiste.",
+      CORRECCIONES_NO_SON_DEVOLUCION,
     ],
     notes: [
       "Si aparece «Cobrado: $X», es lo que entró de verdad: ventas − ventas a cuenta corriente + cobros recibidos. No se calcula con una sucursal elegida, porque los cobros no tienen sucursal.",
@@ -164,6 +171,7 @@ export const KPI_EXPLANATIONS: Record<DashboardKpiId, KpiExplanation> = {
     excludes: [
       "Presupuestos y remitos sin facturar.",
       "Cobros de cuenta corriente: la venta a crédito cuenta el día que se vende, no cuando se cobra.",
+      CORRECCIONES_NO_SON_DEVOLUCION,
     ],
     link: { href: "/ventas", label: "Ventas" },
     technicalSource: "get_dashboard_financials",
@@ -194,6 +202,7 @@ export const KPI_EXPLANATIONS: Record<DashboardKpiId, KpiExplanation> = {
     excludes: [
       "Cobranzas pendientes.",
       "El costo de lo vendido: se resta lo comprado en el mes.",
+      CORRECCIONES_NO_SON_DEVOLUCION,
     ],
     link: { href: "/reportes/comparativo", label: "Reporte comparativo" },
     technicalSource: "get_dashboard_financials",

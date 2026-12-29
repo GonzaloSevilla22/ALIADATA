@@ -1730,6 +1730,7 @@ export type Database = {
           customer_account_id: string
           due_date: string | null
           id: string
+          is_compensation: boolean
           movement_type: string
           reference_id: string | null
         }
@@ -1742,6 +1743,7 @@ export type Database = {
           customer_account_id: string
           due_date?: string | null
           id?: string
+          is_compensation?: boolean
           movement_type: string
           reference_id?: string | null
         }
@@ -1754,6 +1756,7 @@ export type Database = {
           customer_account_id?: string
           due_date?: string | null
           id?: string
+          is_compensation?: boolean
           movement_type?: string
           reference_id?: string | null
         }
@@ -4634,6 +4637,7 @@ export type Database = {
           created_by: string
           due_date: string | null
           id: string
+          is_compensation: boolean
           movement_type: string
           reference_id: string | null
           supplier_account_id: string
@@ -4646,6 +4650,7 @@ export type Database = {
           created_by: string
           due_date?: string | null
           id?: string
+          is_compensation?: boolean
           movement_type: string
           reference_id?: string | null
           supplier_account_id: string
@@ -4658,6 +4663,7 @@ export type Database = {
           created_by?: string
           due_date?: string | null
           id?: string
+          is_compensation?: boolean
           movement_type?: string
           reference_id?: string | null
           supplier_account_id?: string
