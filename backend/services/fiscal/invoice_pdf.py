@@ -151,7 +151,7 @@ class InvoiceLineView:
     quantity: str
     unit_price: str
     subtotal: str
-    # Código del producto (snapshot de la línea); se imprime bajo la descripción.
+    # Código del producto (snapshot de la línea); va en su propia columna, delante de la descripción.
     code: str | None = None
 
 
@@ -477,6 +477,7 @@ _QR_SIZE = 30.0         # mm — muy por encima del mínimo legible por una cám
 _QR_QUIET = 4           # módulos de zona de silencio
 _COLUMNS = (("Descripción", 96.0, "L"), ("Cantidad", 24.0, "R"),
             ("Precio unitario", 33.0, "R"), ("Subtotal", 33.0, "R"))
+_CODE_COLUMN = ("Código", 26.0, "L")
 _ROW_LINE = 4.6
 _HEAD_H = 7.0           # alto de la banda de la cabecera de la tabla
 # Alto de los totales + el bloque del CAE y el QR: van JUNTOS en la última
@@ -680,25 +681,46 @@ def _draw_table_head(pdf: _InvoicePDF) -> None:
     # Un solo relleno de punta a punta: rellenar cada celda por separado deja una línea clara en cada unión
     # (se nota al verlo en pantalla con un acento). Los rótulos van sobre él, con sus bordes superior e inferior.
     pdf.rect(_MARGIN, pdf.get_y(), _WIDTH, _HEAD_H, style="F")
-    for label, width, align in _COLUMNS:
+    for label, width, align in _table_columns(pdf.view):
         pdf.cell(width, _HEAD_H, _latin1(label), border="TB", align=align)
     pdf.ln(_HEAD_H)
     pdf.set_text_color(*_INK)
 
 
+def _has_codes(view: InvoiceView) -> bool:
+    return any(line.code for line in view.lines)
+
+
+def _table_columns(view: InvoiceView) -> tuple[tuple[str, float, str], ...]:
+    """Las columnas del detalle. La del código sólo existe si alguna línea lo tiene (una factura sin
+    códigos conserva la tabla de siempre); su ancho sale del de la descripción."""
+    if not _has_codes(view):
+        return _COLUMNS
+    label, width, align = _COLUMNS[0]
+    return (_CODE_COLUMN, (label, width - _CODE_COLUMN[1], align), *_COLUMNS[1:])
+
+
 def _draw_line(pdf: _InvoicePDF, line: InvoiceLineView) -> None:
-    desc_w = _COLUMNS[0][1]
+    code_w = _CODE_COLUMN[1] if _has_codes(pdf.view) else 0.0
+    desc_w = _COLUMNS[0][1] - code_w
     pdf.set_font("Helvetica", "", 8.5)
-    description = _latin1(f"{line.description}\nCód. {line.code}" if line.code else line.description)
+    description = _latin1(line.description)
+    code = _latin1(line.code or "")
     wrapped = pdf.multi_cell(desc_w - 2, _ROW_LINE, description,
                              dry_run=True, output="LINES")
-    height = _ROW_LINE * max(1, len(wrapped)) + 2
+    code_wrapped = (
+        pdf.multi_cell(code_w - 2, _ROW_LINE, code, dry_run=True, output="LINES") if code_w and code else []
+    )
+    height = _ROW_LINE * max(1, len(wrapped), len(code_wrapped)) + 2
     if pdf.get_y() + height > pdf.page_break_trigger:
         pdf.add_page()
     top = pdf.get_y()
-    pdf.set_xy(_MARGIN + 1, top + 1)
+    if code_w and code:
+        pdf.set_xy(_MARGIN + 1, top + 1)
+        pdf.multi_cell(code_w - 2, _ROW_LINE, code)
+    pdf.set_xy(_MARGIN + code_w + 1, top + 1)
     pdf.multi_cell(desc_w - 2, _ROW_LINE, description)
-    pdf.set_xy(_MARGIN + desc_w, top)
+    pdf.set_xy(_MARGIN + code_w + desc_w, top)
     for text, (_, width, align) in zip(
         (line.quantity, line.unit_price, line.subtotal), _COLUMNS[1:]
     ):

@@ -58,6 +58,7 @@ import { useRestoreFocus } from "@/hooks/ui/use-restore-focus"
 import type { PdfDisposition } from "@/lib/api/document-pdf"
 import { buildDeliveryNoteShareText, deliveryNoteFileName } from "@/lib/delivery-note-share"
 import { describeMissingPrices } from "@/lib/delivery-note-form"
+import { hasLineCodes, lineCode } from "@/lib/document-line-code"
 import {
   DELIVERY_NOTE_TEXTS,
   canceledReason,
@@ -360,6 +361,9 @@ export default function DeliveryNoteDetailPage() {
             <table aria-label="Líneas del remito" className="w-full text-sm">
               <thead>
                 <tr className="border-b border-border text-left">
+                  {hasLineCodes(note.items) && (
+                    <th scope="col" className="px-2 py-3 sm:px-4 font-medium text-muted-foreground">Código</th>
+                  )}
                   <th scope="col" className="px-2 py-3 sm:px-4 font-medium text-muted-foreground">Producto</th>
                   <th scope="col" className="px-2 py-3 sm:px-4 text-right font-medium text-muted-foreground">Cant.</th>
                   <th scope="col" className="px-2 py-3 sm:px-4 text-right font-medium text-muted-foreground">Precio unit.</th>
@@ -369,11 +373,13 @@ export default function DeliveryNoteDetailPage() {
               <tbody>
                 {note.items.map((line) => (
                   <tr key={line.id} className="border-b border-border/50 last:border-b-0">
+                    {hasLineCodes(note.items) && (
+                      <td className="px-2 py-3 sm:px-4 tabular-nums whitespace-nowrap text-muted-foreground">
+                        {lineCode(line) ?? "—"}
+                      </td>
+                    )}
                     <td className="px-2 py-3 sm:px-4 break-words text-foreground">
                       {line.name_snapshot ?? "—"}
-                      {line.sku_snapshot?.trim() && (
-                        <span className="block text-xs text-muted-foreground">Cód. {line.sku_snapshot.trim()}</span>
-                      )}
                       {line.product_deleted && (
                         <span className="block text-[11px] text-muted-foreground">Producto dado de baja</span>
                       )}

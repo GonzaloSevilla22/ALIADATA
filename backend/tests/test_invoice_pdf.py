@@ -1128,7 +1128,7 @@ class TestCodigoDelProductoEnElDetalle:
     def test_sin_codigo_la_linea_no_lleva_ninguno(self, extra):
         assert _view(lines=({**LINE, **extra},)).lines[0].code is None
 
-    def test_el_pdf_imprime_cada_codigo_bajo_su_descripcion(self):
+    def test_el_pdf_tiene_una_columna_de_codigo_delante_de_la_descripcion(self):
         from backend.services.fiscal.invoice_pdf import render_invoice_pdf
 
         # el detalle tiene que sumar lo autorizado (32.500): 10.000 + 12.500 + 10.000
@@ -1138,21 +1138,23 @@ class TestCodigoDelProductoEnElDetalle:
 
         lines = (
             linea("MARCO PF/ABRIR", "10000.00", sku_snapshot="2216-03"),
-            linea("MARCO PF/ABRIR", "12500.00", sku_snapshot="2216-05"),
+            linea("CONTRAVIDRIO CURVO", "12500.00", sku_snapshot="2230-05"),
             linea("Flete", "10000.00"),
         )
         text, _ = _pdf_text(render_invoice_pdf(_view(lines=lines)))
 
-        assert text.count("Cód.") == 2
-        assert text.index("Cód. 2216-03") < text.index("Cód. 2216-05")
+        assert text.index("Código") < text.index("Descripción")
+        assert text.index("2216-03") < text.index("MARCO PF/ABRIR") < text.index("2230-05")
+        assert text.index("2230-05") < text.index("CONTRAVIDRIO CURVO") < text.index("Flete")
+        assert "Cód." not in text
 
-    def test_sin_codigos_el_pdf_no_imprime_el_rotulo(self):
+    def test_sin_codigos_el_pdf_no_tiene_la_columna(self):
         from backend.services.fiscal.invoice_pdf import render_invoice_pdf
 
         text, _ = _pdf_text(render_invoice_pdf(_view()))
-        assert "Cód." not in text
+        assert "Código" not in text and "Cód." not in text
 
-    def test_muchas_lineas_con_codigo_paginan_sin_perder_ninguna(self):
+    def test_muchas_lineas_con_codigo_repiten_la_columna_en_cada_pagina(self):
         from backend.services.fiscal.invoice_pdf import render_invoice_pdf
 
         lines = [
@@ -1160,7 +1162,17 @@ class TestCodigoDelProductoEnElDetalle:
              "quantity": Decimal("1"), "price": Decimal("650.00"), "subtotal": Decimal("650.00")}
             for i in range(50)
         ]
-        text, pages = _pdf_text(render_invoice_pdf(_view(lines=lines)))
+        pdf = render_invoice_pdf(_view(lines=lines))
+        paginas = [p.extract_text() for p in _pypdf().PdfReader(io.BytesIO(pdf)).pages]
 
-        assert pages >= 2
-        assert all(f"Cód. P-{i:02d}" in text for i in range(50))
+        assert len(paginas) >= 2
+        assert all("Código" in pagina for pagina in paginas)
+        assert all(f"P-{i:02d}" in "\n".join(paginas) for i in range(50))
+
+    def test_un_codigo_largo_no_rompe(self):
+        from backend.services.fiscal.invoice_pdf import render_invoice_pdf
+
+        lines = ({**LINE, "sku_snapshot": "ABCDEFGHIJ-0123456789-KLMNOPQRST"},)
+        text, _ = _pdf_text(render_invoice_pdf(_view(lines=lines)))
+
+        assert "$ 32.500,00" in text

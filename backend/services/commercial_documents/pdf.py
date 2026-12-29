@@ -224,7 +224,8 @@ def _recipient_block(pdf: _CommercialPdf, view: CommercialDocumentView) -> None:
     pdf.set_xy(_MARGIN, bottom + 4)
 
 
-_CODE_LABEL = "Cód."
+_CODE_HEADING = "Código"
+_CODE_WIDTH = 28  # mm: entra un código de ~12 caracteres sin partirse
 
 
 def _lines_table(pdf: _CommercialPdf, view: CommercialDocumentView) -> None:
@@ -237,6 +238,13 @@ def _lines_table(pdf: _CommercialPdf, view: CommercialDocumentView) -> None:
         widths = (140, 34)
         aligns = ("LEFT", "CENTER")
         headings = ("Descripción", "Cant.")
+    # La columna del código sólo existe si alguna línea lo tiene: un catálogo
+    # sin códigos conserva la tabla de siempre. Su ancho sale de la descripción.
+    with_codes = any(line.code for line in view.lines)
+    if with_codes:
+        widths = (_CODE_WIDTH, widths[0] - _CODE_WIDTH, *widths[1:])
+        aligns = ("LEFT", *aligns)
+        headings = (_CODE_HEADING, *headings)
 
     pdf.set_font("Helvetica", "", 10)
     pdf.set_text_color(*palette.ink)
@@ -258,8 +266,9 @@ def _lines_table(pdf: _CommercialPdf, view: CommercialDocumentView) -> None:
             header.cell(pdf_text(text))
         for line in view.lines:
             row = table.row()
-            description = f"{line.description}\n{_CODE_LABEL} {line.code}" if line.code else line.description
-            row.cell(pdf_text(description))
+            if with_codes:
+                row.cell(pdf_text(line.code or ""))
+            row.cell(pdf_text(line.description))
             row.cell(pdf_text(line.quantity_label))
             if view.show_prices:
                 row.cell(_format_unit_price(line.unit_price, _CURRENCY))
