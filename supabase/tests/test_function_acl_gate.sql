@@ -259,6 +259,10 @@ DECLARE
     'public._delivery_note_reverse_held(uuid, uuid, uuid, jsonb, text, text)',
     'public._delivery_note_payload(uuid)',
     'public._branch_pending_delivery_notes(uuid)',
+    -- presupuesto-a-remito (20261096000001): núcleo interno de emisión compartido
+    -- y normalizador de domicilio/notas.
+    'public._delivery_note_issue_sale_core(uuid, uuid, uuid, uuid, text, text, jsonb, jsonb, uuid, uuid)',
+    'public._delivery_note_clean_header(text, text)',
     -- remitos-compra tanda A (20261071000001): el núcleo de rol por sentido
     -- (recibe el account_id y el sentido POR PARÁMETRO) y el núcleo de edición
     -- (reemplaza las líneas de un remito y escribe el ledger de stock en los

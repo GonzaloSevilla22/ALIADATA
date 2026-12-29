@@ -174,6 +174,32 @@ class QuoteRepository(CommercialIssuerMixin, BaseRepository):
         )
         return _jsonb(raw)
 
+    async def convert_to_delivery_note(
+        self,
+        quote_id: str,
+        *,
+        idempotency_key: str,
+        expected_revision: int,
+        branch_id: str,
+        delivery_address: str | None,
+        notes: str | None,
+    ) -> dict:
+        """`rpc_convert_quote_to_delivery_note`: emite el remito de venta con las
+        líneas del presupuesto, descuenta el stock y lo deja `delivered`, en UNA
+        transacción. La RPC resuelve cuenta, rol, estado, versión, sucursal y
+        stock. Devuelve el payload del remito con `replayed`."""
+        raw = await self._conn.fetchval(
+            "SELECT public.rpc_convert_quote_to_delivery_note("
+            "$1::text, $2::uuid, $3::integer, $4::uuid, $5::text, $6::text)",
+            idempotency_key,
+            quote_id,
+            expected_revision,
+            branch_id,
+            delivery_address,
+            notes,
+        )
+        return _jsonb(raw)
+
     async def set_default_validity_days(self, account_id: str, days: int) -> int:
         """`rpc_set_default_quote_validity`: owner/admin de ESA cuenta, rango
         1..365. La cuenta es la misma que lee `get_default_validity_days` (la
@@ -185,20 +211,45 @@ class QuoteRepository(CommercialIssuerMixin, BaseRepository):
     # ── Lecturas (SELECT con account_id explícito) ────────────────────────────
 
     async def get_quote(self, quote_id: str, account_id: str) -> dict | None:
-        """Presupuesto con cliente, líneas (con el símbolo de su unidad) e
-        historial. `None` si no existe O es de otra cuenta: el mismo resultado
+        """Presupuesto con cliente, líneas (con el símbolo de su unidad),
+        historial, su remito vigente y la venta (directa o por el remito). `None` si no existe O es de otra cuenta: el mismo resultado
         en los dos casos, para no revelar si el id existe en otro tenant."""
         header = await self._conn.fetchrow(
             f"""
             SELECT q.*,
                    {_IS_EXPIRED} AS is_expired,
                    c.name AS client_name, c.phone AS client_phone, c.tax_id AS client_tax_id,
-                   (SELECT so.id
-                      FROM public.sales_orders so
-                     WHERE so.source_quote_id = q.id AND so.account_id = q.account_id
-                     ORDER BY so.created_at DESC
-                     LIMIT 1) AS sales_order_id
+                   (c.deleted_at IS NOT NULL) AS client_deleted,
+                   COALESCE(
+                     (SELECT so.id
+                        FROM public.sales_orders so
+                       WHERE so.source_quote_id = q.id AND so.account_id = q.account_id
+                       ORDER BY so.created_at DESC
+                       LIMIT 1),
+                     -- presupuesto-a-remito: la venta nacida de SU remito (una
+                     -- orden cancelada es una venta borrada y no cuenta).
+                     (SELECT so.id
+                        FROM public.sales_orders so
+                        JOIN public.delivery_notes dns
+                          ON dns.id = so.source_delivery_note_id AND dns.account_id = q.account_id
+                       WHERE dns.source_quote_id = q.id AND so.account_id = q.account_id
+                         AND so.status <> 'canceled'
+                       ORDER BY so.created_at DESC
+                       LIMIT 1)) AS sales_order_id,
+                   dnv.id AS delivery_note_id,
+                   dnv.number AS delivery_note_number,
+                   dnv.status AS delivery_note_status,
+                   EXISTS (SELECT 1 FROM public.delivery_notes dna
+                            WHERE dna.source_quote_id = q.id
+                              AND dna.account_id = q.account_id) AS has_delivery_notes
             {_QUOTES_FROM}
+            LEFT JOIN LATERAL (
+                SELECT dn.id, dn.number, dn.status
+                  FROM public.delivery_notes dn
+                 WHERE dn.source_quote_id = q.id AND dn.account_id = q.account_id
+                   AND dn.status <> 'canceled'
+                 LIMIT 1
+            ) dnv ON true
             WHERE q.id = $1::uuid AND q.account_id = $2::uuid
             """,
             quote_id,

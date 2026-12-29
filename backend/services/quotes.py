@@ -27,7 +27,6 @@ el repositorio.
 """
 from __future__ import annotations
 
-import contextlib
 import datetime
 import logging
 import uuid
@@ -36,13 +35,15 @@ from collections.abc import Collection
 import asyncpg
 from fastapi import HTTPException
 
-from backend.core.errors import ProblemHTTPException, problem_from_pg_error
+from backend.core.errors import ProblemHTTPException, pg_errors_as_problems
 from backend.core.guards import require_account_role
 from backend.core.rbac import CAN_CONFIGURE, CAN_QUOTE
 from backend.core.timezone import today_in_argentina
+from backend.repositories.delivery_note_repository import DeliveryNoteRepository
 from backend.repositories.quote_repository import QuoteRepository
 from backend.schemas.quotes import (
     QuoteConvertIn,
+    QuoteDeliveryNoteIn,
     QuoteIn,
     QuoteItemIn,
     QuoteSettingsIn,
@@ -57,6 +58,7 @@ from backend.services.commercial_documents.numbering import (
 )
 from backend.services.commercial_documents.pdf import build_commercial_document_pdf
 from backend.services.commercial_documents.view import build_quote_view
+from backend.services.delivery_notes import reload_delivery_note
 
 logger = logging.getLogger(__name__)
 
@@ -84,16 +86,7 @@ async def _require_capability(conn, auth: dict, capability: Collection[str]) -> 
         raise
 
 
-@contextlib.contextmanager
-def _pg_errors_as_problems():
-    """Traduce los errores de negocio de las RPCs a RFC 7807 en un solo lugar."""
-    try:
-        yield
-    except asyncpg.PostgresError as exc:
-        problem = problem_from_pg_error(exc)
-        if problem is None:
-            raise
-        raise problem from exc
+_pg_errors_as_problems = pg_errors_as_problems
 
 
 def _uid(value: uuid.UUID | None) -> str | None:
@@ -102,7 +95,13 @@ def _uid(value: uuid.UUID | None) -> str | None:
 
 def _present(record: dict) -> dict:
     """Agrega la etiqueta visible del número (`P-00000012`) a un registro."""
-    return {**record, "number_label": format_internal_document_number("quote", record.get("number"))}
+    return {
+        **record,
+        "number_label": format_internal_document_number("quote", record.get("number")),
+        "delivery_note_number_label": format_internal_document_number(
+            "delivery_note_sale", record.get("delivery_note_number")
+        ),
+    }
 
 
 def _serialize_items(items: list[QuoteItemIn]) -> list[dict]:
@@ -262,6 +261,41 @@ async def convert_quote(
         **result,
         "quote_number_label": format_internal_document_number("quote", result.get("quote_number")),
     }
+
+
+async def convert_quote_to_delivery_note(
+    repo: QuoteRepository,
+    delivery_note_repo: DeliveryNoteRepository,
+    auth: dict,
+    account_id: str,
+    quote_id: str,
+    payload: QuoteDeliveryNoteIn,
+    *,
+    conn,
+) -> dict:
+    """Entrega el presupuesto con un remito de venta, atómicamente
+    (`rpc_convert_quote_to_delivery_note`): emite el remito con las líneas y los
+    precios del presupuesto, descuenta el stock una sola vez y deja el
+    presupuesto en `delivered`.
+
+    Guard: `CAN_QUOTE` (la RPC exige además el permiso de emitir remitos). Todo
+    lo demás lo decide la RPC bajo el lock del presupuesto; nada se pre-valida
+    acá. `payload.idempotency_key` ya llega resuelto por el router.
+    """
+    if not payload.idempotency_key:
+        raise ValueError("convert_quote_to_delivery_note: falta la clave de idempotencia resuelta por el router")
+    await _require_capability(conn, auth, CAN_QUOTE)
+    with _pg_errors_as_problems():
+        written = await repo.convert_to_delivery_note(
+            quote_id,
+            idempotency_key=payload.idempotency_key,
+            expected_revision=payload.revision,
+            branch_id=str(payload.branch_id),
+            delivery_address=payload.delivery_address,
+            notes=payload.notes,
+        )
+    record = await reload_delivery_note(delivery_note_repo, written, account_id)
+    return {**record, "replayed": bool(written.get("replayed", False))}
 
 
 # ── Lecturas ──────────────────────────────────────────────────────────────────

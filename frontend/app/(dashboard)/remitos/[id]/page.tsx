@@ -48,6 +48,7 @@ import { ConvertDeliveryNoteDialog } from "@/components/delivery-notes/ConvertDe
 import { ConvertPurchaseDeliveryNoteDialog } from "@/components/delivery-notes/ConvertPurchaseDeliveryNoteDialog"
 import { DELIVERY_NOTE_PAGE_TEXTS } from "@/components/delivery-notes/delivery-note-page-texts"
 import { DeliveryNoteStatusBadge } from "@/components/delivery-notes/DeliveryNoteStatusBadge"
+import { SourceDocumentBadge } from "@/components/ventas/SourceDocumentBadge"
 import { FiscalInvoiceSummary } from "@/components/fiscal/FiscalInvoiceSummary"
 import { DocumentShareMenu } from "@/components/shared/DocumentShareMenu"
 import { DocumentLoadError, DocumentLoading } from "@/components/shared/DocumentPageStates"
@@ -218,6 +219,15 @@ export default function DeliveryNoteDetailPage() {
               </div>
             )}
           </dl>
+          {note.source_quote_id && (
+            <div className="mt-2">
+              <SourceDocumentBadge
+                kind="quote"
+                documentId={note.source_quote_id}
+                documentNumber={note.source_quote_number ?? null}
+              />
+            </div>
+          )}
         </div>
       </div>
 

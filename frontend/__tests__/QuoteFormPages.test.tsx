@@ -206,6 +206,19 @@ describe("/presupuestos/[id]/editar", () => {
     expect(screen.getByRole("link", { name: /ver el presupuesto/i })).toHaveAttribute("href", "/presupuestos/q-1")
   })
 
+  it("un presupuesto con remito vigente no abre el editor: explica y enlaza al remito", () => {
+    mocks.useQuote.mockReturnValue({
+      data: quote({ status: "delivered", delivery_note_id: "dn-7" }),
+      isLoading: false,
+      isError: false,
+    })
+    render(<EditQuotePage />)
+
+    expect(screen.queryByTestId("quote-form")).not.toBeInTheDocument()
+    expect(screen.getByRole("status")).toHaveTextContent(/remito vigente/i)
+    expect(screen.getByRole("link", { name: /ver el remito/i })).toHaveAttribute("href", "/remitos/dn-7")
+  })
+
   it("mientras carga muestra un aviso y no monta el formulario", () => {
     mocks.useQuote.mockReturnValue({ data: undefined, isLoading: true, isError: false })
     render(<EditQuotePage />)

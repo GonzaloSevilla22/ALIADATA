@@ -92,8 +92,8 @@ BEGIN
   SELECT count(*), count(allowed_role) INTO v_total, v_populated
   FROM public.document_status_transitions;
 
-  IF v_total <> 30 OR v_populated <> 22 THEN
-    RAISE EXCEPTION 'GATE FAILED (1): se esperaban 30 filas / 22 pobladas, hay % / %', v_total, v_populated;
+  IF v_total <> 34 OR v_populated <> 24 THEN
+    RAISE EXCEPTION 'GATE FAILED (1): se esperaban 34 filas / 24 pobladas, hay % / %', v_total, v_populated;
   END IF;
 
   SELECT array_agg(document_type || ':' || COALESCE(from_status, 'NULL') || '->' || to_status ORDER BY document_type, from_status NULLS FIRST, to_status)
@@ -117,13 +117,17 @@ BEGIN
     -- enviado. allowed_role NULL (D7) como las otras 3 de fiscal_document —
     -- quien puede editar la venta ya pasó require_role en el service.
     'fiscal_document:pending_cae->voided',
+    -- presupuesto-a-remito (20261096000001): la reapertura del presupuesto al
+    -- anular el remito. Sin rol propio: la anulación ya exigió admin/owner.
+    'quote:delivered->draft',
+    'quote:delivered->sent',
     'quote:draft->expired',
     'quote:sent->expired'
   ] THEN
-    RAISE EXCEPTION 'GATE FAILED (1): el conjunto EXACTO de las 8 filas NULL no coincide: %', v_null_set;
+    RAISE EXCEPTION 'GATE FAILED (1): el conjunto EXACTO de las 10 filas NULL no coincide: %', v_null_set;
   END IF;
 
-  RAISE NOTICE 'PASS (1): allowed_role es text[], 22/30 pobladas, las 8 NULL son exactamente delivery_note_purchase:converted->issued + delivery_note_sale:converted->issued + fiscal_document(x4) + quote->expired(x2).';
+  RAISE NOTICE 'PASS (1): allowed_role es text[], 24/34 pobladas, las 10 NULL son exactamente delivery_note_purchase:converted->issued + delivery_note_sale:converted->issued + fiscal_document(x4) + quote:delivered->(draft,sent) + quote->expired(x2).';
 END $$;
 
 
@@ -362,7 +366,14 @@ DECLARE
     -- transacción que crea la compra; rpc_delete_purchase_operation lo devuelve a
     -- issued al borrar la compra nacida de él (el borrado ya exigió admin/owner).
     'delivery_note_purchase:issued->converted', -- _purchase_operation_core (compra con origen de remito)
-    'delivery_note_purchase:converted->issued'  -- rpc_delete_purchase_operation (compra nacida de remito)
+    'delivery_note_purchase:converted->issued',  -- rpc_delete_purchase_operation (compra nacida de remito)
+    -- presupuesto-a-remito (20261096000001): el 22o llamador
+    -- (rpc_convert_quote_to_delivery_note) produce quote:draft|sent->delivered y
+    -- rpc_cancel_delivery_note (ya llamador) reabre con delivered->draft|sent.
+    'quote:draft->delivered',
+    'quote:sent->delivered',
+    'quote:delivered->draft',
+    'quote:delivered->sent'
   ];
   v_existing_triples text[];
   v_missing text[];
@@ -380,11 +391,11 @@ BEGIN
   END LOOP;
 
   IF array_length(v_missing, 1) > 0 THEN
-    RAISE EXCEPTION 'GATE FAILED (5): % de los pares (document_type,from,to) que producen los 21 llamadores vivos de record_status_transition NO están catalogados en document_status_transitions: % -- una creación no catalogada hoy pasa SIN chequeo de rol (D17/11.7, exención conservadora), así que un caller nuevo/modificado que produzca uno de estos pares debe agregarlo a la matriz.',
+    RAISE EXCEPTION 'GATE FAILED (5): % de los pares (document_type,from,to) que producen los 22 llamadores vivos de record_status_transition NO están catalogados en document_status_transitions: % -- una creación no catalogada hoy pasa SIN chequeo de rol (D17/11.7, exención conservadora), así que un caller nuevo/modificado que produzca uno de estos pares debe agregarlo a la matriz.',
       array_length(v_missing, 1), v_missing;
   END IF;
 
-  RAISE NOTICE 'PASS (5): las % triples (document_type,from,to) que producen los 21 llamadores vivos de record_status_transition están TODAS catalogadas en document_status_transitions.', array_length(v_expected_triples, 1);
+  RAISE NOTICE 'PASS (5): las % triples (document_type,from,to) que producen los 22 llamadores vivos de record_status_transition están TODAS catalogadas en document_status_transitions.', array_length(v_expected_triples, 1);
 END $$;
 
 
@@ -457,7 +468,11 @@ DECLARE
     -- directo: delega en el núcleo, igual que la de venta delega en
     -- _c29_confirm_order_core.
     '_purchase_operation_core',
-    'rpc_delete_purchase_operation'
+    'rpc_delete_purchase_operation',
+    -- presupuesto-a-remito (20261096000001): 22o llamador. Produce
+    -- quote:draft|sent->delivered; la reapertura delivered->draft|sent la
+    -- produce rpc_cancel_delivery_note, ya llamador.
+    'rpc_convert_quote_to_delivery_note'
   ];
   v_actual_callers   text[];
   v_missing_callers  text[];
@@ -511,5 +526,5 @@ BEGIN
       array_length(v_new_callers, 1), v_new_callers;
   END IF;
 
-  RAISE NOTICE 'PASS (5b): el conjunto de % funciones que invocan record_status_transition sigue siendo EXACTAMENTE el de los 21 llamadores conocidos -- sin altas ni bajas sin revisar.', array_length(v_expected_callers, 1);
+  RAISE NOTICE 'PASS (5b): el conjunto de % funciones que invocan record_status_transition sigue siendo EXACTAMENTE el de los 22 llamadores conocidos -- sin altas ni bajas sin revisar.', array_length(v_expected_callers, 1);
 END $$;

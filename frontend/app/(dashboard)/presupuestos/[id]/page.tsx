@@ -14,11 +14,16 @@
  * deshabilitado y explicado. En un presupuesto convertido, "Venta generada"
  * enlaza a la orden, muestra el estado de su comprobante y, si la orden se
  * canceló, avisa que la venta fue eliminada (OQ-P12).
+ *
+ * "Remito" (presupuesto-a-remito) abre `ConvertQuoteToDeliveryNoteDialog`; con
+ * líneas de servicio, cliente dado de baja o vencido queda deshabilitado y
+ * explicado. Un presupuesto "Con remito" muestra "Remito generado" y, cuando el
+ * remito se convirtió, también "Venta generada".
  */
 import { useCallback, useRef, useState } from "react"
 import Link from "next/link"
 import { useParams, useRouter } from "next/navigation"
-import { ArrowLeft, Ban, Copy, Pencil, Send, ShoppingCart, Trash2 } from "lucide-react"
+import { ArrowLeft, Ban, Copy, PackageCheck, Pencil, Send, ShoppingCart, Trash2 } from "lucide-react"
 import { toast } from "sonner"
 import {
   AlertDialog,
@@ -36,6 +41,8 @@ import { Label } from "@/components/ui/label"
 import { Textarea } from "@/components/ui/textarea"
 import { QuoteLoadError, QuoteLoading } from "@/components/quotes/QuotePageStates"
 import { ConvertQuoteDialog } from "@/components/quotes/ConvertQuoteDialog"
+import { ConvertQuoteToDeliveryNoteDialog } from "@/components/quotes/ConvertQuoteToDeliveryNoteDialog"
+import { DeliveryNoteStatusBadge } from "@/components/delivery-notes/DeliveryNoteStatusBadge"
 import { QuoteStatusBadge } from "@/components/quotes/QuoteStatusBadge"
 import { FiscalInvoiceSummary } from "@/components/fiscal/FiscalInvoiceSummary"
 import { DocumentShareMenu } from "@/components/shared/DocumentShareMenu"
@@ -57,6 +64,7 @@ import type { PdfDisposition } from "@/lib/api/document-pdf"
 import { CAN_QUOTE, hasCapability } from "@/lib/rbac-capabilities"
 
 const SALE_LEGEND_ID = "quote-sale-legend"
+const DELIVERY_LEGEND_ID = "quote-delivery-legend"
 
 function errorMessage(err: unknown): string {
   return humanizeOperationError(err instanceof Error ? err.message : "").message
@@ -86,13 +94,14 @@ export default function QuoteDetailPage() {
   const { data: quote, isLoading, isError } = useQuote(deleted ? null : quoteId)
   const transition = useTransitionQuote()
   const deleteQuote = useDeleteQuote()
-  // La orden de la venta generada (sólo en un presupuesto convertido): de ahí
-  // salen su estado (¿se canceló?) y el de su comprobante fiscal.
+  // La orden de la venta generada (presupuesto convertido directo o a través del
+  // remito): de ahí salen su estado (¿se canceló?) y el de su comprobante fiscal.
   const { data: generatedOrder } = useSalesOrder(
-    quote?.status === "accepted" ? (quote.sales_order_id ?? null) : null,
+    quote?.status === "accepted" || quote?.status === "delivered" ? (quote.sales_order_id ?? null) : null,
   )
 
   const [convertOpen, setConvertOpen] = useState(false)
+  const [deliveryOpen, setDeliveryOpen] = useState(false)
   const [rejectOpen, setRejectOpen] = useState(false)
   const [rejectReason, setRejectReason] = useState("")
   const [rejecting, setRejecting] = useState(false)
@@ -101,9 +110,11 @@ export default function QuoteDetailPage() {
   const [notice, setNotice] = useState("")
 
   const saleButtonRef = useRef<HTMLButtonElement>(null)
+  const deliveryButtonRef = useRef<HTMLButtonElement>(null)
   const rejectButtonRef = useRef<HTMLButtonElement>(null)
   const deleteButtonRef = useRef<HTMLButtonElement>(null)
   useRestoreFocus(convertOpen, saleButtonRef)
+  useRestoreFocus(deliveryOpen, deliveryButtonRef)
   useRestoreFocus(rejectOpen, rejectButtonRef)
   useRestoreFocus(deleteOpen, deleteButtonRef)
 
@@ -187,6 +198,15 @@ export default function QuoteDetailPage() {
     ? `Vencido el ${validUntilText ?? "—"}: ampliá la validez o duplicalo.`
     : null
 
+  // En uno vencido la leyenda de la venta ya lo explica: no se repite.
+  const deliveryLegend = actions.saleBlockedByExpiry ? null : actions.convertToDeliveryNote.disabledReason
+  const deliveryDescribedBy = actions.saleBlockedByExpiry
+    ? SALE_LEGEND_ID
+    : deliveryLegend
+      ? DELIVERY_LEGEND_ID
+      : undefined
+  const showGeneratedSale = quote.status === "accepted" || (quote.status === "delivered" && !!quote.sales_order_id)
+
   const generatedFiscal = generatedOrder ? mapFiscalState(generatedOrder) : null
   const generatedOrderCanceled = generatedOrder?.status === "canceled"
 
@@ -236,7 +256,7 @@ export default function QuoteDetailPage() {
       </div>
 
       {/* ── Avisos ── */}
-      {expired && quote.status !== "accepted" && (
+      {expired && quote.status !== "accepted" && quote.status !== "delivered" && (
         <p
           role="status"
           aria-label="Presupuesto vencido"
@@ -254,7 +274,21 @@ export default function QuoteDetailPage() {
           Modificado después de enviado — reenvialo para que el cliente tenga la versión vigente.
         </p>
       )}
-      {quote.status === "accepted" && (
+      {quote.delivery_note_id && (
+        <section
+          aria-label="Remito generado"
+          className="flex flex-wrap items-center justify-between gap-3 rounded-lg border border-primary/30 bg-primary/10 px-4 py-3 text-sm text-foreground"
+        >
+          <div className="flex min-w-0 flex-wrap items-center gap-2">
+            <p>Remito {quote.delivery_note_number_label ?? "generado"}</p>
+            {quote.delivery_note_status && <DeliveryNoteStatusBadge status={quote.delivery_note_status} />}
+          </div>
+          <Button asChild size="sm" variant="outline">
+            <Link href={`/remitos/${quote.delivery_note_id}`}>Ver remito</Link>
+          </Button>
+        </section>
+      )}
+      {showGeneratedSale && (
         <section
           aria-label="Venta generada"
           className="flex flex-col gap-3 rounded-lg border border-success/30 bg-success/10 px-4 py-3 text-sm text-foreground"
@@ -334,6 +368,21 @@ export default function QuoteDetailPage() {
               Venta
             </Button>
           )}
+          {actions.convertToDeliveryNote.visible && (
+            <Button
+              ref={deliveryButtonRef}
+              type="button"
+              variant="outline"
+              size="sm"
+              className="gap-1.5"
+              disabled={actions.convertToDeliveryNote.disabledReason !== null}
+              aria-describedby={deliveryDescribedBy}
+              onClick={() => setDeliveryOpen(true)}
+            >
+              <PackageCheck className="h-4 w-4" aria-hidden="true" />
+              Remito
+            </Button>
+          )}
           {actions.canDuplicate && (
             <Button asChild variant="outline" size="sm" className="gap-1.5">
               <Link href={`/presupuestos/nuevo?duplicar=${quote.id}`}>
@@ -372,6 +421,11 @@ export default function QuoteDetailPage() {
         {saleLegend && (
           <p id={SALE_LEGEND_ID} className="text-xs text-muted-foreground">
             {saleLegend}
+          </p>
+        )}
+        {deliveryLegend && (
+          <p id={DELIVERY_LEGEND_ID} className="text-xs text-muted-foreground">
+            {deliveryLegend}
           </p>
         )}
         <p role="status" aria-live="polite" aria-label="Aviso de envío" className="text-xs text-success">
@@ -468,6 +522,9 @@ export default function QuoteDetailPage() {
           seguir ahí para mostrar "Venta registrada" hasta que el usuario lo cierre. */}
       {canQuote && (actions.canConvert || convertOpen) && (
         <ConvertQuoteDialog quote={quote} open={convertOpen} onOpenChange={setConvertOpen} />
+      )}
+      {canQuote && (actions.convertToDeliveryNote.visible || deliveryOpen) && (
+        <ConvertQuoteToDeliveryNoteDialog quote={quote} open={deliveryOpen} onOpenChange={setDeliveryOpen} />
       )}
 
       {/* ── Rechazar ── */}

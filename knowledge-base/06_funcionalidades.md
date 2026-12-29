@@ -66,6 +66,7 @@
 - Validez por defecto por cuenta en `/configuracion` (pestaña Cobranzas); vencimiento automático diario
 - Desde la ficha del cliente: botón "Nuevo presupuesto" y sus últimos 5
 - Botón "Venta" (tanda B): convierte el presupuesto en venta de forma atómica, al precio del presupuesto, con forma de pago, caja o banco y cuenta corriente resueltos como en el POS; la venta aparece en `/ventas` con el badge "Desde presupuesto" y se puede facturar desde el panel de éxito
+- Botón "Remito" (`presupuesto-a-remito`): emite el remito desde el presupuesto (sucursal de origen, domicilio y notas), descuenta stock y deja el presupuesto "Con remito"; el detalle muestra "Remito generado" y, cuando el remito se convierte, "Venta generada"; el remito muestra "Desde presupuesto P-…" y anularlo reabre el presupuesto
 
 ---
 

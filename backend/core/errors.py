@@ -1,6 +1,7 @@
 from __future__ import annotations
 
 import logging
+import contextlib
 import re
 
 import asyncpg
@@ -333,6 +334,34 @@ def problem_from_pg_error(exc: asyncpg.PostgresError) -> "ProblemHTTPException |
     if status is None:
         return None
     return ProblemHTTPException(status_code=status, detail=str(exc), code=pg_stable_code(exc) or "http_error")
+
+
+# presupuesto-a-remito (D7): traducción compartida por los services que llaman
+# RPCs que mueven stock (remitos y presupuestos).
+CONCURRENT_UPDATE_RETRY_CODE = "concurrent_update_retry"
+_CONCURRENT_UPDATE_RETRY_DETAIL = (
+    "Otra operación tocó los mismos productos al mismo tiempo. Volvé a intentarlo."
+)
+
+
+@contextlib.contextmanager
+def pg_errors_as_problems():
+    """Traduce los errores de negocio de las RPCs a RFC 7807 en un solo lugar,
+    y el interbloqueo (`40P01`) a un 409 reintentable. Un sqlstate fuera del
+    mapa se re-lanza tal cual (500 genérico)."""
+    try:
+        yield
+    except asyncpg.DeadlockDetectedError as exc:
+        raise ProblemHTTPException(
+            status_code=409,
+            detail=_CONCURRENT_UPDATE_RETRY_DETAIL,
+            code=CONCURRENT_UPDATE_RETRY_CODE,
+        ) from exc
+    except asyncpg.PostgresError as exc:
+        problem = problem_from_pg_error(exc)
+        if problem is None:
+            raise
+        raise problem from exc
 
 
 async def asyncpg_error_handler(request: Request, exc: asyncpg.PostgresError) -> JSONResponse:

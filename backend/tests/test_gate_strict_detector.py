@@ -2,11 +2,11 @@
 
 Hermético: no necesita psql ni red (el wrapper se prueba con un «psql» falso). Fija:
 
-* que el detector reconoce CADA rama de degradación de los 37 gates de dinero (la regla con la que se midieron
+* que el detector reconoce CADA rama de degradación de los 38 gates del wrapper (la regla con la que se midieron
   las 202 ramas del `design.md`) y ninguna línea `PASS`/`PASSED`/`degrade-don't-fail`;
 * que el ruido que no escribe el gate (triggers del producto, `DROP … IF EXISTS`, migraciones incluidas) no cuenta;
 * la allow-list (archivo + subcadena, motivo obligatorio);
-* el cableado de `KPI_Validation.yml`: las 37 invocaciones pasan por el wrapper y ninguna sigue con `psql` directo.
+* el cableado de `KPI_Validation.yml`: las 38 invocaciones pasan por el wrapper y ninguna sigue con `psql` directo.
 
 Si este test falla porque apareció un `RAISE NOTICE` de degradación nuevo que el detector no reconoce, la
 degradación se escribió con una redacción que el wrapper no vería: empezala con `GATE` y que contenga
@@ -24,8 +24,9 @@ import pytest
 REPO = Path(__file__).resolve().parents[2]
 MODULE_PATH = REPO / "scripts" / "ci" / "run_gate_strict.py"
 
-# Los 37 gates de dinero (los 33 de design.md §«Hechos medidos» + test_document_lines_consistency, H-15, + test_mp_cuota_reconciliacion_cron,
-# mp-cuota-acreditacion-resiliente, + test_productos_padre_variantes, productos-padre-variantes, + test_kpi_nc_compensaciones), en orden alfabético.
+# Los 38 gates que corren por el wrapper (los 33 de design.md §«Hechos medidos» + test_document_lines_consistency, H-15, + test_mp_cuota_reconciliacion_cron,
+# mp-cuota-acreditacion-resiliente, + test_productos_padre_variantes, productos-padre-variantes, + test_kpi_nc_compensaciones,
+# kpi-nc-compensaciones, + test_presupuesto_a_remito, presupuesto-a-remito), en orden alfabético.
 MONEY_GATES = [
     "test_asiento_contable_gastos", "test_asiento_venta_formulario", "test_banco_caja_historial_ajustes",
     "test_bank_default_destination", "test_c30_party_movement_helpers_acl", "test_cash_movement_types",
@@ -37,7 +38,7 @@ MONEY_GATES = [
     "test_pagos_cableados_restantes", "test_party_payment_cash", "test_payment_method_operations",
     "test_payment_method_report", "test_payment_methods_catalog", "test_payment_methods_seed",
     "test_pos_banco_movimientos", "test_pos_confirm_payment_method", "test_pos_payment_vocabulary",
-    "test_productos_padre_variantes",
+    "test_presupuesto_a_remito", "test_productos_padre_variantes",
     "test_purchase_cash_optin", "test_purchase_delete_cash_compensation", "test_receipts_subscription_charges",
     "test_receivables_aging_fifo", "test_receivables_overdue_digest", "test_receivables_report",
     "test_tenancy_guard_caja_outbox",
@@ -72,7 +73,7 @@ def _measured_branches(name: str) -> list[str]:
     return out
 
 
-# ── (a) el detector reconoce todas las ramas de degradación de los 37 gates ──────────────────────
+# ── (a) el detector reconoce todas las ramas de degradación de los 38 gates ──────────────────────
 
 
 @pytest.mark.parametrize("gate", MONEY_GATES)
@@ -91,7 +92,7 @@ def test_the_corpus_is_the_one_the_design_measured():
 
 
 def test_the_thirty_seven_money_gates_exist():
-    assert len(MONEY_GATES) == 37 and len(set(MONEY_GATES)) == 37
+    assert len(MONEY_GATES) == 38 and len(set(MONEY_GATES)) == 38
     for gate in MONEY_GATES:
         assert (REPO / "supabase" / "tests" / f"{gate}.sql").is_file(), gate
 
@@ -288,7 +289,7 @@ WORKFLOW = (REPO / ".github" / "workflows" / "KPI_Validation.yml").read_text(enc
 def test_exactly_the_thirty_seven_money_gates_run_through_the_wrapper():
     wrapped = re.findall(r"run: python3 scripts/ci/run_gate_strict\.py supabase/tests/(\w+)\.sql\s*$", WORKFLOW, re.M)
     assert sorted(wrapped) == sorted(MONEY_GATES)
-    assert len(wrapped) == 37
+    assert len(wrapped) == 38
 
 
 @pytest.mark.parametrize("gate", MONEY_GATES)

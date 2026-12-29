@@ -156,6 +156,7 @@ describe("QuotesPage — filtros y paginación", () => {
     ["Aceptados", "accepted"],
     ["Vencidos", "expired"],
     ["Rechazados", "rejected"],
+    ["Con remito", "delivered"],
   ])("la pestaña %s pide status=%s al servidor y vuelve a la primera página", (label, status) => {
     render(<QuotesPage />)
 

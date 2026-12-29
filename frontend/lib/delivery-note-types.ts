@@ -249,6 +249,11 @@ export interface DeliveryNoteApiRow {
   created_by: string | null
   updated_at: string | null
   updated_by: string | null
+  /** presupuesto-a-remito: el presupuesto del que nació (sólo venta). */
+  source_quote_id?: string | null
+  source_quote_number?: number | null
+  /** `P-00000012`, armado por el servidor. */
+  source_quote_number_label?: string | null
   /** Tanda B: la orden de venta generada al convertir (`converted`), si existe. */
   converted_sales_order_id?: string | null
   converted_operation_id?: string | null

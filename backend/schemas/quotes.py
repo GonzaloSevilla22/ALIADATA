@@ -31,6 +31,8 @@ MAX_DESCRIPTION = 200
 MAX_NOTES = 2000
 MAX_REASON = 500
 MAX_ITEMS = 500
+# Mismo tope que el domicilio de un remito (`schemas/delivery_notes.MAX_ADDRESS`).
+MAX_ADDRESS = 500
 
 
 # ── Enums ─────────────────────────────────────────────────────────────────────
@@ -39,6 +41,8 @@ class QuoteStatus(str, Enum):
     draft    = "draft"
     sent     = "sent"
     accepted = "accepted"
+    # presupuesto-a-remito: entregado con un remito vigente (no terminal).
+    delivered = "delivered"
     expired  = "expired"
     rejected = "rejected"
 
@@ -185,11 +189,22 @@ class QuoteOut(BaseModel):
     client_name:  Optional[str] = None
     client_phone: Optional[str] = None
     client_tax_id: Optional[str] = None
+    # El cliente fue dado de baja: se explica por qué no se puede emitir el remito.
+    client_deleted: bool = False
     # Nombre del emisor tal como lo imprime el PDF (sólo en `GET /quotes/{id}`):
     # lo usa el texto de WhatsApp para firmar igual que el documento.
     issuer_name:  Optional[str] = None
-    # La orden de venta nacida de la conversión (tanda B); null hasta entonces.
+    # La orden de venta nacida de la conversión (directa o a través del remito);
+    # null hasta entonces.
     sales_order_id: Optional[uuid.UUID] = None
+    # presupuesto-a-remito: el remito vigente (no anulado) nacido de este
+    # presupuesto. `has_delivery_notes` cuenta también los anulados (un
+    # presupuesto con historia de remitos no se puede borrar).
+    delivery_note_id:           Optional[uuid.UUID] = None
+    delivery_note_number:       Optional[int] = None
+    delivery_note_number_label: Optional[str] = None
+    delivery_note_status:       Optional[str] = None
+    has_delivery_notes:         bool = False
     items:        list[QuoteItemOut] = []
     history:      list[QuoteHistoryEntryOut] = []
 
@@ -274,6 +289,31 @@ class QuoteConvertOut(BaseModel):
     operation_id:       uuid.UUID
     total:              Decimal
     replayed:           bool = False
+
+
+# ── Entrega con remito (presupuesto-a-remito, D7) ─────────────────────────────
+
+class QuoteDeliveryNoteIn(BaseModel):
+    """Pasa el presupuesto a remito (`rpc_convert_quote_to_delivery_note`).
+
+    NO declara líneas, precios ni cliente: salen siempre del presupuesto.
+    `revision` es la versión que el usuario vio al confirmar. `branch_id` es la
+    sucursal de la que sale la mercadería. La clave de idempotencia viaja por el
+    header `Idempotency-Key`; `idempotency_key` en el body es el fallback
+    deprecado (v3-api-standards §3.3).
+    """
+    revision:         int = Field(ge=1)
+    branch_id:        uuid.UUID
+    delivery_address: Optional[str] = Field(default=None, max_length=MAX_ADDRESS)
+    notes:            Optional[str] = Field(default=None, max_length=MAX_NOTES)
+    idempotency_key:  Optional[str] = None
+
+    @field_validator("idempotency_key")
+    @classmethod
+    def validate_idempotency_key_not_empty(cls, v: Optional[str]) -> Optional[str]:
+        if v is not None and not v.strip():
+            raise ValueError("idempotency_key no puede estar vacío")
+        return v
 
 
 # ── Configuración ─────────────────────────────────────────────────────────────

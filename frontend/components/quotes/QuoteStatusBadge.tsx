@@ -17,6 +17,7 @@ const STATUS_CLASSES: Record<QuoteStatus, string> = {
   accepted: "border-success/30 bg-success/10 text-success",
   expired: "border-warning/40 bg-warning/10 text-warning",
   rejected: "border-destructive/30 bg-destructive/10 text-destructive",
+  delivered: "border-primary/40 bg-accent text-foreground",
 }
 
 export interface QuoteStatusBadgeProps {

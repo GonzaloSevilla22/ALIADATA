@@ -4904,3 +4904,9 @@ El pedido literal (RPC con rol y motivo + quitar `GRANT` y policies) es correcto
 **Superficie.** Sin pantalla nueva: sólo los textos «de dónde sale» de tres tarjetas del Tablero.
 **Candidatos que deja.** `nc-real-emision`: `rpc_issue_credit_note` (sin llamadores) registra el importe positivo y **aumenta** la deuda del cliente; resolver antes de darle una pantalla. `cuenta-corriente-rotulo-compensacion`: el historial del cliente muestra «Nota de crédito» también para una corrección.
 **Verificación post-merge en prod** ✅ (sesión de archive, 2026-12-29): `max(version)=20261097000001` (343 migraciones); 17/17 compensaciones de `credit_note` y 1/1 de `debit_note` marcadas con `is_compensation`, 0 sin marcar; una definición viva por función reescrita; ACLs correctas; notas de crédito reales de diciembre que siguen restando = 0. Humo real del PO pendiente, §13 de `docs/pendientes-manuales-po.md`.
+
+---
+
+## Change `presupuesto-a-remito` — APPLY (propose PR #705; apply en la rama `opsx/presupuesto-a-remito-apply`; migración `20261096000001_presupuesto_a_remito.sql`; governance **MEDIO** con tramo ALTO en el stock)
+
+Un presupuesto de sólo productos pasa a remito desde su detalle (`Presupuesto → Remito → Venta → Factura`, un solo descuento de stock). Estado nuevo `delivered` («Con remito»), `delivery_notes.source_quote_id`, RPC `rpc_convert_quote_to_delivery_note`, endpoint `POST /quotes/{id}/delivery-note`, diálogo «Pasar a remito», «Remito generado» en el detalle y «Desde presupuesto» en el remito. Anular el remito reabre el presupuesto. OQs resueltas por la recomendada (PO 2026-12-29): servicios no pasan a remito; anular reabre; el depósito no convierte; sin entregas parciales. Rollback en `supabase/migrations_bak/`. Pendiente: PR, merge, verificación en prod y humo del PO (§14 de `docs/pendientes-manuales-po.md`).

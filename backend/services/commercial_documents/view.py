@@ -51,6 +51,9 @@ _STAMP_BY_STATUS = {
     "expired": "VENCIDO",
     "rejected": "RECHAZADO",
     "accepted": "ACEPTADO",
+    # presupuesto-a-remito: para el cliente final es un presupuesto aceptado; no
+    # conoce el estado interno (y la validez pasada no lo vence).
+    "delivered": "ACEPTADO",
 }
 
 

@@ -11,6 +11,7 @@ export const QUOTE_STATUS_LABELS: Record<QuoteStatus, string> = {
   accepted: "Aceptado",
   expired: "Vencido",
   rejected: "Rechazado",
+  delivered: "Con remito",
 }
 
 /**
@@ -31,4 +32,5 @@ export const QUOTE_LIST_TABS: ReadonlyArray<{ value: QuoteStatus | "all"; label:
   { value: "accepted", label: "Aceptados", noun: "aceptados" },
   { value: "expired", label: "Vencidos", noun: "vencidos" },
   { value: "rejected", label: "Rechazados", noun: "rechazados" },
+  { value: "delivered", label: "Con remito", noun: "con remito" },
 ]

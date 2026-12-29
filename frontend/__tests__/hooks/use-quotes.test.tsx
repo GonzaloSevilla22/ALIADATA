@@ -23,6 +23,7 @@ import { pythonClient } from "@/lib/api/python-client"
 import { fetchDocumentPdf } from "@/lib/api/document-pdf"
 import { PythonApiError } from "@/lib/api/python-api-error"
 import * as quotesModule from "@/hooks/data/use-quotes"
+import { queryKeys } from "@/lib/query-keys"
 import {
   fetchQuotePdf,
   useConvertQuote,
@@ -397,5 +398,38 @@ describe("useConvertQuote — conversión atómica a venta", () => {
     expect((err as PythonApiError).code).toBe("stock_insuficiente")
     expect(queryClient.getQueryState(["quotes", "detail", "q-1"])?.isInvalidated).toBe(false)
     expect(queryClient.getQueryState(["products", "list"])?.isInvalidated).toBe(false)
+  })
+})
+
+describe("useConvertQuoteToDeliveryNote — presupuesto a remito", () => {
+  const payload = { revision: 3, branch_id: "b-1", delivery_address: "San Martín 100", notes: null }
+
+  it("hace POST /quotes/{id}/delivery-note con la clave en Idempotency-Key", async () => {
+    vi.mocked(pythonClient.post).mockResolvedValue({ id: "dn-1", replayed: false })
+    const { wrapper } = setup()
+    const { result } = renderHook(() => quotesModule.useConvertQuoteToDeliveryNote(), { wrapper })
+
+    await act(async () => {
+      await result.current.mutateAsync({ quoteId: "q-1", payload, idempotencyKey: "k-1" })
+    })
+
+    expect(pythonClient.post).toHaveBeenCalledWith("/quotes/q-1/delivery-note", payload, { "Idempotency-Key": "k-1" })
+  })
+
+  it("invalida presupuestos, remitos, stock por sucursal y productos, pero no las ventas", async () => {
+    vi.mocked(pythonClient.post).mockResolvedValue({ id: "dn-1", replayed: false })
+    const { queryClient, wrapper } = setup()
+    const spy = vi.spyOn(queryClient, "invalidateQueries")
+    const { result } = renderHook(() => quotesModule.useConvertQuoteToDeliveryNote(), { wrapper })
+
+    await act(async () => {
+      await result.current.mutateAsync({ quoteId: "q-1", payload, idempotencyKey: "k-1" })
+    })
+
+    const keys = spy.mock.calls.map(([arg]) => JSON.stringify(arg?.queryKey))
+    for (const key of [queryKeys.quotes.all(), queryKeys.deliveryNotes.all(), queryKeys.branchStock.all(), queryKeys.products.all()]) {
+      expect(keys).toContain(JSON.stringify(key))
+    }
+    expect(keys).not.toContain(JSON.stringify(queryKeys.sales.all()))
   })
 })

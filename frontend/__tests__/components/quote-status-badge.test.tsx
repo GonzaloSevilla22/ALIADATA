@@ -39,6 +39,7 @@ describe("QuoteStatusBadge", () => {
     ["accepted", "Aceptado"],
     ["expired", "Vencido"],
     ["rejected", "Rechazado"],
+    ["delivered", "Con remito"],
   ] as const)("el estado %s se rotula '%s'", (status, label) => {
     render(<QuoteStatusBadge status={status} />)
     expect(screen.getByText(label)).toBeInTheDocument()
@@ -63,5 +64,11 @@ describe("QuoteStatusBadge", () => {
   it("expone el estado efectivo para pruebas y lectores (data-status)", () => {
     const { container } = render(<QuoteStatusBadge status="draft" isExpired />)
     expect(container.firstElementChild).toHaveAttribute("data-status", "expired")
+  })
+})
+
+describe("presupuesto-a-remito — estado 'Con remito'", () => {
+  it("is_expired no convierte en vencido un presupuesto con remito", () => {
+    expect(effectiveQuoteStatus("delivered", true)).toBe("delivered")
   })
 })

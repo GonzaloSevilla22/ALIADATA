@@ -326,6 +326,12 @@ class DeliveryNoteRepository(CommercialIssuerMixin, BaseRepository):
                      WHERE mi.delivery_note_id = dn.id AND mi.account_id = dn.account_id
                        AND mi.price = 0) AS missing_price_count,
                    b.name AS branch_name,
+                   -- presupuesto-a-remito: número del presupuesto de origen
+                   -- (`dn.source_quote_id` ya viaja en dn.*), cruzado con la cuenta.
+                   (SELECT sq.number
+                      FROM public.quotes sq
+                     WHERE sq.id = dn.source_quote_id
+                       AND sq.account_id = dn.account_id) AS source_quote_number,
                    -- remitos-venta tanda B: la orden VIVA nacida del remito (a lo
                    -- sumo una: índice único parcial). Mismo criterio que
                    -- `_delivery_note_payload`: la cuenta va en el cruce y una orden

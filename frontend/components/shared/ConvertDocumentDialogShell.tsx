@@ -71,6 +71,8 @@ export interface ConvertDocumentDialogShellProps<TResult> {
   renderFields: (state: { submitting: boolean }) => ReactNode
   /** Rótulo del botón de confirmar (`Registrar venta`). */
   confirmLabel: string
+  /** Rótulo con la request en vuelo (`Emitiendo…` para un remito). */
+  submittingLabel?: string
   /** El botón queda deshabilitado (falta la forma de pago, caja cerrada, crédito sin cliente…). */
   confirmDisabled: boolean
   /** Con el botón deshabilitado, el id del texto que dice por qué (accesibilidad). */
@@ -98,6 +100,7 @@ export function ConvertDocumentDialogShell<TResult>({
   summary,
   renderFields,
   confirmLabel,
+  submittingLabel = "Registrando…",
   confirmDisabled,
   confirmDescribedBy,
   onConfirm,
@@ -204,7 +207,7 @@ export function ConvertDocumentDialogShell<TResult>({
                 disabled={submitting || confirmDisabled}
                 aria-describedby={confirmDisabled ? confirmDescribedBy : undefined}
               >
-                {submitting ? "Registrando…" : confirmLabel}
+                {submitting ? submittingLabel : confirmLabel}
               </Button>
             </div>
           </>

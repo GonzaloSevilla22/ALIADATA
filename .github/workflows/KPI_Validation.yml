@@ -1976,6 +1976,34 @@ jobs:
             exit 1
           fi
           echo "20261095000001 idempotente: schema IDÉNTICO al previo, rpc_reserve_ai_usage con las dos ramas y un solo job reset-ai-counters con la ventana de consultas."
+          # presupuesto-a-remito (2026-12-29, governance MEDIO con tramo ALTO: reescribe cuatro RPCs que mueven stock desde su cuerpo vivo):
+          # reaplicación de 20261096000001 AL FINAL de la cadena. Es OBLIGATORIA: los eslabones de 20261067000001 (rpc_update_quote y
+          # rpc_delete_quote) y 20261071000001 (rpc_cancel_delivery_note) reponen los cuerpos anteriores, sin el bloqueo de delivered ni la
+          # reapertura; sólo esta pasada, DESPUÉS de todas, deja los cuatro cuerpos vigentes. Idempotente por construcción (ADD COLUMN IF
+          # NOT EXISTS, constraints guardadas, índices IF NOT EXISTS, CHECK ampliado por agregado al vivo, catálogo ON CONFLICT DO
+          # NOTHING, CREATE OR REPLACE sin cambios de firma): dos corridas, esquema IDÉNTICO al del eslabón previo.
+          PAR_OUT1=$(psql -v ON_ERROR_STOP=1 "$DSN" -f supabase/migrations/20261096000001_presupuesto_a_remito.sql 2>&1) || { echo "$PAR_OUT1"; echo "ERROR: el reapply de 20261096000001 falló (sin tolerancia)."; exit 1; }
+          PAR_OUT2=$(psql -v ON_ERROR_STOP=1 "$DSN" -f supabase/migrations/20261096000001_presupuesto_a_remito.sql 2>&1) || { echo "$PAR_OUT2"; echo "ERROR: la segunda pasada de 20261096000001 falló (sin tolerancia)."; exit 1; }
+          if ! echo "$PAR_OUT2" | grep -qF 'presupuesto-a-remito (introspecci'; then
+            echo "ERROR: el reapply de 20261096000001 no imprimió el OK de su bloque de introspección."
+            exit 1
+          fi
+          schema_snapshot > /tmp/schema_after_par_reapply.txt
+          if ! diff -u /tmp/schema_after_icv_reapply.txt /tmp/schema_after_par_reapply.txt > /tmp/schema_diff_par.txt; then
+            echo "NOT IDEMPOTENT: reaplicar 20261096000001 cambió el schema (constraints + firmas de función + ACLs):"
+            cat /tmp/schema_diff_par.txt
+            exit 1
+          fi
+          PAR_BODIES=$(psql -tA "$DSN" -c "SELECT
+              (SELECT prosrc FROM pg_proc WHERE oid = 'public.rpc_create_sale_delivery_note(text, uuid, uuid, text, text, jsonb)'::regprocedure) LIKE '%_delivery_note_issue_sale_core(%'
+              AND (SELECT prosrc FROM pg_proc WHERE oid = 'public.rpc_cancel_delivery_note(uuid, integer, text)'::regprocedure) LIKE '%v_dn.source_quote_id%'
+              AND (SELECT prosrc FROM pg_proc WHERE oid = 'public.rpc_update_quote(uuid, integer, uuid, uuid, date, text, jsonb)'::regprocedure) LIKE '%quote_locked_delivered%'
+              AND (SELECT prosrc FROM pg_proc WHERE oid = 'public.rpc_delete_quote(uuid)'::regprocedure) LIKE '%dn.source_quote_id = p_quote_id%'")
+          if [ "$PAR_BODIES" != "t" ]; then
+            echo "ERROR: después de reaplicar 20261096000001, los cuatro cuerpos reescritos no quedaron vigentes."
+            exit 1
+          fi
+          echo "20261096000001 idempotente: introspección OK, schema IDÉNTICO al previo y los cuatro cuerpos vigentes."
           # kpi-nc-compensaciones (2026-12-29, governance MEDIO): reaplicación de 20261097000001 AL FINAL de la cadena. Es OBLIGATORIA:
           # los reapply de arriba de 20261005000001 (_pay_reverse_party_charge) y 20261042000001/20261062000001 (rpc_dashboard_kpi_summary) dejan
           # los cuerpos SIN la marca de compensación ni los cargos netos. La columna ya existe (la dejó el reset de reconvergencia), así
@@ -1988,7 +2016,7 @@ jobs:
             exit 1
           fi
           schema_snapshot > /tmp/schema_after_knc_reapply.txt
-          if ! diff -u /tmp/schema_after_icv_reapply.txt /tmp/schema_after_knc_reapply.txt; then
+          if ! diff -u /tmp/schema_after_par_reapply.txt /tmp/schema_after_knc_reapply.txt; then
             echo "NOT IDEMPOTENT: reaplicar 20261097000001 cambió el schema (constraints + firmas de función + ACLs):"
             exit 1
           fi
@@ -3809,6 +3837,25 @@ jobs:
       # a la vez el primer remito de compra de una cuenta -> RC 1..20.
       - name: Run internal document numbering race gate (remito de compra)
         run: DOC_TYPE=delivery_note_purchase N=20 DB_URL=postgresql://postgres:postgres@127.0.0.1:54322/postgres bash supabase/tests/test_internal_document_numbering_race.sh
+
+      # presupuesto-a-remito (2026-12-29, governance MEDIO con tramo ALTO:
+      # escribe el ledger de stock). `supabase start` ya aplicó
+      # 20261096000001; este paso EJECUTA rpc_convert_quote_to_delivery_note
+      # con usuarios reales: camino feliz (stock una sola vez, delivered,
+      # historial, sin dinero), precios/unidad/snapshots, todos los rechazos
+      # con cero efectos y sin consumir número, idempotencia, delivered
+      # cerrado (quote_locked_delivered), reapertura al anular, cadena
+      # presupuesto -> remito -> venta con un solo descuento, índice único,
+      # CHECK de sentido y ACLs. Residuo cero. Corre por el wrapper estricto.
+      - name: Run presupuesto a remito gate
+        run: python3 scripts/ci/run_gate_strict.py supabase/tests/test_presupuesto_a_remito.sql
+
+      # presupuesto-a-remito: carreras con DOS conexiones reales y bloqueo
+      # verificado — remito contra venta en los dos órdenes, remito contra
+      # remito, misma clave (replay), anulación contra edición del presupuesto
+      # y rondas sin 40P01 sobre los mismos productos.
+      - name: Run presupuesto a remito race gate (dos conexiones)
+        run: DB_URL=postgresql://postgres:postgres@127.0.0.1:54322/postgres bash supabase/tests/test_presupuesto_a_remito_race.sh
 
       # stock-adjustment-historial-invisible (hotfix 2026-10-08, governance
       # MEDIA: escribe el ledger de stock, sin mover saldos ni dinero).

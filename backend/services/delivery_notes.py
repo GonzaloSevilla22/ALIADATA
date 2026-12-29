@@ -42,7 +42,6 @@ DEFINER` y se invocan desde el repositorio.
 """
 from __future__ import annotations
 
-import contextlib
 import datetime
 import logging
 import uuid
@@ -51,7 +50,7 @@ from collections.abc import Collection
 import asyncpg
 from fastapi import HTTPException
 
-from backend.core.errors import ProblemHTTPException, problem_from_pg_error
+from backend.core.errors import ProblemHTTPException, pg_errors_as_problems
 from backend.core.guards import require_account_role
 from backend.core.rbac import (
     CAN_CONVERT_PURCHASE_DELIVERY_NOTE,
@@ -85,12 +84,6 @@ logger = logging.getLogger(__name__)
 
 DIRECTION_MISMATCH_CODE = "delivery_note_direction_mismatch"
 
-CONCURRENT_UPDATE_RETRY_CODE = "concurrent_update_retry"
-_CONCURRENT_UPDATE_RETRY_DETAIL = (
-    "Otra operación tocó los mismos productos al mismo tiempo. Volvé a intentarlo."
-)
-
-
 # ── Guards y traducción de errores ───────────────────────────────────────────
 
 async def _require_capability(conn, auth: dict, capability: Collection[str]) -> None:
@@ -111,23 +104,7 @@ async def _require_capability(conn, auth: dict, capability: Collection[str]) -> 
         raise
 
 
-@contextlib.contextmanager
-def _pg_errors_as_problems():
-    """Traduce los errores de negocio de las RPCs a RFC 7807 en un solo lugar,
-    y el interbloqueo (`40P01`) a un 409 reintentable."""
-    try:
-        yield
-    except asyncpg.DeadlockDetectedError as exc:
-        raise ProblemHTTPException(
-            status_code=409,
-            detail=_CONCURRENT_UPDATE_RETRY_DETAIL,
-            code=CONCURRENT_UPDATE_RETRY_CODE,
-        ) from exc
-    except asyncpg.PostgresError as exc:
-        problem = problem_from_pg_error(exc)
-        if problem is None:
-            raise
-        raise problem from exc
+_pg_errors_as_problems = pg_errors_as_problems
 
 
 _DIRECTION_LABEL = {"sale": "venta", "purchase": "compra"}
@@ -141,7 +118,12 @@ def _present(record: dict) -> dict:
     """Agrega la etiqueta visible del número (`R-00000012`) a un registro. El
     prefijo sale del TIPO DE SECUENCIA del sentido, nunca de un literal fijo."""
     document_type = f"delivery_note_{record.get('direction') or 'sale'}"
-    return {**record, "number_label": format_internal_document_number(document_type, record.get("number"))}
+    return {
+        **record,
+        "number_label": format_internal_document_number(document_type, record.get("number")),
+        # presupuesto-a-remito: presupuesto de origen (`P-…`), si nació de uno.
+        "source_quote_number_label": format_internal_document_number("quote", record.get("source_quote_number")),
+    }
 
 
 def _serialize_items(items: list[DeliveryNoteItemIn]) -> list[dict]:
@@ -160,7 +142,7 @@ def _serialize_items(items: list[DeliveryNoteItemIn]) -> list[dict]:
     ]
 
 
-async def _reload(repo: DeliveryNoteRepository, written: dict, fallback_account_id: str) -> dict:
+async def reload_delivery_note(repo: DeliveryNoteRepository, written: dict, fallback_account_id: str) -> dict:
     """Relee el remito completo (cliente, líneas, historial) tras una escritura.
     La cuenta es la que devolvió la RPC —con varias cuentas, la del cliente es la
     que manda—, no la que se supuso."""
@@ -223,7 +205,7 @@ async def create_delivery_note(
                 notes=payload.notes,
                 items=_serialize_items(payload.items),
             )
-    record = await _reload(repo, written, account_id)
+    record = await reload_delivery_note(repo, written, account_id)
     return {**record, "replayed": bool(written.get("replayed", False))}
 
 
@@ -278,7 +260,7 @@ async def update_delivery_note(
                 notes=payload.notes,
                 items=_serialize_items(payload.items),
             )
-    return await _reload(repo, written, account_id)
+    return await reload_delivery_note(repo, written, account_id)
 
 
 async def cancel_delivery_note(
@@ -301,7 +283,7 @@ async def cancel_delivery_note(
         written = await repo.cancel_delivery_note(
             delivery_note_id, expected_revision=payload.revision, reason=payload.reason
         )
-    return await _reload(repo, written, account_id)
+    return await reload_delivery_note(repo, written, account_id)
 
 
 async def convert_delivery_note(

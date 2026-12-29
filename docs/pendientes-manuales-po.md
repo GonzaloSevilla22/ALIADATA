@@ -149,6 +149,14 @@ Cuando el PR esté mergeado y desplegado:
 - [ ] **«Ventas del mes» coincide con `/ventas`**: filtrá `/ventas` al mes en curso y compará el total con la tarjeta «Ventas del mes» del Tablero (sin sucursal elegida). Tienen que coincidir.
 - [ ] **Editar una venta a crédito**: creá una venta de prueba a cuenta corriente, anotá la tarjeta, editá el importe y volvé al Tablero. Se tiene que mover **sólo por la diferencia**. Después borrala: tiene que volver al valor inicial.
 
+## 14. `presupuesto-a-remito` — humo real (después del merge)
+
+- [ ] Con un presupuesto de productos (no vencido), tocá **«Remito»**: elegí sucursal y confirmá. **Qué esperar**: aparece «Remito R-… emitido», el stock de esa sucursal baja una sola vez y el presupuesto queda **«Con remito»**.
+- [ ] Abrí el remito desde «Ver remito». **Qué esperar**: «Desde presupuesto P-…» con enlace.
+- [ ] Convertí el remito en venta y facturala. **Qué esperar**: el stock **no** vuelve a bajar y el presupuesto muestra «Venta generada».
+- [ ] Con otro presupuesto, pasalo a remito y **anulá** el remito. **Qué esperar**: el aviso dice que el presupuesto se reabre; el stock vuelve y el presupuesto queda editable.
+- [ ] Un presupuesto con una línea de servicio: **«Remito»** aparece deshabilitado y explica por qué.
+
 ## Registro de la corrida autónoma del 2026-11-04 (lo que hizo el agente)
 
 Se completa a medida que se mergea cada PR. Orden pactado: changes de a uno, siempre con la opción recomendada en cada OQ.

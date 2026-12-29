@@ -59,7 +59,7 @@ import type {
  * detalle) y el stock — por sucursal (`branchStock`) y el del catálogo
  * (`products`).
  */
-function invalidateAfterDeliveryNoteMutation(queryClient: QueryClient): void {
+export function invalidateAfterDeliveryNoteMutation(queryClient: QueryClient): void {
   queryClient.invalidateQueries({ queryKey: queryKeys.deliveryNotes.all() })
   queryClient.invalidateQueries({ queryKey: queryKeys.branchStock.all() })
   queryClient.invalidateQueries({ queryKey: queryKeys.products.all() })
@@ -195,6 +195,8 @@ export function useCancelDeliveryNote() {
       }),
     onSuccess: () => {
       invalidateAfterDeliveryNoteMutation(queryClient)
+      // presupuesto-a-remito: anular reabre el presupuesto de origen.
+      queryClient.invalidateQueries({ queryKey: queryKeys.quotes.all() })
     },
   })
 }

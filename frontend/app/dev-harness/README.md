@@ -159,3 +159,10 @@ layout ni scroll ante `wheel`/`touchmove` (RED de `tasks.md` 1.1/2.1).
   repregunta, 429 por ráfaga, 502, o sin respuesta para ver los pasos de espera).
   Spec: `e2e/harness/copiloto-visual.spec.ts` (7 estados x 4 combinaciones; capturas en
   `COPILOTO_SHOT_DIR`, por defecto `../openspec/changes/ia-copilot-v2/evidence/tanda-b`).
+- `/dev-harness/presupuesto-remito/[id]?theme=light|dark&view=quote|list|note` —
+  presupuesto-a-remito (task 6.10): las páginas REALES del detalle del
+  presupuesto (`id` = `q-abierto`, `q-servicio`, `q-remito`, `q-venta`), el
+  listado y el remito (`dn-1`), con `window.fetch` interceptado y las sucursales
+  sembradas en la caché. Spec: `e2e/harness/presupuesto-remito-visual.spec.ts`
+  (capturas en `PRESUPUESTO_REMITO_SHOT_DIR`, por defecto
+  `../openspec/changes/presupuesto-a-remito/evidence/visual`).

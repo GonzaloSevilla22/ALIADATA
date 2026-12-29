@@ -334,3 +334,19 @@ describe("CancelDeliveryNoteDialog — remito de compra", () => {
     expect(screen.queryByRole("link", { name: "Editar el remito" })).not.toBeInTheDocument()
   })
 })
+
+describe("CancelDeliveryNoteDialog — presupuesto de origen", () => {
+  it("avisa que el presupuesto se reabre", () => {
+    renderDialog(deliveryNote({ source_quote_id: "q-12", source_quote_number_label: "P-00000012" }))
+
+    expect(screen.getByRole("status", { name: /presupuesto/i })).toHaveTextContent(
+      /el presupuesto p-00000012 se reabre/i,
+    )
+  })
+
+  it("sin presupuesto de origen no avisa nada", () => {
+    renderDialog()
+
+    expect(screen.queryByRole("status", { name: /presupuesto/i })).not.toBeInTheDocument()
+  })
+})
