@@ -3,9 +3,9 @@
 /**
  * /presupuestos/[id]/editar — edición de un presupuesto (presupuestos-modulo D5).
  *
- * Editable en todo estado salvo `accepted` (convertido en venta): ahí no se abre
- * el editor, se explica el motivo (el mismo `P0423` que traduce
- * `operation-errors.ts`) y se enlaza al detalle. Editar un vencido o rechazado lo
+ * Editable en todo estado salvo `accepted` (convertido en venta) y `delivered`
+ * (con remito vigente): ahí no se abre el editor, se explica el motivo (el mismo
+ * `P0423` que traduce `operation-errors.ts`) y se enlaza al detalle o al remito. Editar un vencido o rechazado lo
  * reabre como borrador; el aviso lo da el propio `QuoteForm`.
  *
  * El formulario se vuelve a montar cuando cambia la `revision` (otro usuario lo
@@ -49,6 +49,19 @@ export default function EditQuotePage() {
         </p>
         <Button asChild variant="outline" size="sm">
           <Link href={`/presupuestos/${quote.id}`}>Ver el presupuesto</Link>
+        </Button>
+      </div>
+    )
+  } else if (quote.status === "delivered") {
+    body = (
+      <div className="flex flex-col items-center gap-3 px-4 py-10 text-center">
+        <p role="status" className="max-w-lg text-sm text-muted-foreground">
+          {humanizeOperationError("quote_locked_delivered").message}
+        </p>
+        <Button asChild variant="outline" size="sm">
+          <Link href={quote.delivery_note_id ? `/remitos/${quote.delivery_note_id}` : `/presupuestos/${quote.id}`}>
+            {quote.delivery_note_id ? "Ver el remito" : "Ver el presupuesto"}
+          </Link>
         </Button>
       </div>
     )

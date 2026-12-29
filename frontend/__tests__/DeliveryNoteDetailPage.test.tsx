@@ -934,3 +934,26 @@ describe("DeliveryNoteDetailPage (compra) — compartir con y sin precios", () =
     expect(screen.queryByText(/teléfono del proveedor/i)).not.toBeInTheDocument()
   })
 })
+
+describe("DeliveryNoteDetailPage — nacido de un presupuesto", () => {
+  it("muestra 'Desde presupuesto P-…' con enlace", () => {
+    mocks.useDeliveryNote.mockReturnValue({
+      data: note({ source_quote_id: "q-12", source_quote_number: 12 }),
+      isLoading: false,
+      isError: false,
+    })
+    render(<DeliveryNoteDetailPage />)
+
+    expect(screen.getByRole("link", { name: /desde presupuesto p-00000012/i })).toHaveAttribute(
+      "href",
+      "/presupuestos/q-12",
+    )
+  })
+
+  it("un remito cargado a mano no muestra origen", () => {
+    mocks.useDeliveryNote.mockReturnValue({ data: note(), isLoading: false, isError: false })
+    render(<DeliveryNoteDetailPage />)
+
+    expect(screen.queryByRole("link", { name: /desde presupuesto/i })).not.toBeInTheDocument()
+  })
+})

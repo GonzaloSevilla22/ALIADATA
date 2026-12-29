@@ -144,6 +144,16 @@ export function CancelDeliveryNoteDialog({ deliveryNote, open, onOpenChange }: C
           Anular es definitivo: el remito queda sin efecto y no se puede reabrir. Para corregir un dato, editalo en lugar de
           anularlo.
         </p>
+        {deliveryNote.source_quote_id && (
+          <p
+            role="status"
+            aria-label="Presupuesto de origen"
+            className="rounded-lg border border-warning/40 bg-warning/10 px-3 py-2 text-sm text-foreground"
+          >
+            El presupuesto {deliveryNote.source_quote_number_label ?? "de origen"} se reabre: vas a poder editarlo o
+            convertirlo otra vez.
+          </p>
+        )}
         <p
           role="status"
           aria-label={direction === "purchase" ? "Stock que sale" : "Stock que vuelve"}

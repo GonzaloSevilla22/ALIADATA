@@ -9,7 +9,7 @@
  * en el borde de lectura.
  */
 
-export const QUOTE_STATUSES = ["draft", "sent", "accepted", "expired", "rejected"] as const
+export const QUOTE_STATUSES = ["draft", "sent", "accepted", "expired", "rejected", "delivered"] as const
 
 export type QuoteStatus = (typeof QUOTE_STATUSES)[number]
 
@@ -81,6 +81,17 @@ export interface QuoteConvertResult {
   replayed: boolean
 }
 
+/**
+ * "Pasar a remito": `POST /quotes/{id}/delivery-note`. Sin líneas ni precios: salen
+ * del presupuesto. La clave de idempotencia viaja por `Idempotency-Key`.
+ */
+export interface QuoteDeliveryNoteInput {
+  revision: number
+  branch_id: string
+  delivery_address: string | null
+  notes: string | null
+}
+
 // ── Salida ─────────────────────────────────────────────────────────────────────
 
 export interface QuoteItemApiRow {
@@ -131,8 +142,18 @@ export interface QuoteApiRow {
   updated_by: string | null
   /** `draft|sent` con `valid_until` pasada, derivado con el día ART. */
   is_expired: boolean
-  /** La orden de venta generada al convertir (`accepted`), si existe. */
+  /** La venta generada al convertir (directa, o a través del remito), si existe. */
   sales_order_id: string | null
+  /** El cliente fue dado de baja. Sólo viene en el detalle. */
+  client_deleted?: boolean
+  /** presupuesto-a-remito: el remito vigente (no anulado) nacido de este presupuesto. */
+  delivery_note_id?: string | null
+  delivery_note_number?: number | null
+  /** `R-00000007`, armado por el servidor. */
+  delivery_note_number_label?: string | null
+  delivery_note_status?: "issued" | "converted" | "canceled" | null
+  /** Tuvo algún remito (también anulado): no se puede eliminar. */
+  has_delivery_notes?: boolean
   /** Nombre del emisor tal como lo imprime el PDF; sólo viene en el detalle. */
   issuer_name?: string | null
   items: QuoteItemApiRow[]

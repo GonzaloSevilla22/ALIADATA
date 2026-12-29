@@ -12,10 +12,22 @@ import { catalogPriceHint, isModifiedAfterSent, quoteActions, quoteFileName } fr
 import type { QuoteApiRow, QuoteItemApiRow, QuoteStatus } from "@/lib/quote-types"
 import type { Product, UnitOfMeasure } from "@/lib/types"
 
-type ActionsInput = Pick<QuoteApiRow, "status" | "is_expired" | "sent_at" | "sales_order_id">
+type ActionsInput = Pick<
+  QuoteApiRow,
+  "status" | "is_expired" | "sent_at" | "sales_order_id" | "has_delivery_notes" | "items" | "client_deleted"
+>
 
 function input(status: QuoteStatus, overrides: Partial<ActionsInput> = {}): ActionsInput {
-  return { status, is_expired: false, sent_at: null, sales_order_id: null, ...overrides }
+  return {
+    status,
+    is_expired: false,
+    sent_at: null,
+    sales_order_id: null,
+    has_delivery_notes: false,
+    client_deleted: false,
+    items: [{ product_id: "p-1" } as QuoteItemApiRow],
+    ...overrides,
+  }
 }
 
 describe("quoteActions — con permiso (CAN_QUOTE)", () => {
@@ -197,5 +209,61 @@ describe("catalogPriceHint", () => {
   it("una línea de servicio o con producto que ya no está no tiene precio de lista", () => {
     expect(catalogPriceHint(line({ product_id: null }), [REMERA], unitsById)).toBeNull()
     expect(catalogPriceHint(line({ product_id: "p-baja" }), [REMERA], unitsById)).toBeNull()
+  })
+})
+
+describe("quoteActions — presupuesto-a-remito", () => {
+  it.each(["draft", "sent"] as const)("%s vigente y sólo productos: ofrece 'Remito' habilitado", (status) => {
+    expect(quoteActions(input(status), true).convertToDeliveryNote).toEqual({ visible: true, disabledReason: null })
+  })
+
+  it.each(["expired", "rejected", "accepted", "delivered"] as const)("%s: no ofrece 'Remito'", (status) => {
+    expect(quoteActions(input(status), true).convertToDeliveryNote.visible).toBe(false)
+  })
+
+  it("sin permiso no se ofrece", () => {
+    expect(quoteActions(input("sent"), false).convertToDeliveryNote.visible).toBe(false)
+  })
+
+  it("vencido: se ve deshabilitado y explica que está vencido", () => {
+    const { visible, disabledReason } = quoteActions(input("sent", { is_expired: true }), true).convertToDeliveryNote
+    expect(visible).toBe(true)
+    expect(disabledReason).toMatch(/vencido/i)
+  })
+
+  it("con una línea de servicio: deshabilitado, el remito sólo lleva productos y puede ir directo a venta", () => {
+    const items = [{ product_id: "p-1" }, { product_id: null }] as QuoteItemApiRow[]
+    const a = quoteActions(input("sent", { items }), true)
+    expect(a.convertToDeliveryNote.visible).toBe(true)
+    expect(a.convertToDeliveryNote.disabledReason).toMatch(/sólo lleva productos/i)
+    expect(a.convertToDeliveryNote.disabledReason).toMatch(/directo a venta/i)
+    expect(a.canConvert).toBe(true)
+  })
+
+  it("cliente dado de baja: deshabilitado y lo explica", () => {
+    const a = quoteActions(input("draft", { client_deleted: true }), true)
+    expect(a.convertToDeliveryNote.disabledReason).toMatch(/cliente/i)
+  })
+
+  it("delivered: sólo duplicar; no se edita, no se rechaza, no se elimina ni se convierte directo", () => {
+    const a = quoteActions(input("delivered", { has_delivery_notes: true }), true)
+    expect(a).toMatchObject({
+      canEdit: false,
+      canMarkSent: false,
+      markSentOnShare: false,
+      showSaleButton: false,
+      canReject: false,
+      canDelete: false,
+      canDuplicate: true,
+      showViewSale: false,
+    })
+  })
+
+  it("delivered ya convertido en venta: ofrece ver la venta", () => {
+    expect(quoteActions(input("delivered", { sales_order_id: "so-1" }), true).showViewSale).toBe(true)
+  })
+
+  it("un borrador nunca enviado con remitos (anulados) no se elimina", () => {
+    expect(quoteActions(input("draft", { has_delivery_notes: true }), true).canDelete).toBe(false)
   })
 })

@@ -23,9 +23,12 @@ import { pythonClient } from "@/lib/api/python-client"
 import { fetchDocumentPdf, type PdfDisposition } from "@/lib/api/document-pdf"
 import { queryKeys } from "@/lib/query-keys"
 import { invalidateAfterSale } from "@/lib/query-invalidation"
+import { invalidateAfterDeliveryNoteMutation } from "@/hooks/data/use-delivery-notes"
+import type { DeliveryNoteApiRow } from "@/lib/delivery-note-types"
 import type {
   CreateQuoteInput,
   Paginated,
+  QuoteDeliveryNoteInput,
   QuoteApiRow,
   QuoteConvertInput,
   QuoteConvertResult,
@@ -189,6 +192,34 @@ export function useConvertQuote() {
     onSuccess: () => {
       queryClient.invalidateQueries({ queryKey: queryKeys.quotes.all() })
       invalidateAfterSale(queryClient)
+    },
+  })
+}
+
+/**
+ * presupuesto-a-remito — "Pasar a remito" (`POST /quotes/{id}/delivery-note`):
+ * emite el remito (descuenta stock) y deja el presupuesto "Con remito". No es una
+ * venta: invalida presupuestos, remitos y stock, nada de ventas ni de dinero.
+ */
+export function useConvertQuoteToDeliveryNote() {
+  const queryClient = useQueryClient()
+
+  return useMutation({
+    mutationFn: ({
+      quoteId,
+      payload,
+      idempotencyKey,
+    }: {
+      quoteId: string
+      payload: QuoteDeliveryNoteInput
+      idempotencyKey: string
+    }): Promise<DeliveryNoteApiRow> =>
+      pythonClient.post<DeliveryNoteApiRow>(`/quotes/${quoteId}/delivery-note`, payload, {
+        "Idempotency-Key": idempotencyKey,
+      }),
+    onSuccess: () => {
+      queryClient.invalidateQueries({ queryKey: queryKeys.quotes.all() })
+      invalidateAfterDeliveryNoteMutation(queryClient)
     },
   })
 }

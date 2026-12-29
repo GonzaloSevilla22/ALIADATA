@@ -135,6 +135,9 @@ const FISCAL_CLAIM_IN_FLIGHT_ERROR = /fiscal_document_claim_in_flight/
 // que reutiliza además `cash_requires_session` y el vocabulario de stock del
 // núcleo de venta). Mismo mapa que venta y compra — no un segundo mapa.
 const QUOTE_LOCKED_CONVERTED_ERROR = /quote_locked_converted/
+// presupuesto-a-remito
+const QUOTE_LOCKED_DELIVERED_ERROR = /quote_locked_delivered/
+const QUOTE_HAS_SERVICE_LINES_ERROR = /quote_has_service_lines/
 const QUOTE_EXPIRED_ERROR = /quote_expired/
 const QUOTE_INVALID_STATE_ERROR = /quote_invalid_state/
 const QUOTE_NOT_DELETABLE_ERROR = /quote_not_deletable/
@@ -484,6 +487,22 @@ export function humanizeOperationError(
       message:
         "Este presupuesto ya se convirtió en una venta y no se puede modificar. " +
         "Los cambios se hacen sobre la venta; para presupuestar algo parecido, duplicalo.",
+    }
+  }
+
+  if (QUOTE_LOCKED_DELIVERED_ERROR.test(message)) {
+    return {
+      message:
+        "Este presupuesto tiene un remito vigente y no se puede modificar: los cambios se hacen sobre el remito. " +
+        "Si lo anulás, el presupuesto se reabre.",
+    }
+  }
+
+  if (QUOTE_HAS_SERVICE_LINES_ERROR.test(message)) {
+    return {
+      message:
+        "El remito sólo lleva productos y este presupuesto tiene líneas de servicio. " +
+        "Podés pasarlo directo a venta. No se emitió nada.",
     }
   }
 

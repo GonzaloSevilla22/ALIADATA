@@ -610,3 +610,17 @@ describe("fetchDeliveryNotePdf", () => {
     })
   })
 })
+
+describe("useCancelDeliveryNote — presupuesto-a-remito", () => {
+  it("anular puede reabrir el presupuesto de origen: invalida también los presupuestos", async () => {
+    const { queryClient, wrapper } = setup()
+    const spy = vi.spyOn(queryClient, "invalidateQueries")
+    const { result } = renderHook(() => useCancelDeliveryNote(), { wrapper })
+
+    await act(async () => {
+      await result.current.mutateAsync({ deliveryNoteId: "dn-1", payload: cancelPayload })
+    })
+
+    expect(spy).toHaveBeenCalledWith({ queryKey: queryKeys.quotes.all() })
+  })
+})

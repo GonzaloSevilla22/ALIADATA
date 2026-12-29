@@ -13,7 +13,7 @@ import type { QuoteApiRow, QuoteItemApiRow } from "@/lib/quote-types"
 import type { Product, UnitOfMeasure } from "@/lib/types"
 
 export interface QuoteActions {
-  /** Editar (en `expired`/`rejected` lo reabre como borrador). Todo estado menos `accepted`. */
+  /** Editar (en `expired`/`rejected` lo reabre como borrador). Todo estado menos `accepted` y `delivered`. */
   canEdit: boolean
   /** Botón explícito "Marcar como enviado". Sólo en `draft`. */
   canMarkSent: boolean
@@ -27,19 +27,34 @@ export interface QuoteActions {
   canConvert: boolean
   canReject: boolean
   canDuplicate: boolean
-  /** Sólo un `draft` NUNCA enviado admite eliminarse. */
+  /** Sólo un `draft` NUNCA enviado y sin historia de remitos admite eliminarse. */
   canDelete: boolean
-  /** `accepted` con una orden generada: enlace a la venta (lectura, sin exigir rol). */
+  /** `accepted`/`delivered` con una venta generada: enlace (lectura, sin exigir rol). */
   showViewSale: boolean
+  /** presupuesto-a-remito: "Remito" sobre un abierto; `disabledReason` explica por qué no. */
+  convertToDeliveryNote: { visible: boolean; disabledReason: string | null }
 }
 
-type QuoteActionsInput = Pick<QuoteApiRow, "status" | "is_expired" | "sent_at" | "sales_order_id">
+type QuoteActionsInput = Pick<
+  QuoteApiRow,
+  "status" | "is_expired" | "sent_at" | "sales_order_id" | "has_delivery_notes" | "client_deleted" | "items"
+>
+
+/** Primer motivo (el que hay que resolver antes) por el que un abierto no puede pasar a remito. */
+function deliveryNoteBlockReason(quote: QuoteActionsInput): string | null {
+  if (quote.is_expired) return "El presupuesto está vencido: ampliá la validez editándolo o duplicalo."
+  if (quote.items.some((item) => !item.product_id)) {
+    return "El remito sólo lleva productos y este presupuesto tiene líneas de servicio: podés pasarlo directo a venta."
+  }
+  if (quote.client_deleted) return "El cliente fue dado de baja: editá el presupuesto y elegí un cliente vigente."
+  return null
+}
 
 export function quoteActions(quote: QuoteActionsInput, canQuote: boolean): QuoteActions {
   const open = quote.status === "draft" || quote.status === "sent"
   const showSaleButton = canQuote && open
   return {
-    canEdit: canQuote && quote.status !== "accepted",
+    canEdit: canQuote && quote.status !== "accepted" && quote.status !== "delivered",
     canMarkSent: canQuote && quote.status === "draft",
     markSentOnShare: canQuote && quote.status === "draft",
     showSaleButton,
@@ -47,8 +62,12 @@ export function quoteActions(quote: QuoteActionsInput, canQuote: boolean): Quote
     canConvert: showSaleButton && !quote.is_expired,
     canReject: canQuote && open,
     canDuplicate: canQuote,
-    canDelete: canQuote && quote.status === "draft" && !quote.sent_at,
-    showViewSale: quote.status === "accepted" && !!quote.sales_order_id,
+    canDelete: canQuote && quote.status === "draft" && !quote.sent_at && !quote.has_delivery_notes,
+    showViewSale: (quote.status === "accepted" || quote.status === "delivered") && !!quote.sales_order_id,
+    convertToDeliveryNote: {
+      visible: showSaleButton,
+      disabledReason: showSaleButton ? deliveryNoteBlockReason(quote) : null,
+    },
   }
 }
 

@@ -38,6 +38,7 @@ const mocks = vi.hoisted(() => ({
   fetchQuotePdf: vi.fn(),
   useSalesOrder: vi.fn(),
   convertDialog: vi.fn(),
+  deliveryDialog: vi.fn(),
 }))
 
 const U: UnitOfMeasure = { id: "u-u", name: "Unidad", symbol: "u", type: "unit", factor: 1, isSystem: true }
@@ -80,6 +81,18 @@ vi.mock("@/components/quotes/ConvertQuoteDialog", () => ({
       <div role="dialog" aria-label="Pasar a venta (mock)">
         <button type="button" onClick={() => props.onOpenChange(false)}>
           Cerrar diálogo (mock)
+        </button>
+      </div>
+    ) : null
+  },
+}))
+vi.mock("@/components/quotes/ConvertQuoteToDeliveryNoteDialog", () => ({
+  ConvertQuoteToDeliveryNoteDialog: (props: { open: boolean; onOpenChange: (open: boolean) => void }) => {
+    mocks.deliveryDialog(props)
+    return props.open ? (
+      <div role="dialog" aria-label="Pasar a remito (mock)">
+        <button type="button" onClick={() => props.onOpenChange(false)}>
+          Cerrar remito (mock)
         </button>
       </div>
     ) : null
@@ -783,5 +796,98 @@ describe("QuoteDetailPage — eliminar", () => {
     await waitFor(() => expect(mocks.toastError).toHaveBeenCalled())
     expect(mocks.toastError.mock.calls[0][0]).not.toBe("quote_not_deletable")
     expect(mocks.push).not.toHaveBeenCalled()
+  })
+})
+
+describe("QuoteDetailPage — presupuesto a remito", () => {
+  const delivered = (overrides: Partial<QuoteApiRow> = {}) =>
+    quote({
+      status: "delivered",
+      delivery_note_id: "dn-7",
+      delivery_note_number: 7,
+      delivery_note_number_label: "R-00000007",
+      delivery_note_status: "issued",
+      has_delivery_notes: true,
+      ...overrides,
+    })
+
+  it("un abierto ofrece 'Remito' y abre el diálogo", () => {
+    render(<QuoteDetailPage />)
+    fireEvent.click(screen.getByRole("button", { name: /^remito$/i }))
+
+    expect(screen.getByRole("dialog", { name: /pasar a remito/i })).toBeInTheDocument()
+  })
+
+  it("con líneas de servicio 'Remito' está deshabilitado y explica por qué", () => {
+    setQuote(quote({ items: [line({ id: "i-2", product_id: null })] }))
+    render(<QuoteDetailPage />)
+
+    const button = screen.getByRole("button", { name: /^remito$/i })
+    expect(button).toBeDisabled()
+    expect(button).toHaveAccessibleDescription(/sólo lleva productos/i)
+  })
+
+  it("vencido: deshabilitado, sin repetir la leyenda del vencimiento", () => {
+    setQuote(quote({ status: "sent", is_expired: true, valid_until: "2026-09-20" }))
+    render(<QuoteDetailPage />)
+
+    const button = screen.getByRole("button", { name: /^remito$/i })
+    expect(button).toBeDisabled()
+    expect(button).toHaveAccessibleDescription(/ampliá la validez/i)
+    expect(screen.getAllByText(/vencido el 20\/09\/2026: ampliá la validez/i)).toHaveLength(1)
+  })
+
+  it("un cajero no ve 'Remito'", () => {
+    asRoles(["cashier"])
+    render(<QuoteDetailPage />)
+
+    expect(screen.queryByRole("button", { name: /^remito$/i })).not.toBeInTheDocument()
+  })
+
+  it("delivered: 'Remito generado' con número, estado y enlace; sólo compartir y duplicar", () => {
+    setQuote(delivered())
+    render(<QuoteDetailPage />)
+
+    const region = screen.getByRole("region", { name: /remito generado/i })
+    expect(region).toHaveTextContent("R-00000007")
+    expect(within(region).getByRole("link", { name: /ver remito/i })).toHaveAttribute("href", "/remitos/dn-7")
+    expect(screen.getByRole("button", { name: /compartir/i })).toBeInTheDocument()
+    expect(screen.getByRole("link", { name: /duplicar/i })).toBeInTheDocument()
+    expect(screen.queryByRole("link", { name: /editar/i })).not.toBeInTheDocument()
+    for (const name of [/^venta$/i, /^remito$/i, /rechazar/i, /eliminar/i, /marcar como enviado/i]) {
+      expect(screen.queryByRole("button", { name })).not.toBeInTheDocument()
+    }
+    expect(screen.queryByRole("region", { name: /venta generada/i })).not.toBeInTheDocument()
+  })
+
+  it("delivered vencido no avisa vencimiento", () => {
+    setQuote(delivered({ is_expired: true, valid_until: "2026-09-20" }))
+    render(<QuoteDetailPage />)
+
+    expect(screen.queryByRole("status", { name: /vencido/i })).not.toBeInTheDocument()
+  })
+
+  it("delivered ya convertido: además 'Venta generada' con la orden y su comprobante", () => {
+    setQuote(delivered({ sales_order_id: "so-7", delivery_note_status: "converted" }))
+    mocks.useSalesOrder.mockReturnValue({
+      data: { id: "so-7", status: "confirmed", fiscal_document_id: null },
+      isLoading: false,
+      isError: false,
+    })
+    render(<QuoteDetailPage />)
+
+    expect(mocks.useSalesOrder).toHaveBeenCalledWith("so-7")
+    const region = screen.getByRole("region", { name: /venta generada/i })
+    expect(within(region).getByRole("link", { name: /ver venta/i })).toHaveAttribute("href", "/ventas/ordenes/so-7")
+    expect(within(region).getByText(/sin comprobante/i)).toBeInTheDocument()
+  })
+
+  it("el diálogo sigue montado tras emitir aunque el presupuesto ya no ofrezca 'Remito'", () => {
+    const view = render(<QuoteDetailPage />)
+    fireEvent.click(screen.getByRole("button", { name: /^remito$/i }))
+    setQuote(delivered())
+    view.rerender(<QuoteDetailPage />)
+
+    expect(screen.getByRole("dialog", { name: /pasar a remito/i })).toBeInTheDocument()
   })
 })

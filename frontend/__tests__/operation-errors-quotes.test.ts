@@ -180,3 +180,23 @@ describe("sin regresiones sobre el mapa existente", () => {
     expect(humanizeOperationError("algo raro del servidor")).toEqual({ message: "algo raro del servidor" })
   })
 })
+
+describe("presupuesto-a-remito — literales nuevos", () => {
+  it("quote_has_service_lines: el remito sólo lleva productos; el presupuesto va directo a venta", () => {
+    const { message } = humanizeOperationError(
+      "quote_has_service_lines: el presupuesto tiene líneas de servicio y el remito sólo lleva productos",
+    )
+    expect(message).toMatch(/sólo lleva productos/i)
+    expect(message).toMatch(/directo a venta/i)
+    expect(message).not.toMatch(/quote_has_service_lines/)
+  })
+
+  it("quote_locked_delivered: los cambios se hacen sobre el remito", () => {
+    const { message } = humanizeOperationError(
+      "quote_locked_delivered: el presupuesto tiene un remito vigente; los cambios se hacen sobre el remito",
+    )
+    expect(message).toMatch(/remito vigente/i)
+    expect(message).toMatch(/sobre el remito/i)
+    expect(message).not.toMatch(/quote_locked_delivered/)
+  })
+})
