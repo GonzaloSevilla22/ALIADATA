@@ -70,6 +70,9 @@ class CommercialLine:
     # su precisión y el subtotal al centavo.
     unit_price: Decimal
     subtotal: Decimal
+    # Código del producto congelado al emitir (`sku_snapshot`); el render lo
+    # imprime bajo la descripción. Distingue variantes que se llaman igual.
+    code: str | None = None
 
 
 @dataclass(frozen=True)
@@ -140,6 +143,7 @@ def _line(raw: Mapping[str, Any]) -> CommercialLine:
         quantity_label=f"{quantity} {symbol}" if symbol else quantity,
         unit_price=Decimal(str(raw["price"])),
         subtotal=Decimal(str(raw["subtotal"])),
+        code=_text(raw.get("sku_snapshot")),
     )
 
 

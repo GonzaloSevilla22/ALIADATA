@@ -1354,3 +1354,62 @@ class TestQuoteServiceResolvesTheBranding:
 
         detail = await svc.get_quote_detail(_repo(), ACCOUNT_ID, QUOTE_ID)
         assert detail["issuer_name"] == "Sumar"
+
+
+# ══════════════════════════════════════════════════════════════════════════════
+# Código del producto en las líneas del presupuesto (fix presupuesto-codigo-en-lineas)
+#
+# Un catálogo de variantes que se llaman igual que su padre (perfiles: "MARCO
+# PF/ABRIR" 2216-03 y 2216-05) dejaba dos líneas indistinguibles. El código ya
+# vive congelado en `quote_items.sku_snapshot`; faltaba imprimirlo.
+# ══════════════════════════════════════════════════════════════════════════════
+
+class TestQuoteLineCode:
+    def test_line_carries_the_frozen_code(self):
+        view = _view(lines=[_line("MARCO PF/ABRIR", sku_snapshot="2216-05")])
+
+        assert view.lines[0].code == "2216-05"
+        assert view.lines[0].description == "MARCO PF/ABRIR"  # el nombre no se toca
+
+    @pytest.mark.parametrize("sku", [None, "", "   "])
+    def test_line_without_a_code_has_none(self, sku):
+        assert _view(lines=[_line("Instalación", sku_snapshot=sku)]).lines[0].code is None
+
+    def test_line_whose_payload_has_no_sku_key_has_none(self):
+        assert _view(lines=[_line("Tornillo")]).lines[0].code is None
+
+    def test_code_is_trimmed(self):
+        assert _view(lines=[_line("Tornillo", sku_snapshot="  T-01 ")]).lines[0].code == "T-01"
+
+    def test_pdf_prints_the_code_next_to_each_description(self):
+        view = _view(lines=[
+            _line("MARCO PF/ABRIR", "1", "85692", "85692", sku_snapshot="2216-03"),
+            _line("MARCO PF/ABRIR", "1", "94261", "94261", sku_snapshot="2216-05"),
+            _line("Instalación", "1", "300", "300"),
+        ])
+
+        text = _pdf_text(_pdf(view))
+
+        assert "Cód. 2216-03" in text and "Cód. 2216-05" in text
+        assert text.count("Cód.") == 2  # la línea sin código no imprime el rótulo
+        assert text.index("Cód. 2216-03") < text.index("Cód. 2216-05")  # cada código con su renglón
+
+    def test_pdf_without_codes_prints_no_label(self):
+        assert "Cód." not in _pdf_text(_pdf(_view(lines=[_line("Tornillo")])))
+
+    @pytest.mark.parametrize("show_prices", [False, True])
+    def test_delivery_note_prints_the_code_with_and_without_prices(self, show_prices):
+        view = _dn_view(
+            lines=[_line("MARCO PF/ABRIR", sku_snapshot="2216-05"), _line("Flete")],
+            show_prices=show_prices,
+        )
+
+        assert [line.code for line in view.lines] == ["2216-05", None]
+        text = _pdf_text(_pdf(view))
+        assert "Cód. 2216-05" in text and text.count("Cód.") == 1
+
+    def test_purchase_delivery_note_prints_the_code(self):
+        view = _dn_view(_dn(direction="purchase"), lines=[_line("Tornillo", sku_snapshot="T-01")])
+
+        assert view.lines[0].code == "T-01"
+        assert "Cód. T-01" in _pdf_text(_pdf(view))
