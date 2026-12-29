@@ -58,7 +58,7 @@
 
 - [x] 7.1 `openspec validate kpi-nc-compensaciones --strict` y tabla de evidencia TDD
 - [x] 7.2 Actualizar la ficha en `CHANGES.md` y sumar el humo a `docs/pendientes-manuales-po.md`; actualizar la cantidad de migraciones en `CLAUDE.md` y correr `python scripts/ci/check_docs_sync.py --fix`
-- [ ] 7.3 Abrir el PR. No mergear con checks en rojo
+- [x] 7.3 Abrir el PR. No mergear con checks en rojo
 
 ## 8. Después del merge
 
