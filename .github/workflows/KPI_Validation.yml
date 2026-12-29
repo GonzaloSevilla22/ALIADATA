@@ -1976,6 +1976,32 @@ jobs:
             exit 1
           fi
           echo "20261095000001 idempotente: schema IDÉNTICO al previo, rpc_reserve_ai_usage con las dos ramas y un solo job reset-ai-counters con la ventana de consultas."
+          # kpi-nc-compensaciones (2026-12-29, governance MEDIO): reaplicación de 20261097000001 AL FINAL de la cadena. Es OBLIGATORIA:
+          # los reapply de arriba de 20261005000001 (_pay_reverse_party_charge) y 20261042000001/20261062000001 (rpc_dashboard_kpi_summary) dejan
+          # los cuerpos SIN la marca de compensación ni los cargos netos. La columna ya existe (la dejó el reset de reconvergencia), así
+          # que el backfill NO vuelve a clasificar. SIN tolerancia; schema_snapshot() no compara cuerpos, se re-consultan por md5.
+          # ⚠️ Toda migración POSTERIOR que redefina una de estas cuatro funciones tiene que rebasar este paso en el mismo PR.
+          KNC_OUT1=$(psql -v ON_ERROR_STOP=1 "$DSN" -f supabase/migrations/20261097000001_kpi_nc_compensaciones.sql 2>&1) || { echo "$KNC_OUT1"; echo "ERROR: el reapply de 20261097000001 falló (sin tolerancia)."; exit 1; }
+          KNC_OUT2=$(psql -v ON_ERROR_STOP=1 "$DSN" -f supabase/migrations/20261097000001_kpi_nc_compensaciones.sql 2>&1) || { echo "$KNC_OUT2"; echo "ERROR: la segunda pasada de 20261097000001 falló (sin tolerancia)."; exit 1; }
+          if ! echo "$KNC_OUT2" | grep -qF 'compensaciones marcadas por el backfill: clientes=0, proveedores=0'; then
+            echo "ERROR: la segunda pasada de 20261097000001 volvió a clasificar movimientos."
+            exit 1
+          fi
+          schema_snapshot > /tmp/schema_after_knc_reapply.txt
+          if ! diff -u /tmp/schema_after_icv_reapply.txt /tmp/schema_after_knc_reapply.txt; then
+            echo "NOT IDEMPOTENT: reaplicar 20261097000001 cambió el schema (constraints + firmas de función + ACLs):"
+            exit 1
+          fi
+          KNC_BODIES=$(psql -tA "$DSN" -c "SELECT count(*) FROM pg_proc p JOIN pg_namespace n ON n.oid = p.pronamespace AND n.nspname = 'public' JOIN (VALUES
+              ('_pay_reverse_party_charge', '1856641f38da1fbf0c7911b0dd2026f1'),
+              ('reporting_credit_notes_in_window', 'e3a3174588c018669556978b4671603f'),
+              ('rpc_period_comparison', '1ba6ee380fc7c6beb947da3948dd9bf4'),
+              ('rpc_dashboard_kpi_summary', 'c3d2744f705d073ee31d91db0711aa47')) AS e(fn, h) ON e.fn = p.proname AND e.h = md5(replace(p.prosrc, E'\r', ''))")
+          if [ "$KNC_BODIES" != "4" ]; then
+            echo "ERROR: después de reaplicar 20261097000001, los cuatro cuerpos de kpi-nc-compensaciones no quedaron (md5): $KNC_BODIES de 4."
+            exit 1
+          fi
+          echo "20261097000001 idempotente: schema IDÉNTICO al previo, sin reclasificar y con los cuatro cuerpos nuevos."
 
       # -v ON_ERROR_STOP=1 is required: without it psql prints RAISE EXCEPTION
       # errors but still exits 0, so failing assertions show green in CI.
@@ -2051,6 +2077,13 @@ jobs:
       # raíz del repo (usa \i y \set con rutas relativas).
       - name: Run productos padre variantes gate (strict)
         run: python3 scripts/ci/run_gate_strict.py supabase/tests/test_productos_padre_variantes.sql
+
+      # kpi-nc-compensaciones: editar o borrar una venta a crédito NO resta como devolución. EJECUTA las RPCs reales (venta por
+      # formulario y POS, edición, borrado, compra a crédito, cobro, nota de crédito real) y fija las cuatro RPCs de ingresos,
+      # «Cobrado» (incluido entre meses), la marca en los dos ledgers, saldo/huella/aging sin cambios, la regla de NC en un solo
+      # lugar y los permisos. Una transacción con ROLLBACK. Es un gate de DINERO: corre con el wrapper estricto.
+      - name: Run KPI compensaciones gate (strict)
+        run: python3 scripts/ci/run_gate_strict.py supabase/tests/test_kpi_nc_compensaciones.sql
 
       # productos-padre-variantes (tanda A, tareas 4.3/4.4): carrera con DOS conexiones reales entre la corrección de la unidad de una familia
       # y una compra de una variante, en los dos órdenes: la que llega segunda espera la fila y decide sobre lo commiteado (P0400
