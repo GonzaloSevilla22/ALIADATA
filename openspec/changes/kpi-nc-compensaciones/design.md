@@ -114,6 +114,12 @@ Ninguna firma cambia, así que va `CREATE OR REPLACE`. Igual se reafirman los pe
 
 La cadena de reaplicación de `KPI_Validation.yml` vuelve a dejar los cuerpos viejos de `_pay_reverse_party_charge` (`20261005000001`) y `rpc_dashboard_kpi_summary` (`20261042000001`). La migración nueva va **al final**, después de `20261095000001`. Ningún md5 de los pasos actuales fija las cuatro funciones, así que hoy no hay bloque que retirar; el apply lo vuelve a comprobar.
 
+### Notas del apply (2026-12-29)
+
+- **Número de migración**: `20261097000001`. El `20261096000001` ya lo usa otro change en curso (PR #709); el despliegue corre con `--include-all`, así que el orden de merge no importa.
+- **`EXPLAIN ANALYZE` de D4**: con 10.000 movimientos en una sola cuenta, los cargos netos tardan 17,6 ms (0,9 ms de planificación; `HashAggregate` de 5.001 grupos, `hash left join` contra `sales_orders`). D4 queda.
+- **Barrido estructural**: además del helper, `_customer_open_items` (aging) menciona `credit_note` y ahí la compensación **sí** cuenta; el gate la excluye de forma explícita.
+
 ## Risks / Trade-offs
 
 - **Los números históricos suben sin aviso** → es la corrección pedida. Se mide antes y después por cuenta, y el PO avisa a las dos cuentas afectadas si quiere.
@@ -135,7 +141,7 @@ La cadena de reaplicación de `KPI_Validation.yml` vuelve a dejar los cuerpos vi
 3. Comparar «Ventas del mes» con el total de ventas del mes en las cuentas afectadas.
 4. Humo del PO.
 
-**Rollback**: `supabase/migrations_bak/rollback_20261096000001_kpi_nc_compensaciones.sql` restaura los cuatro cuerpos de D6. Las columnas quedan: no las lee nadie y conservan la clasificación.
+**Rollback**: `supabase/migrations_bak/rollback_20261097000001_kpi_nc_compensaciones.sql` restaura los cuatro cuerpos de D6. Las columnas quedan: no las lee nadie y conservan la clasificación.
 
 ## Open Questions
 
