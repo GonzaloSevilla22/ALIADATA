@@ -138,7 +138,7 @@ Una sola tanda de apply, un PR: el backend sin pantalla no le sirve a nadie, y e
 
 ## Open Questions
 
-Ninguna bloquea el apply; si el PO no responde, rige la recomendada.
+**Resueltas por el PO (2026-12-29): las cuatro por la opción recomendada** — OQ-1 (a) rechazar el remito si el presupuesto tiene líneas de servicio; OQ-2 (a) anular el remito reabre el presupuesto automáticamente; OQ-3 (a) el rol `stock` no convierte; OQ-4 (a) entregas parciales fuera de alcance.
 
 - **OQ-1. Presupuesto con líneas de servicio.** (a) *Recomendada*: no pasa a remito; se convierte directo en venta. (b) El remito lleva sólo los productos y el servicio se agrega a mano en la venta: riesgo de facturar de menos. (c) Permitir servicios en los remitos: cambio propio.
 - **OQ-2. ¿Anular el remito reabre el presupuesto?** (a) *Recomendada*: sí, automático. (b) No: queda cerrado y hay que duplicarlo.

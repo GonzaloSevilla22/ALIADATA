@@ -2,11 +2,11 @@
 
 ## 1. Preparación
 
-- [ ] 1.1 Confirmar el número de migración libre en `origin/main` y en prod (`20261096000001` lo estaba el 2026-12-29); si se ocupó, renumerar
-- [ ] 1.2 Bajar de **prod** el `pg_get_functiondef`, las ACL y el COMMENT de `rpc_create_sale_delivery_note`, `rpc_cancel_delivery_note`, `rpc_update_quote` y `rpc_delete_quote`; comparar por líneas sin CR contra la última migración de cada una. Si difieren, manda prod
-- [ ] 1.3 Leer en prod el nombre y la definición vigentes del CHECK de `quotes.status`, y las filas de `quote` en `document_status_transitions`
-- [ ] 1.4 Red de seguridad: correr en verde y anotar los conteos de `test_presupuestos_modulo`, `test_presupuesto_a_venta` (+ race), `test_remitos_venta` (+ race), `test_remito_a_venta`, `test_remitos_compra`, `test_remito_a_compra`, `test_document_status_transition_role_matrix`, `test_function_acl_gate`, y los tests de backend y frontend de presupuestos y remitos
-- [ ] 1.5 Buscar con grep todo lector que enumere estados de `quote` (SQL, Python, TS, Edge Functions) y anotar cuáles deben conocer `delivered`
+- [x] 1.1 Confirmar el número de migración libre en `origin/main` y en prod (`20261096000001` lo estaba el 2026-12-29); si se ocupó, renumerar
+- [x] 1.2 Bajar de **prod** el `pg_get_functiondef`, las ACL y el COMMENT de `rpc_create_sale_delivery_note`, `rpc_cancel_delivery_note`, `rpc_update_quote` y `rpc_delete_quote`; comparar por líneas sin CR contra la última migración de cada una. Si difieren, manda prod
+- [x] 1.3 Leer en prod el nombre y la definición vigentes del CHECK de `quotes.status`, y las filas de `quote` en `document_status_transitions`
+- [x] 1.4 Red de seguridad: correr en verde y anotar los conteos de `test_presupuestos_modulo`, `test_presupuesto_a_venta` (+ race), `test_remitos_venta` (+ race), `test_remito_a_venta`, `test_remitos_compra`, `test_remito_a_compra`, `test_document_status_transition_role_matrix`, `test_function_acl_gate`, y los tests de backend y frontend de presupuestos y remitos
+- [x] 1.5 Buscar con grep todo lector que enumere estados de `quote` (SQL, Python, TS, Edge Functions) y anotar cuáles deben conocer `delivered`
 
 ## 2. Gates SQL (en rojo)
 
