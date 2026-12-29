@@ -196,6 +196,8 @@ El sistema SHALL usar la contraparte de reversión del helper compartido de carg
 
 El helper de reversión SHALL seguir traduciendo el rechazo por saldo negativo del ledger al código `P0425` y emitiendo su evento de reversión de cargo.
 
+Toda reversión registrada por el helper SHALL quedar marcada como compensación (`is_compensation = true`) en el ledger de cliente y en el de proveedor. El helper SHALL ser el único productor de la marca: la emisión de una nota de crédito real NOT SHALL pasar por él ni llevarla.
+
 #### Scenario: La edición revierte con el helper compartido
 - **WHEN** la edición de una venta a crédito cambia su importe
 - **THEN** la reversión del cargo anterior se resuelve por el helper compartido de reversión y el cargo nuevo por el helper compartido de cargo, sin lógica de cuenta corriente propia de la RPC de edición
@@ -204,4 +206,9 @@ El helper de reversión SHALL seguir traduciendo el rechazo por saldo negativo d
 - **GIVEN** una venta del POS a crédito cuyo cargo referencia el identificador de su orden
 - **WHEN** se edita su importe o se la borra
 - **THEN** la reversión referencia el mismo identificador de orden que el cargo
+
+#### Scenario: El helper marca la compensación y la nota de crédito real no
+- **GIVEN** una venta del POS a crédito
+- **WHEN** se la edita y después se emite una nota de crédito real sobre su orden
+- **THEN** el movimiento de la edición tiene `is_compensation = true` y el de la nota de crédito `is_compensation = false`, aunque los dos referencien la misma orden
 

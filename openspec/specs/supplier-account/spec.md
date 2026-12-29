@@ -36,6 +36,8 @@ El tipo `payment_made_reversal` SHALL designar la anulación de un pago a provee
 
 La ampliación del CHECK SHALL ser aditiva e idempotente: ninguna fila existente SHALL ser invalidada ni reescrita. La incorporación de `due_date` SHALL ser igualmente aditiva y nullable.
 
+El ledger SHALL llevar además la marca `is_compensation boolean NOT NULL DEFAULT false`, que distingue la reversión de un cargo escrita por la edición o el borrado de una compra (marca verdadera) de una nota de débito real (marca falsa). Sólo un movimiento `debit_note` SHALL poder llevarla, y un CHECK SHALL garantizarlo. La marca SHALL quedar fijada en la misma transacción que crea el movimiento, por el helper compartido de reversión, antes de que la fila sea visible para otra sesión, y NOT SHALL cambiar después. NOT SHALL alterar el saldo, el importe, el tipo ni la imputación del movimiento.
+
 #### Scenario: movimiento persiste balance_after
 - **WHEN** se postea un movimiento de `amount = 1000` (purchase) sobre una cuenta con `balance = 0`
 - **THEN** la fila del ledger tiene `balance_after = 1000` y la cabecera `supplier_accounts.balance` queda en `1000`
@@ -71,6 +73,10 @@ La ampliación del CHECK SHALL ser aditiva e idempotente: ninguna fila existente
 
 - **WHEN** quien puede escribir en la cuenta corrige el `due_date` de un cargo de compra abierto vía la RPC dedicada (`receivables-aging`)
 - **THEN** esa fila cambia únicamente su `due_date`; ningún otro campo del movimiento se modifica jamás por ningún camino
+
+#### Scenario: La compensación de una compra a crédito queda marcada
+- **WHEN** se edita o se borra una compra a crédito que cargó la cuenta del proveedor
+- **THEN** el movimiento `debit_note` resultante tiene `is_compensation = true`
 
 ### Requirement: Helper intra-transacción c30_register_supplier_account_movement
 El sistema SHALL proveer `public.c30_register_supplier_account_movement(p_account_id uuid, p_amount numeric, p_type text, p_reference_id uuid DEFAULT NULL, p_due_date date DEFAULT NULL) RETURNS uuid` con `SET search_path = public`, **REVOKE de PUBLIC**, que **NO abre transacción propia**, espejo exacto de `c30_register_customer_account_movement`: lock de cabecera con `FOR UPDATE`, `balance_after = balance + p_amount`, INSERT append-only con el vencimiento recibido, UPDATE de la cabecera, RETURN id. La acumulación SHALL usar UPDATE-then-INSERT, nunca `ON CONFLICT DO UPDATE` con delta.

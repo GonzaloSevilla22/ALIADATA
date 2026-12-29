@@ -44,7 +44,7 @@
 - [x] 5.1 Cablear el gate en `KPI_Validation.yml` con `run_gate_strict.py` y sumarlo a `MONEY_GATES` en `backend/tests/test_gate_strict_detector.py`, que fija la cantidad (hoy 36) y la compara con el workflow
 - [x] 5.2 Agregar la reaplicación de `20261097000001` **al final** de la cadena, después de `20261095000001`: dos pasadas sin tolerancia, `schema_snapshot` idéntico al eslabón previo y comprobación de los cuerpos finales
 - [x] 5.3 Buscar en el workflow las cuatro funciones y sus md5. Si un paso anterior fija alguna, retirar o ajustar ese bloque en el mismo PR
-- [ ] 5.4 Correr la cadena completa en local o confirmar el paso en verde en el PR
+- [x] 5.4 Correr la cadena completa en local o confirmar el paso en verde en el PR — confirmado: `validate-kpis` en verde en el PR #711 (9m10s), con la cadena de reaplicación completa
 
 ## 6. Frontend: textos y tipos
 
@@ -62,6 +62,6 @@
 
 ## 8. Después del merge
 
-- [ ] 8.1 Verificar en prod (sólo `SELECT`): versión, columnas y CHECK, 0 compensaciones sin marca, una definición por función y permisos
-- [ ] 8.2 Comparar, por cuenta afectada, «Ventas del mes» con el total de ventas del mes
-- [ ] 8.3 [PO] Humo: «Ventas del mes» coincide con `/ventas` filtrado al mes; editar una venta a crédito de prueba mueve el Tablero sólo por la diferencia
+- [x] 8.1 Verificar en prod (sólo `SELECT`): versión, columnas y CHECK, 0 compensaciones sin marca, una definición por función y permisos
+- [x] 8.2 Comparar, por cuenta afectada, «Ventas del mes» con el total de ventas del mes
+- [ ] [PO] 8.3 Humo: «Ventas del mes» coincide con `/ventas` filtrado al mes; editar una venta a crédito de prueba mueve el Tablero sólo por la diferencia
