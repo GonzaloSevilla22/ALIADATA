@@ -201,25 +201,32 @@ describe("QuoteDetailPage — cabecera y contenido", () => {
     expect(screen.getByText("Flete")).toBeInTheDocument()
   })
 
-  it("muestra el código congelado junto a la descripción, y distingue variantes homónimas", () => {
+  it("con códigos: la columna 'Código' va delante de la descripción y distingue variantes homónimas", () => {
     setQuote(
       quote({
         items: [
-          line({ id: "i-1", name_snapshot: "MARCO PF/ABRIR", sku_snapshot: "2216-03", line_no: 1 }),
+          line({ id: "i-1", name_snapshot: "MARCO PF/ABRIR", sku_snapshot: " 2216-03 ", line_no: 1 }),
           line({ id: "i-2", name_snapshot: "MARCO PF/ABRIR", sku_snapshot: "2216-05", line_no: 2 }),
+          line({ id: "i-3", name_snapshot: "Flete", product_id: null, sku_snapshot: null, line_no: 3 }),
         ],
       }),
     )
     render(<QuoteDetailPage />)
 
-    const rows = within(screen.getByRole("table", { name: /líneas del presupuesto/i })).getAllByRole("row")
-    expect(rows[1]).toHaveTextContent("MARCO PF/ABRIR")
-    expect(rows[1]).toHaveTextContent("Cód. 2216-03")
-    expect(rows[2]).toHaveTextContent("Cód. 2216-05")
-    expect(rows[2]).not.toHaveTextContent("2216-03")
+    const table = screen.getByRole("table", { name: /líneas del presupuesto/i })
+    const headers = within(table).getAllByRole("columnheader").map((th) => th.textContent)
+    expect(headers).toEqual(["Código", "Descripción", "Cant.", "Precio unit.", "Subtotal"])
+
+    const rows = within(table).getAllByRole("row")
+    const cells = (row: HTMLElement) => within(row).getAllByRole("cell").map((td) => td.textContent)
+    expect(cells(rows[1]).slice(0, 2)).toEqual(["2216-03", "MARCO PF/ABRIR"])
+    expect(cells(rows[2]).slice(0, 2)).toEqual(["2216-05", "MARCO PF/ABRIR"])
+    // la línea sin código conserva la celda (la tabla no se desalinea)
+    expect(cells(rows[3]).slice(0, 2)).toEqual(["—", "Flete"])
+    expect(table).not.toHaveTextContent("Cód.")
   })
 
-  it("una línea sin código (o con código en blanco) no muestra el rótulo", () => {
+  it("sin ningún código (nulo o en blanco) la columna 'Código' no aparece", () => {
     setQuote(
       quote({
         items: [
@@ -230,7 +237,11 @@ describe("QuoteDetailPage — cabecera y contenido", () => {
     )
     render(<QuoteDetailPage />)
 
-    expect(screen.getByRole("table", { name: /líneas del presupuesto/i })).not.toHaveTextContent("Cód.")
+    const table = screen.getByRole("table", { name: /líneas del presupuesto/i })
+    expect(within(table).getAllByRole("columnheader").map((th) => th.textContent)).toEqual([
+      "Descripción", "Cant.", "Precio unit.", "Subtotal",
+    ])
+    expect(within(within(table).getAllByRole("row")[1]).getAllByRole("cell")).toHaveLength(4)
   })
 
   it("el precio de lista de hoy aparece, sólo informativo, cuando difiere del cotizado", () => {

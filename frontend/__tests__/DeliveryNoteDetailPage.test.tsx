@@ -264,7 +264,15 @@ describe("DeliveryNoteDetailPage — cabecera y contenido", () => {
     expect(screen.getByText(/producto dado de baja/i)).toBeInTheDocument()
   })
 
-  it("muestra el código congelado bajo la descripción, y nada si la línea no tiene", () => {
+  it("sin ningún código la columna 'Código' no aparece", () => {
+    render(<DeliveryNoteDetailPage />)
+    const table = screen.getByRole("table", { name: /líneas del remito/i })
+    expect(within(table).getAllByRole("columnheader").map((th) => th.textContent)).toEqual([
+      "Producto", "Cant.", "Precio unit.", "Subtotal",
+    ])
+  })
+
+  it("con códigos: la columna 'Código' va delante del producto, y la línea sin código conserva su celda", () => {
     mocks.useDeliveryNote.mockReturnValue({
       data: note({
         items: [
@@ -278,11 +286,16 @@ describe("DeliveryNoteDetailPage — cabecera y contenido", () => {
     })
     render(<DeliveryNoteDetailPage />)
 
-    const rows = within(screen.getByRole("table", { name: /líneas del remito/i })).getAllByRole("row")
-    expect(rows[1]).toHaveTextContent("Cód. 2216-03")
-    expect(rows[2]).toHaveTextContent("Cód. 2216-05")
-    expect(rows[2]).not.toHaveTextContent("2216-03")
-    expect(rows[3]).not.toHaveTextContent("Cód.")
+    const table = screen.getByRole("table", { name: /líneas del remito/i })
+    expect(within(table).getAllByRole("columnheader").map((th) => th.textContent)).toEqual([
+      "Código", "Producto", "Cant.", "Precio unit.", "Subtotal",
+    ])
+    const rows = within(table).getAllByRole("row")
+    const cells = (row: HTMLElement) => within(row).getAllByRole("cell").map((td) => td.textContent)
+    expect(cells(rows[1]).slice(0, 2)).toEqual(["2216-03", "MARCO PF/ABRIR"])
+    expect(cells(rows[2]).slice(0, 2)).toEqual(["2216-05", "MARCO PF/ABRIR"])
+    expect(cells(rows[3]).slice(0, 2)).toEqual(["—", "Queso"])
+    expect(table).not.toHaveTextContent("Cód.")
   })
 
   it("muestra las notas si las hay", () => {

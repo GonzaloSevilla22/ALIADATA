@@ -71,7 +71,8 @@ class CommercialLine:
     unit_price: Decimal
     subtotal: Decimal
     # Código del producto congelado al emitir (`sku_snapshot`); el render lo
-    # imprime bajo la descripción. Distingue variantes que se llaman igual.
+    # imprime en su propia columna, delante de la descripción. Distingue
+    # variantes que se llaman igual.
     code: str | None = None
 
 

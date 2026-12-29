@@ -1381,24 +1381,43 @@ class TestQuoteLineCode:
     def test_code_is_trimmed(self):
         assert _view(lines=[_line("Tornillo", sku_snapshot="  T-01 ")]).lines[0].code == "T-01"
 
-    def test_pdf_prints_the_code_next_to_each_description(self):
+    def test_pdf_prints_a_code_column_before_the_description(self):
         view = _view(lines=[
             _line("MARCO PF/ABRIR", "1", "85692", "85692", sku_snapshot="2216-03"),
-            _line("MARCO PF/ABRIR", "1", "94261", "94261", sku_snapshot="2216-05"),
+            _line("CONTRAVIDRIO CURVO", "1", "94261", "94261", sku_snapshot="2230-05"),
             _line("Instalación", "1", "300", "300"),
         ])
 
         text = _pdf_text(_pdf(view))
 
-        assert "Cód. 2216-03" in text and "Cód. 2216-05" in text
-        assert text.count("Cód.") == 2  # la línea sin código no imprime el rótulo
-        assert text.index("Cód. 2216-03") < text.index("Cód. 2216-05")  # cada código con su renglón
+        # el rótulo de la columna va ANTES que el de la descripción, y cada
+        # código antes que la descripción de su renglón
+        assert text.index("Código") < text.index("Descripción")
+        assert text.index("2216-03") < text.index("MARCO PF/ABRIR") < text.index("2230-05")
+        assert text.index("2230-05") < text.index("CONTRAVIDRIO CURVO") < text.index("Instalación")
+        assert "Cód." not in text  # ya no va como segunda línea de la descripción
 
-    def test_pdf_without_codes_prints_no_label(self):
-        assert "Cód." not in _pdf_text(_pdf(_view(lines=[_line("Tornillo")])))
+    def test_pdf_without_any_code_has_no_code_column(self):
+        text = _pdf_text(_pdf(_view(lines=[_line("Tornillo"), _line("Flete")])))
+
+        assert "Código" not in text and "Cód." not in text
+        assert "Descripción" in text
+
+    def test_eighty_lines_with_codes_repeat_the_code_column_on_every_page(self):
+        lines = [_line(f"Perfil {i:02d}", sku_snapshot=f"P-{i:02d}") for i in range(80)]
+        pages = _pages(_pdf(_view(lines=lines)))
+
+        assert len(pages) >= 2
+        assert all("Código" in page for page in pages)
+        assert all(f"P-{i:02d}" in "\n".join(pages) for i in range(80))
+
+    def test_a_long_code_wraps_inside_its_column(self):
+        text = _pdf_text(_pdf(_view(lines=[_line("Tornillo", sku_snapshot="ABCDEFGHIJ-0123456789-KLMNOPQRST")])))
+
+        assert "Tornillo" in text and "$ 1.500,00" in text
 
     @pytest.mark.parametrize("show_prices", [False, True])
-    def test_delivery_note_prints_the_code_with_and_without_prices(self, show_prices):
+    def test_delivery_note_has_the_code_column_with_and_without_prices(self, show_prices):
         view = _dn_view(
             lines=[_line("MARCO PF/ABRIR", sku_snapshot="2216-05"), _line("Flete")],
             show_prices=show_prices,
@@ -1406,10 +1425,16 @@ class TestQuoteLineCode:
 
         assert [line.code for line in view.lines] == ["2216-05", None]
         text = _pdf_text(_pdf(view))
-        assert "Cód. 2216-05" in text and text.count("Cód.") == 1
+        assert text.index("Código") < text.index("Descripción")
+        assert text.index("2216-05") < text.index("MARCO PF/ABRIR")
+        assert "Cód." not in text
 
-    def test_purchase_delivery_note_prints_the_code(self):
+    def test_purchase_delivery_note_has_the_code_column(self):
         view = _dn_view(_dn(direction="purchase"), lines=[_line("Tornillo", sku_snapshot="T-01")])
 
         assert view.lines[0].code == "T-01"
-        assert "Cód. T-01" in _pdf_text(_pdf(view))
+        text = _pdf_text(_pdf(view))
+        assert "Código" in text and text.index("T-01") < text.index("Tornillo")
+
+    def test_delivery_note_without_codes_has_no_code_column(self):
+        assert "Código" not in _pdf_text(_pdf(_dn_view()))

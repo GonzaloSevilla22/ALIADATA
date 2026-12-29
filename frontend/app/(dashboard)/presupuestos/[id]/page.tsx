@@ -51,6 +51,7 @@ import { mapFiscalState } from "@/lib/fiscal-comprobante"
 import { humanizeOperationError } from "@/lib/operation-errors"
 import { catalogPriceHint, isModifiedAfterSent, quoteActions, quoteFileName } from "@/lib/quote-detail"
 import { QUOTE_STATUS_LABELS } from "@/lib/quote-status"
+import { hasLineCodes, lineCode } from "@/lib/document-line-code"
 import { buildQuoteShareText } from "@/lib/quote-share"
 import type { PdfDisposition } from "@/lib/api/document-pdf"
 import { CAN_QUOTE, hasCapability } from "@/lib/rbac-capabilities"
@@ -385,6 +386,9 @@ export default function QuoteDetailPage() {
             <table aria-label="Líneas del presupuesto" className="w-full text-sm">
               <thead>
                 <tr className="border-b border-border text-left">
+                  {hasLineCodes(quote.items) && (
+                    <th scope="col" className="px-2 py-3 sm:px-4 font-medium text-muted-foreground">Código</th>
+                  )}
                   <th scope="col" className="px-2 py-3 sm:px-4 font-medium text-muted-foreground">Descripción</th>
                   <th scope="col" className="px-2 py-3 sm:px-4 text-right font-medium text-muted-foreground">Cant.</th>
                   <th scope="col" className="px-2 py-3 sm:px-4 text-right font-medium text-muted-foreground">Precio unit.</th>
@@ -394,14 +398,14 @@ export default function QuoteDetailPage() {
               <tbody>
                 {quote.items.map((item) => {
                   const hint = catalogPriceHint(item, products, unitsById)
-                  // El código congelado al cotizar: distingue variantes que se llaman igual.
-                  const code = item.sku_snapshot?.trim()
                   return (
                     <tr key={item.id} className="border-b border-border/50 last:border-b-0">
-                      <td className="px-2 py-3 sm:px-4 break-words text-foreground">
-                        {item.name_snapshot ?? "—"}
-                        {code && <span className="block text-xs text-muted-foreground">Cód. {code}</span>}
-                      </td>
+                      {hasLineCodes(quote.items) && (
+                        <td className="px-2 py-3 sm:px-4 tabular-nums whitespace-nowrap text-muted-foreground">
+                          {lineCode(item) ?? "—"}
+                        </td>
+                      )}
+                      <td className="px-2 py-3 sm:px-4 break-words text-foreground">{item.name_snapshot ?? "—"}</td>
                       <td className="px-2 py-3 sm:px-4 text-right tabular-nums whitespace-nowrap">
                         {formatNumber(Number(item.quantity), 4)}
                         {item.unit_symbol ? ` ${item.unit_symbol}` : ""}
