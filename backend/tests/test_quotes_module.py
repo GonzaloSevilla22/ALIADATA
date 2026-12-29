@@ -1547,3 +1547,340 @@ class TestConvertEndpoint:
         with patch("backend.core.database.pool", pool):
             resp = await async_client.post(f"/quotes/{QUOTE_ID}/accept", headers=_headers("owner"))
         assert resp.status_code in (404, 405)
+
+
+# ══════════════════════════════════════════════════════════════════════════════
+# presupuesto-a-remito (tasks 5.1-5.4): el presupuesto se entrega con un remito
+# ══════════════════════════════════════════════════════════════════════════════
+
+DN_ID = "bbbbbbbb-bbbb-bbbb-bbbb-bbbbbbbbbbbb"
+DN_KEY = "quote-dn:dddddddd:1"
+
+
+def _dn_payload(**over):
+    from backend.schemas.quotes import QuoteDeliveryNoteIn
+
+    data = {"revision": 3, "branch_id": BRANCH_ID, "idempotency_key": DN_KEY}
+    data.update(over)
+    return QuoteDeliveryNoteIn(**data)
+
+
+def _dn_row(**over) -> dict:
+    base = {
+        "id": DN_ID, "account_id": ACCOUNT_ID, "direction": "sale", "branch_id": BRANCH_ID,
+        "branch_name": "Casa Central", "client_id": CLIENT_ID, "status": "issued", "number": 7,
+        "issued_on": datetime.date(2026, 12, 29), "delivery_address": "San Martín 100", "notes": None,
+        "total": Decimal("1500"), "revision": 1, "created_by": TEST_USER_ID,
+        "created_at": datetime.datetime(2026, 12, 29, 12, 0, tzinfo=datetime.timezone.utc),
+        "source_quote_id": QUOTE_ID, "source_quote_number": 12, "items": [], "history": [],
+    }
+    base.update(over)
+    return base
+
+
+def _dn_repo(**over) -> AsyncMock:
+    repo = AsyncMock()
+    repo.get_delivery_note.return_value = _dn_row(**over)
+    return repo
+
+
+def _quote_dn_repo(replayed: bool = False) -> AsyncMock:
+    repo = _repo()
+    repo.convert_to_delivery_note.return_value = {"id": DN_ID, "account_id": ACCOUNT_ID, "replayed": replayed}
+    return repo
+
+
+class TestQuoteDeliveredContract:
+    def test_delivered_is_a_quote_status(self):
+        from backend.schemas.quotes import QuoteOut, QuoteStatus
+
+        assert QuoteStatus("delivered") is QuoteStatus.delivered
+        assert QuoteOut(**_quote_record(status="delivered")).status == QuoteStatus.delivered
+
+    def test_link_fields_default_to_empty(self):
+        from backend.schemas.quotes import QuoteOut
+
+        out = QuoteOut(**_quote_record())
+        assert out.delivery_note_id is None and out.delivery_note_number is None
+        assert out.delivery_note_status is None and out.has_delivery_notes is False
+
+    def test_link_fields_travel(self):
+        from backend.schemas.quotes import QuoteOut
+
+        out = QuoteOut(**_quote_record(
+            delivery_note_id=DN_ID, delivery_note_number=7, delivery_note_status="issued",
+            delivery_note_number_label="R-00000007", has_delivery_notes=True,
+        ))
+        assert str(out.delivery_note_id) == DN_ID and out.delivery_note_number == 7
+        assert out.delivery_note_status == "issued" and out.has_delivery_notes is True
+        assert out.delivery_note_number_label == "R-00000007"
+
+    def test_delivery_note_out_carries_the_source_quote(self):
+        from backend.schemas.delivery_notes import DeliveryNoteOut
+
+        out = DeliveryNoteOut(**{**_dn_row(), "number_label": "R-00000007"})
+        assert str(out.source_quote_id) == QUOTE_ID and out.source_quote_number == 12
+        assert DeliveryNoteOut(**_dn_row(source_quote_id=None, source_quote_number=None)).source_quote_id is None
+
+    def test_input_requires_revision_and_branch(self):
+        from backend.schemas.quotes import QuoteDeliveryNoteIn
+
+        for missing in ("revision", "branch_id"):
+            data = {"revision": 1, "branch_id": BRANCH_ID}
+            del data[missing]
+            with pytest.raises(ValidationError) as info:
+                QuoteDeliveryNoteIn(**data)
+            assert missing in str(info.value)
+        with pytest.raises(ValidationError):
+            QuoteDeliveryNoteIn(revision=0, branch_id=BRANCH_ID)
+
+    def test_input_never_carries_lines_or_prices(self):
+        """Las líneas salen del presupuesto: el esquema no las declara."""
+        from backend.schemas.quotes import QuoteDeliveryNoteIn
+
+        assert set(QuoteDeliveryNoteIn.model_fields) == {
+            "revision", "branch_id", "delivery_address", "notes", "idempotency_key"}
+
+    def test_input_limits(self):
+        from backend.schemas.quotes import QuoteDeliveryNoteIn
+
+        with pytest.raises(ValidationError):
+            QuoteDeliveryNoteIn(revision=1, branch_id=BRANCH_ID, delivery_address="x" * 501)
+        with pytest.raises(ValidationError):
+            QuoteDeliveryNoteIn(revision=1, branch_id=BRANCH_ID, notes="x" * 2001)
+        with pytest.raises(ValidationError):
+            QuoteDeliveryNoteIn(revision=1, branch_id=BRANCH_ID, idempotency_key="  ")
+        assert QuoteDeliveryNoteIn(revision=1, branch_id=BRANCH_ID).delivery_address is None
+
+
+class TestQuoteClientDeleted:
+    """El diálogo "Pasar a remito" se deshabilita con un cliente dado de baja:
+    el detalle tiene que decirlo (mismo derivado que el remito)."""
+
+    def test_defaults_to_false_and_travels(self):
+        from backend.schemas.quotes import QuoteOut
+
+        assert QuoteOut(**_quote_record()).client_deleted is False
+        assert QuoteOut(**_quote_record(client_deleted=True)).client_deleted is True
+
+    @pytest.mark.asyncio
+    async def test_get_quote_derives_it_from_the_client_row(self):
+        from backend.repositories.quote_repository import QuoteRepository
+
+        conn = AsyncMock()
+        conn.fetchrow.return_value = None
+        await QuoteRepository(conn).get_quote(QUOTE_ID, ACCOUNT_ID)
+
+        query = " ".join(conn.fetchrow.call_args.args[0].split())
+        assert "(c.deleted_at IS NOT NULL) AS client_deleted" in query
+
+
+class TestQuoteDeliveryRepository:
+    @pytest.mark.asyncio
+    async def test_calls_the_rpc_with_the_six_arguments_in_order(self):
+        from backend.repositories.quote_repository import QuoteRepository
+
+        conn = _ConvertConn(json.dumps({"id": DN_ID, "account_id": ACCOUNT_ID, "replayed": False}))
+        result = await QuoteRepository(conn).convert_to_delivery_note(
+            QUOTE_ID, idempotency_key=DN_KEY, expected_revision=3, branch_id=BRANCH_ID,
+            delivery_address="San Martín 100", notes="Dejar en portería",
+        )
+
+        query, args = conn.queries[0]
+        assert "rpc_convert_quote_to_delivery_note" in query
+        assert " ".join(query.split()).count("$") == 6
+        assert args == (DN_KEY, QUOTE_ID, 3, BRANCH_ID, "San Martín 100", "Dejar en portería")
+        assert result["id"] == DN_ID
+        assert not DIRECT_WRITE.search(query)
+
+    @pytest.mark.asyncio
+    async def test_get_quote_derives_the_delivery_note_and_the_transitive_sale(self):
+        from backend.repositories.quote_repository import QuoteRepository
+
+        conn = AsyncMock()
+        conn.fetchrow.return_value = None
+        await QuoteRepository(conn).get_quote(QUOTE_ID, ACCOUNT_ID)
+
+        sql = " ".join(conn.fetchrow.await_args.args[0].split())
+        assert "has_delivery_notes" in sql and "delivery_note_status" in sql
+        assert "so.source_delivery_note_id" in sql and "dn.source_quote_id = q.id" in sql
+        # cada cruce nuevo filtra la cuenta (fuga multi-tenant #446)
+        assert len(re.findall(r"dn[a-z]*\.account_id = q\.account_id", sql)) >= 3
+        assert "so.account_id = q.account_id" in sql
+        assert "<> 'canceled'" in sql
+
+    @pytest.mark.asyncio
+    async def test_get_delivery_note_derives_the_source_quote_scoped_by_account(self):
+        from backend.repositories.delivery_note_repository import DeliveryNoteRepository
+
+        conn = AsyncMock()
+        conn.fetchrow.return_value = None
+        await DeliveryNoteRepository(conn).get_delivery_note(DN_ID, ACCOUNT_ID)
+
+        sql = " ".join(conn.fetchrow.await_args.args[0].split())
+        assert "source_quote_number" in sql
+        assert "sq.account_id = dn.account_id" in sql
+
+
+class TestQuoteDeliveryService:
+    @pytest.mark.asyncio
+    async def test_converts_and_returns_the_reloaded_delivery_note(self):
+        from backend.services import quotes as svc
+
+        repo, dn_repo = _quote_dn_repo(), _dn_repo()
+        result = await svc.convert_quote_to_delivery_note(
+            repo, dn_repo, _auth("seller"), ACCOUNT_ID, QUOTE_ID,
+            _dn_payload(delivery_address="San Martín 100"), conn=AsyncMock())
+
+        repo.convert_to_delivery_note.assert_awaited_once_with(
+            QUOTE_ID, idempotency_key=DN_KEY, expected_revision=3, branch_id=BRANCH_ID,
+            delivery_address="San Martín 100", notes=None)
+        dn_repo.get_delivery_note.assert_awaited_once_with(DN_ID, ACCOUNT_ID)
+        assert result["number_label"] == "R-00000007" and result["replayed"] is False
+        assert result["source_quote_number"] == 12
+
+    @pytest.mark.asyncio
+    async def test_a_replay_is_marked(self):
+        from backend.services import quotes as svc
+
+        result = await svc.convert_quote_to_delivery_note(
+            _quote_dn_repo(replayed=True), _dn_repo(), _auth("owner"), ACCOUNT_ID, QUOTE_ID,
+            _dn_payload(), conn=AsyncMock())
+        assert result["replayed"] is True
+
+    @pytest.mark.asyncio
+    async def test_the_key_must_have_been_resolved_by_the_router(self):
+        from backend.services import quotes as svc
+
+        repo = _quote_dn_repo()
+        with pytest.raises(ValueError):
+            await svc.convert_quote_to_delivery_note(
+                repo, _dn_repo(), _auth("owner"), ACCOUNT_ID, QUOTE_ID,
+                _dn_payload(idempotency_key=None), conn=AsyncMock())
+        repo.convert_to_delivery_note.assert_not_awaited()
+
+    @pytest.mark.asyncio
+    async def test_a_role_without_can_quote_never_reaches_the_rpc(self):
+        from backend.core.errors import ProblemHTTPException
+        from backend.services import quotes as svc
+
+        repo = _quote_dn_repo()
+        conn = AsyncMock()
+        conn.fetchval = account_roles_fetchval(["stock"])
+        with pytest.raises(ProblemHTTPException) as info:
+            await svc.convert_quote_to_delivery_note(
+                repo, _dn_repo(), _auth("stock"), ACCOUNT_ID, QUOTE_ID, _dn_payload(), conn=conn)
+        assert info.value.status_code == 403 and info.value.code == "insufficient_role"
+        repo.convert_to_delivery_note.assert_not_awaited()
+
+    @pytest.mark.asyncio
+    @pytest.mark.parametrize(
+        "sqlstate,message,status,code",
+        [
+            ("P0400", "quote_has_service_lines: el presupuesto tiene líneas sin producto", 400, "quote_has_service_lines"),
+            ("P0409", "quote_invalid_state: estado delivered no es convertible", 409, "quote_invalid_state"),
+            ("P0409", "stock_insuficiente para producto 2222: disponible 1, solicitado 2", 409, "stock_insuficiente"),
+            ("P0404", "quote_not_found: dddd", 404, "quote_not_found"),
+            ("P0422", "branch_closed: la sucursal está cerrada", 422, "branch_closed"),
+            ("P0403", "insufficient_role: tu rol no permite emitir remitos", 403, "insufficient_role"),
+        ],
+    )
+    async def test_rpc_errors_become_problem_7807(self, sqlstate, message, status, code):
+        from backend.core.errors import ProblemHTTPException
+        from backend.services import quotes as svc
+
+        repo = _quote_dn_repo()
+        repo.convert_to_delivery_note.side_effect = _pg_error(sqlstate, message)
+        with pytest.raises(ProblemHTTPException) as info:
+            await svc.convert_quote_to_delivery_note(
+                repo, _dn_repo(), _auth("seller"), ACCOUNT_ID, QUOTE_ID, _dn_payload(), conn=AsyncMock())
+        assert info.value.status_code == status and info.value.code == code
+
+    @pytest.mark.asyncio
+    async def test_a_deadlock_is_a_retryable_409(self):
+        from backend.core.errors import ProblemHTTPException
+        from backend.services import quotes as svc
+
+        repo = _quote_dn_repo()
+        repo.convert_to_delivery_note.side_effect = asyncpg.DeadlockDetectedError("deadlock detected")
+        with pytest.raises(ProblemHTTPException) as info:
+            await svc.convert_quote_to_delivery_note(
+                repo, _dn_repo(), _auth("owner"), ACCOUNT_ID, QUOTE_ID, _dn_payload(), conn=AsyncMock())
+        assert info.value.status_code == 409 and info.value.code == "concurrent_update_retry"
+
+    def test_both_services_share_the_deadlock_mapping(self):
+        from backend.services import delivery_notes, quotes
+
+        assert delivery_notes._pg_errors_as_problems is quotes._pg_errors_as_problems
+
+
+class TestQuoteDeliveryEndpoint:
+    URL = f"/quotes/{QUOTE_ID}/delivery-note"
+
+    @pytest.fixture
+    def overrides(self, mock_pool):
+        from backend.main import app
+        from backend.routers.delivery_notes import get_delivery_note_repo
+        from backend.routers.quotes import get_quote_repo
+
+        repo, dn_repo = _quote_dn_repo(), _dn_repo()
+        app.dependency_overrides[get_quote_repo] = lambda: repo
+        app.dependency_overrides[get_delivery_note_repo] = lambda: dn_repo
+        try:
+            yield repo, dn_repo, mock_pool
+        finally:
+            app.dependency_overrides.pop(get_quote_repo, None)
+            app.dependency_overrides.pop(get_delivery_note_repo, None)
+
+    async def test_returns_201_with_the_delivery_note(self, async_client, overrides):
+        repo, _, (pool, conn) = overrides
+        with patch("backend.core.database.pool", pool):
+            resp = await async_client.post(
+                self.URL, json={"revision": 3, "branch_id": BRANCH_ID},
+                headers={**_headers("seller"), "Idempotency-Key": "hdr-dn-1"})
+
+        assert resp.status_code == 201, resp.text
+        body = resp.json()
+        assert body["id"] == DN_ID and body["number_label"] == "R-00000007"
+        assert body["source_quote_id"] == QUOTE_ID and body["replayed"] is False
+        assert repo.convert_to_delivery_note.await_args.kwargs["idempotency_key"] == "hdr-dn-1"
+
+    async def test_without_key_is_422_and_nothing_is_written(self, async_client, overrides):
+        repo, _, (pool, conn) = overrides
+        with patch("backend.core.database.pool", pool):
+            resp = await async_client.post(
+                self.URL, json={"revision": 3, "branch_id": BRANCH_ID}, headers=_headers("seller"))
+        assert resp.status_code == 422
+        assert resp.json()["code"] == "idempotency_key_required"
+        repo.convert_to_delivery_note.assert_not_awaited()
+
+    async def test_without_session_is_401(self, async_client, overrides):
+        repo, _, (pool, conn) = overrides
+        with patch("backend.core.database.pool", pool):
+            resp = await async_client.post(
+                self.URL, json={"revision": 3, "branch_id": BRANCH_ID}, headers={"Idempotency-Key": "k"})
+        assert resp.status_code == 401
+        repo.convert_to_delivery_note.assert_not_awaited()
+
+    async def test_stock_role_is_403(self, async_client, overrides):
+        repo, _, (pool, conn) = overrides
+        conn.fetchval = account_roles_fetchval(["stock"])
+        with patch("backend.core.database.pool", pool):
+            resp = await async_client.post(
+                self.URL, json={"revision": 3, "branch_id": BRANCH_ID},
+                headers={**_headers("stock"), "Idempotency-Key": "k"})
+        assert resp.status_code == 403 and resp.json()["code"] == "insufficient_role"
+        repo.convert_to_delivery_note.assert_not_awaited()
+
+    @pytest.mark.parametrize("sqlstate,message,status,code", [
+        ("P0404", "quote_not_found: x", 404, "quote_not_found"),
+        ("P0409", "idempotency_key_conflict: la clave ya se usó para otra operación", 409, "idempotency_key_conflict"),
+    ])
+    async def test_rpc_404_and_409(self, async_client, overrides, sqlstate, message, status, code):
+        repo, _, (pool, conn) = overrides
+        repo.convert_to_delivery_note.side_effect = _pg_error(sqlstate, message)
+        with patch("backend.core.database.pool", pool):
+            resp = await async_client.post(
+                self.URL, json={"revision": 3, "branch_id": BRANCH_ID},
+                headers={**_headers("seller"), "Idempotency-Key": "k"})
+        assert resp.status_code == status and resp.json()["code"] == code

@@ -138,6 +138,9 @@ class TestBuildQuoteView:
             ("rejected", datetime.date(2026, 9, 1), "RECHAZADO"),  # el rechazo gana sobre la fecha
             ("accepted", datetime.date(2026, 9, 1), "ACEPTADO"),   # convertido: no es "vencido"
             ("accepted", datetime.date(2026, 10, 20), "ACEPTADO"),
+            # presupuesto-a-remito: entregado con remito = aceptado por el cliente, aun con la validez pasada
+            ("delivered", datetime.date(2026, 10, 20), "ACEPTADO"),
+            ("delivered", datetime.date(2026, 9, 1), "ACEPTADO"),
         ],
     )
     def test_status_stamp(self, status, valid_until, expected):
@@ -439,6 +442,7 @@ class TestBuildCommercialDocumentPdf:
         ("sent", datetime.date(2026, 9, 1), "VENCIDO"),
         ("rejected", datetime.date(2026, 10, 20), "RECHAZADO"),
         ("accepted", datetime.date(2026, 10, 20), "ACEPTADO"),
+        ("delivered", datetime.date(2026, 9, 1), "ACEPTADO"),
     ])
     def test_status_stamp_is_printed(self, stamp_status, stamp_until, word):
         text = _pdf_text(_pdf(_view(_quote(status=stamp_status, valid_until=stamp_until))))

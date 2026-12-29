@@ -27,15 +27,19 @@ import pytest
 from fastapi import HTTPException
 from pypdf import PdfReader
 
+from backend.repositories.delivery_note_repository import DeliveryNoteRepository
 from backend.repositories.quote_repository import QuoteRepository
+from backend.schemas.delivery_notes import DeliveryNoteCancelIn, DeliveryNoteConvertIn
 from backend.schemas.quotes import (
     QuoteConvertIn,
+    QuoteDeliveryNoteIn,
     QuoteIn,
     QuoteItemIn,
     QuoteSettingsIn,
     QuoteTransitionIn,
     QuoteUpdateIn,
 )
+from backend.services import delivery_notes as dn_svc
 from backend.services import quotes as svc
 from backend.services.commercial_documents.branding import branding_from_rpc
 
@@ -921,3 +925,92 @@ async def test_sales_orders_read_models_expose_the_origin_quote_number(conn, wor
 
     assert len(listed) == 1 and listed[0]["source_quote_number"] == 1 and listed[0]["source_quote_id"] == quote["id"]
     assert detail["source_quote_number"] == 1
+
+
+# ══════════════════════════════════════════════════════════════════════════════
+# presupuesto-a-remito (task 5.6): presupuesto -> remito -> venta, y anulación
+# con reapertura, contra la base real con el rol `authenticated`.
+# ══════════════════════════════════════════════════════════════════════════════
+
+async def _to_delivery_note(conn, w: World, quote: dict, branch: uuid.UUID, key: str, *, user=None) -> dict:
+    user = user or w.owner_a
+    payload = QuoteDeliveryNoteIn(revision=quote["revision"], branch_id=branch, idempotency_key=key)
+    async with _as(conn, user, authenticated_role=True):
+        return await svc.convert_quote_to_delivery_note(
+            QuoteRepository(conn), DeliveryNoteRepository(conn), _auth(user), str(w.account_a),
+            str(quote["id"]), payload, conn=conn,
+        )
+
+
+async def _quote_detail(conn, w: World, quote_id) -> dict:
+    async with _as(conn, w.owner_a, authenticated_role=True):
+        return await svc.get_quote(QuoteRepository(conn), str(w.account_a), str(quote_id))
+
+
+async def _stock_of(conn, w: World, branch: uuid.UUID):
+    return await conn.fetchval(
+        "SELECT quantity FROM public.branch_stock WHERE product_id = $1 AND branch_id = $2", w.product_a, branch)
+
+
+async def test_quote_to_delivery_note_to_sale_discounts_stock_only_once(conn, world: World):
+    branch = await _stock(conn, world, 5)
+    quote = await _create(conn, world, items=[_line(world.product_a, qty="2", price="1000", subtotal="2000")])
+
+    dn = await _to_delivery_note(conn, world, quote, branch, "integ-qdn-1")
+
+    assert dn["replayed"] is False and dn["total"] == 2000 and dn["status"] == "issued"
+    assert dn["source_quote_id"] == quote["id"] and dn["source_quote_number"] == quote["number"]
+    assert dn["source_quote_number_label"] == quote["number_label"]
+    assert await _stock_of(conn, world, branch) == 3
+    detail = await _quote_detail(conn, world, quote["id"])
+    assert detail["status"] == "delivered" and detail["has_delivery_notes"] is True
+    assert detail["delivery_note_id"] == dn["id"] and detail["delivery_note_status"] == "issued"
+    assert detail["delivery_note_number_label"] == dn["number_label"]
+    assert detail["sales_order_id"] is None
+
+    again = await _to_delivery_note(conn, world, quote, branch, "integ-qdn-1")
+    assert again["replayed"] is True and again["id"] == dn["id"]
+    assert await _stock_of(conn, world, branch) == 3
+
+    pm = await _payment_method(conn, world.account_a, "credit")
+    async with _as(conn, world.owner_a, authenticated_role=True):
+        converted = await dn_svc.convert_delivery_note(
+            DeliveryNoteRepository(conn), _auth(world.owner_a), str(world.account_a), str(dn["id"]),
+            DeliveryNoteConvertIn(expected_revision=dn["revision"], payment_method_id=pm),
+            "integ-qdn-sale", conn=conn,
+        )
+
+    assert await _stock_of(conn, world, branch) == 3, "la venta del remito no vuelve a descontar"
+    sold = await _quote_detail(conn, world, quote["id"])
+    assert sold["status"] == "delivered"
+    assert str(sold["sales_order_id"]) == str(converted["sales_order_id"])
+
+
+async def test_voiding_the_delivery_note_reopens_the_quote(conn, world: World):
+    branch = await _stock(conn, world, 5)
+    quote = await _create(conn, world, items=[_line(world.product_a, qty="2", price="1000", subtotal="2000")])
+    dn = await _to_delivery_note(conn, world, quote, branch, "integ-qdn-void")
+
+    async with _as(conn, world.owner_a, authenticated_role=True):
+        await dn_svc.cancel_delivery_note(
+            DeliveryNoteRepository(conn), _auth(world.owner_a), str(world.account_a), str(dn["id"]),
+            DeliveryNoteCancelIn(revision=dn["revision"], reason="Se cargó por error"), conn=conn,
+        )
+
+    assert await _stock_of(conn, world, branch) == 5
+    detail = await _quote_detail(conn, world, quote["id"])
+    assert detail["status"] == "draft"
+    assert detail["delivery_note_id"] is None and detail["has_delivery_notes"] is True
+
+
+async def test_a_stock_shortage_leaves_the_quote_untouched(conn, world: World):
+    branch = await _stock(conn, world, 1)
+    quote = await _create(conn, world, items=[_line(world.product_a, qty="2", price="1000", subtotal="2000")])
+
+    with pytest.raises(HTTPException) as info:
+        await _to_delivery_note(conn, world, quote, branch, "integ-qdn-short")
+
+    assert (info.value.status_code, info.value.code) == (409, "stock_insuficiente")
+    detail = await _quote_detail(conn, world, quote["id"])
+    assert detail["status"] == "draft" and detail["has_delivery_notes"] is False
+    assert await _stock_of(conn, world, branch) == 1

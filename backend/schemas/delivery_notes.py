@@ -348,6 +348,11 @@ class DeliveryNoteOut(BaseModel):
     # no esté convertido o si la venta se borró y volvió a `issued`.
     converted_sales_order_id: Optional[uuid.UUID] = None
     converted_operation_id:   Optional[uuid.UUID] = None
+    # presupuesto-a-remito: el presupuesto del que nació el remito (null si se
+    # emitió a mano).
+    source_quote_id:           Optional[uuid.UUID] = None
+    source_quote_number:       Optional[int] = None
+    source_quote_number_label: Optional[str] = None
     # Nombre del emisor tal como lo imprime el PDF (sólo en `GET /delivery-notes/{id}`):
     # lo usa el texto de WhatsApp para firmar igual que el documento.
     issuer_name:        Optional[str] = None

@@ -10,6 +10,7 @@ Routes:
   DELETE /quotes/{id}               → borra un borrador nunca enviado
   POST   /quotes/{id}/transition    → marcar enviado / rechazar
   POST   /quotes/{id}/convert       → conversión atómica a venta (Idempotency-Key)
+  POST   /quotes/{id}/delivery-note → pasa a remito de venta (Idempotency-Key)
   GET    /quotes/{id}/pdf           → PDF (inline | attachment), cualquier estado
   GET    /settings/quotes           → validez por defecto de la cuenta
   PATCH  /settings/quotes           → fijarla (owner/admin); `PUT` es un alias
@@ -34,10 +35,14 @@ from backend.core.auth import get_current_user
 from backend.core.database import get_db_conn
 from backend.core.deps import get_account_id
 from backend.core.idempotency import require_idempotency_key
+from backend.repositories.delivery_note_repository import DeliveryNoteRepository
 from backend.repositories.quote_repository import QuoteRepository
+from backend.routers.delivery_notes import get_delivery_note_repo
+from backend.schemas.delivery_notes import DeliveryNoteOut
 from backend.schemas.quotes import (
     QuoteConvertIn,
     QuoteConvertOut,
+    QuoteDeliveryNoteIn,
     QuoteIn,
     QuoteOut,
     QuotePageOut,
@@ -172,6 +177,34 @@ async def convert_quote(
     payload.idempotency_key = await require_idempotency_key(request, payload.idempotency_key)
     return await quotes_service.convert_quote(
         repo, auth, str(account_id), str(quote_id), payload, conn=conn
+    )
+
+
+@router.post("/quotes/{quote_id}/delivery-note", response_model=DeliveryNoteOut, status_code=201)
+async def convert_quote_to_delivery_note(
+    quote_id: uuid.UUID,
+    request: Request,
+    payload: QuoteDeliveryNoteIn,
+    auth: dict = Depends(get_current_user),
+    repo: QuoteRepository = Depends(get_quote_repo),
+    delivery_note_repo: DeliveryNoteRepository = Depends(get_delivery_note_repo),
+    conn: asyncpg.Connection = Depends(get_db_conn),
+    account_id: uuid.UUID = Depends(get_account_id),
+):
+    """Entrega el presupuesto con un remito de venta en UNA transacción: emite el
+    remito con sus líneas y precios, descuenta el stock de la sucursal elegida y
+    deja el presupuesto en `delivered`. No registra dinero. Requiere `CAN_QUOTE`
+    y permiso de emitir remitos. `revision` es la versión que el usuario vio:
+    otra → 409 `quote_changed`. Un presupuesto con líneas sin producto → 400
+    `quote_has_service_lines`.
+
+    `Idempotency-Key` por header (fallback al body deprecado); sin ninguna → 422.
+    Un reintento con la misma clave devuelve el mismo remito con `replayed: true`
+    sin escribir nada.
+    """
+    payload.idempotency_key = await require_idempotency_key(request, payload.idempotency_key)
+    return await quotes_service.convert_quote_to_delivery_note(
+        repo, delivery_note_repo, auth, str(account_id), str(quote_id), payload, conn=conn
     )
 
 
