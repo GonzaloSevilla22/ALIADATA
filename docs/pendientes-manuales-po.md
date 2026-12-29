@@ -142,6 +142,14 @@ Cuando el PR esté mergeado y desplegado, en el Tablero (`/dashboard`) con la cu
 - [ ] Mirá el contador de arriba («Te quedan N consultas este mes») antes y después de preguntar. **Qué esperar**: baja de N a N-1 por cada pregunta contestada. Si llegás a 0, el campo se bloquea y dice cuándo se renuevan.
 - [ ] Tocá **«Nueva conversación»**. **Qué esperar**: la conversación se limpia, lo anterior queda arriba en «Conversaciones anteriores» y una pregunta de seguimiento («¿y el mes pasado?») ya no arrastra el contexto viejo.
 
+## 13. `presupuesto-a-remito` — humo real (después del merge)
+
+- [ ] Con un presupuesto de productos (no vencido), tocá **«Remito»**: elegí sucursal y confirmá. **Qué esperar**: aparece «Remito R-… emitido», el stock de esa sucursal baja una sola vez y el presupuesto queda **«Con remito»**.
+- [ ] Abrí el remito desde «Ver remito». **Qué esperar**: «Desde presupuesto P-…» con enlace.
+- [ ] Convertí el remito en venta y facturala. **Qué esperar**: el stock **no** vuelve a bajar y el presupuesto muestra «Venta generada».
+- [ ] Con otro presupuesto, pasalo a remito y **anulá** el remito. **Qué esperar**: el aviso dice que el presupuesto se reabre; el stock vuelve y el presupuesto queda editable.
+- [ ] Un presupuesto con una línea de servicio: **«Remito»** aparece deshabilitado y explica por qué.
+
 ## Registro de la corrida autónoma del 2026-11-04 (lo que hizo el agente)
 
 Se completa a medida que se mergea cada PR. Orden pactado: changes de a uno, siempre con la opción recomendada en cada OQ.

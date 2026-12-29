@@ -252,6 +252,25 @@ Usuario (owner/admin/seller) → /presupuestos/[id] → "Venta"
 
 ---
 
+## Flujo 10 bis: Presupuesto → Remito → Venta → Factura (`presupuesto-a-remito`)
+
+```
+/presupuestos/[id] → "Remito"  (owner/admin/seller; sólo productos, vigente)
+    │
+    ├── POST /quotes/{id}/delivery-note  (header Idempotency-Key)
+    │       └── RPC rpc_convert_quote_to_delivery_note — UNA transacción:
+    │           FOR UPDATE del presupuesto → guards (estado, vencido, versión,
+    │           sin servicios, cliente y productos vivos, sucursal) →
+    │           remito issued (source_quote_id) + descuento de stock →
+    │           presupuesto delivered
+    │
+    ├── /remitos/[id] → "Venta" (Flujo 12, sin volver a descontar stock)
+    │
+    └── /ventas → "Facturar" (acciones de facturación vigentes)
+
+Anular el remito → repone stock y devuelve el presupuesto a draft/sent.
+```
+
 ## Flujo 11: Remito de venta (`remitos-venta`, tanda A)
 
 ```

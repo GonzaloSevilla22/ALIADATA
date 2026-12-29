@@ -312,6 +312,8 @@ account_id UUID, document_type TEXT, last_number BIGINT
 ```
 Escritura sólo por RPC (`rpc_create_quote`, `rpc_update_quote`, `rpc_transition_quote`, `rpc_delete_quote`, `rpc_set_default_quote_validity`); sin políticas de escritura directa. `internal_document_sequences` no es escribible por PostgREST (la usa el disparador de numeración, reutilizable por los remitos).
 
+**`presupuesto-a-remito` (migración `20261096000001`)** — `quotes.status` suma `delivered` («Con remito», no terminal) y `delivery_notes` suma `source_quote_id UUID NULL FK quotes(id) ON DELETE NO ACTION` (sólo sentido venta; índice único parcial: un solo remito no anulado por presupuesto). Catálogo de transiciones: `draft|sent -> delivered` (seller, admin, owner) y `delivered -> draft|sent` (sólo al anular el remito, vuelve al estado anterior). RPC nueva `rpc_convert_quote_to_delivery_note`; `rpc_create_sale_delivery_note`, `rpc_cancel_delivery_note`, `rpc_update_quote` y `rpc_delete_quote` reescritas desde el cuerpo vivo, con el núcleo interno `_delivery_note_issue_sale_core` (sin `EXECUTE` para `anon`/`authenticated`).
+
 ---
 
 ### `delivery_notes` / `delivery_note_items` — Remitos (`remitos-venta`, tanda A, 2026-10-03)
