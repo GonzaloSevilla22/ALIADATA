@@ -75,7 +75,7 @@ Este change pone un tope a la lectura de facturas con IA (`/compras` → «Subir
 - [x] **Lecturas de factura por mes y por usuario**: gratis **5** · inicial **30** · avanzado **120** · pro **300**, el mismo número que las consultas IA. Si querés otros números, decímelo; se cambian sin deploy (es una fila de `plan_limits`).
 - [x] **Ráfaga**: como máximo **3 lecturas por minuto** por usuario. Una lectura que falla del lado de OpenAI **cuenta igual**, porque OpenAI la cobra igual.
 - [x] **Tope de gasto en OpenAI** (recomendado, sólo lo podés hacer vos): en el panel de OpenAI → *Settings → Limits* del proyecto que usa la app, fijá un **tope mensual de gasto**. Te sugiero unos US$20 hoy, y lo ajustás cuando crezca el uso. Es la red de último recurso si algo se escapa. No bloquea el change.
-- [ ] **Humo real del OCR con clave real de OpenAI** (sólo se hizo humo local con clave dummy): en `/compras` → «Subir factura IA», ver «Te quedan N lecturas…», leer una factura y verificar que el contador baja de N a N-1. Opcional: 4 lecturas en un minuto → aviso «Esperá N segundos». (pendiente: el PO no tiene una factura para probar (2026-11-06); queda abierto sin bloquear)
+- [x] **Humo real del OCR con clave real de OpenAI** (sólo se hizo humo local con clave dummy): en `/compras` → «Subir factura IA», ver «Te quedan N lecturas…», leer una factura y verificar que el contador baja de N a N-1. Opcional: 4 lecturas en un minuto → aviso «Esperá N segundos». (**PASÓ, PO 2026-12-29**: «el OCR salió bien»)
 
 ---
 
@@ -91,7 +91,8 @@ Este change hace que los tests contra una base real y los gates de dinero corran
 
 - [x] **Antes del apply**: OK dado el 2026-11-05 («apague la pc asi que continua y avanza con todo lo recomendado») — las cinco OQs por la recomendada.
 - [x] **Verificado post-merge en prod (orquestador, sólo lectura, 2026-11-05 22:13 UTC)**: migración `20261092000001` viva, job `subscription-reconcile-charges` activo y primera corrida real `succeeded` con respuesta 200. No hizo falta configurar nada: reutiliza los secretos del relay fiscal.
-- [ ] **Humo real el 2026-12-04 (o al día siguiente)**: entrá a `/admin/pagos/ambiguas` → "Suscripciones recientes" y fijate en la fila de Aliadata Perfumes: **"Último cobro acreditado"** debe mostrar una fecha de diciembre y **"Plan vence"** ≈ 14/01/2027, **sin** que toques "Replicar cuotas". Anotá por qué camino se acreditó (barrido horario, notificación de la cuota o webhook `payment`). Si a las ~2 h del cobro no entró, tocá "Replicar cuotas" y avisame. Próximo cobro: 2026-12-04.
+- [x] **Humo real el 2026-12-04 (o al día siguiente)**: entrá a `/admin/pagos/ambiguas` → "Suscripciones recientes" y fijate en la fila de Aliadata Perfumes: **"Último cobro acreditado"** debe mostrar una fecha de diciembre y **"Plan vence"** ≈ 14/01/2027, **sin** que toques "Replicar cuotas". Anotá por qué camino se acreditó (barrido horario, notificación de la cuota o webhook `payment`). Si a las ~2 h del cobro no entró, tocá "Replicar cuotas" y avisame. Próximo cobro: 2026-12-04.
+  - **PASÓ (PO, 2026-12-29)**: «el cobro de Mercado Pago se resolvió ya». Verificado en la base el mismo día (sólo lectura): las suscripciones autorizadas tienen el último pago aprobado en diciembre y el próximo vencimiento en enero; además hay suscripciones nuevas creadas en diciembre (cliente nuevo que ya pagó).
 
 ---
 
@@ -136,18 +137,22 @@ La tanda A deja la base, la Edge Function `ai-copilot` y las evals listas, **sin
 
 **Humo real de la pantalla (tanda B; apply en el PR de la tanda B)** — en `/copiloto-ia`, con tu usuario, en desktop y en el celular:
 
-- [ ] Preguntá **«¿Cuánto vendí hoy?»**. **Qué esperar**: una respuesta con el total de hoy y, debajo, una línea «Miré: …» con lo que consultó (por ejemplo «ventas de hoy»); mientras espera ves «Pensando…» y, si tarda más de 2 s, «Consultando tus datos…».
-- [ ] Preguntá **«¿Qué cliente compró más este mes?»**. **Qué esperar**: el nombre y el importe, con «Miré: …» de los clientes del mes. Contrastá el número con `/estadisticas`.
-- [ ] Mandá una pregunta **vaga** (por ejemplo «¿cuánto stock queda de la remera?» si tenés más de una remera, o «cómo vengo»). **Qué esperar**: o una repregunta corta («¿de cuál?») o una respuesta con el período que eligió dicho en voz alta; nunca un número sin decir de qué período.
-- [ ] En una respuesta tocá **«Me sirvió»** y después de nuevo para sacarla; probá «No me sirvió». **Qué esperar**: el botón queda marcado y se desmarca al tocarlo otra vez; recargá la página: la valoración sigue en «Conversaciones anteriores».
-- [ ] Mirá el contador de arriba («Te quedan N consultas este mes») antes y después de preguntar. **Qué esperar**: baja de N a N-1 por cada pregunta contestada. Si llegás a 0, el campo se bloquea y dice cuándo se renuevan.
-- [ ] Tocá **«Nueva conversación»**. **Qué esperar**: la conversación se limpia, lo anterior queda arriba en «Conversaciones anteriores» y una pregunta de seguimiento («¿y el mes pasado?») ya no arrastra el contexto viejo.
+- [x] Preguntá **«¿Cuánto vendí hoy?»**. **Qué esperar**: una respuesta con el total de hoy y, debajo, una línea «Miré: …» con lo que consultó (por ejemplo «ventas de hoy»); mientras espera ves «Pensando…» y, si tarda más de 2 s, «Consultando tus datos…».
+- [x] Preguntá **«¿Qué cliente compró más este mes?»**. **Qué esperar**: el nombre y el importe, con «Miré: …» de los clientes del mes. Contrastá el número con `/estadisticas`.
+- [x] Mandá una pregunta **vaga** (por ejemplo «¿cuánto stock queda de la remera?» si tenés más de una remera, o «cómo vengo»). **Qué esperar**: o una repregunta corta («¿de cuál?») o una respuesta con el período que eligió dicho en voz alta; nunca un número sin decir de qué período.
+- [x] En una respuesta tocá **«Me sirvió»** y después de nuevo para sacarla; probá «No me sirvió». **Qué esperar**: el botón queda marcado y se desmarca al tocarlo otra vez; recargá la página: la valoración sigue en «Conversaciones anteriores».
+- [x] Mirá el contador de arriba («Te quedan N consultas este mes») antes y después de preguntar. **Qué esperar**: baja de N a N-1 por cada pregunta contestada. Si llegás a 0, el campo se bloquea y dice cuándo se renuevan.
+- [x] Tocá **«Nueva conversación»**. **Qué esperar**: la conversación se limpia, lo anterior queda arriba en «Conversaciones anteriores» y una pregunta de seguimiento («¿y el mes pasado?») ya no arrastra el contexto viejo.
+
+**✅ PASÓ (PO, 2026-12-29)**: «el humo 12 salió bien». Las evals (task 5.4) y la comparación de modelos quedan como opcionales: el default `gpt-5-mini` ya está verificado en uso real.
 
 ## 13. `kpi-nc-compensaciones` — humo real (DB + textos del Tablero; propose #710, apply en su PR)
 Cuando el PR esté mergeado y desplegado:
 
-- [ ] **«Ventas del mes» coincide con `/ventas`**: filtrá `/ventas` al mes en curso y compará el total con la tarjeta «Ventas del mes» del Tablero (sin sucursal elegida). Tienen que coincidir.
-- [ ] **Editar una venta a crédito**: creá una venta de prueba a cuenta corriente, anotá la tarjeta, editá el importe y volvé al Tablero. Se tiene que mover **sólo por la diferencia**. Después borrala: tiene que volver al valor inicial.
+- [x] **«Ventas del mes» coincide con `/ventas`**: filtrá `/ventas` al mes en curso y compará el total con la tarjeta «Ventas del mes» del Tablero (sin sucursal elegida). Tienen que coincidir.
+- [x] **Editar una venta a crédito**: creá una venta de prueba a cuenta corriente, anotá la tarjeta, editá el importe y volvé al Tablero. Se tiene que mover **sólo por la diferencia**. Después borrala: tiene que volver al valor inicial.
+
+**✅ PASÓ (PO, 2026-12-29)**: «el humo salió bien, funciona todo».
 
 ## Registro de la corrida autónoma del 2026-11-04 (lo que hizo el agente)
 
