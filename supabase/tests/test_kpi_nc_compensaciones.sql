@@ -332,8 +332,8 @@ BEGIN
   SELECT customer_account_id INTO v_ca FROM public.customer_account_movements WHERE account_id = pg_temp.id('acc') AND movement_type = 'sale' LIMIT 1;
   v_state := '00000';
   BEGIN
-    INSERT INTO public.customer_account_movements (customer_account_id, account_id, amount, balance_after, movement_type, is_compensation)
-    VALUES (v_ca, pg_temp.id('acc'), 1, 1, 'sale', true);
+    INSERT INTO public.customer_account_movements (customer_account_id, account_id, amount, balance_after, movement_type, is_compensation, created_by)
+    VALUES (v_ca, pg_temp.id('acc'), 1, 1, 'sale', true, pg_temp.id('owner'));
   EXCEPTION WHEN check_violation THEN v_state := '23514';
   END;
   PERFORM pg_temp.eq('2.8 CHECK cliente: un sale no puede ser compensacion', v_state, '23514');
@@ -395,7 +395,8 @@ BEGIN
   FROM pg_proc p JOIN pg_namespace n ON n.oid = p.pronamespace
   WHERE n.nspname = 'public'
     AND p.prosrc ~ 'movement_type\s*=\s*''credit_note'''
-    AND p.proname <> 'reporting_credit_notes_in_window';
+    -- _customer_open_items es el aging (saldo abierto): ahi la compensacion SI cuenta, igual que en op_money_footprint.
+    AND p.proname NOT IN ('reporting_credit_notes_in_window', '_customer_open_items');
   IF v_bad IS NOT NULL THEN
     RAISE EXCEPTION 'GATE KPI-NC FAILED [2.10]: funciones que reimplementan la regla de NC: %', v_bad;
   END IF;
