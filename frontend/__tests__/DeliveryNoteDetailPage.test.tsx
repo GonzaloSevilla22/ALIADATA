@@ -264,6 +264,27 @@ describe("DeliveryNoteDetailPage — cabecera y contenido", () => {
     expect(screen.getByText(/producto dado de baja/i)).toBeInTheDocument()
   })
 
+  it("muestra el código congelado bajo la descripción, y nada si la línea no tiene", () => {
+    mocks.useDeliveryNote.mockReturnValue({
+      data: note({
+        items: [
+          item({ id: "i-1", name_snapshot: "MARCO PF/ABRIR", sku_snapshot: "2216-03", line_no: 1 }),
+          item({ id: "i-2", name_snapshot: "MARCO PF/ABRIR", sku_snapshot: "2216-05", line_no: 2 }),
+          item({ id: "i-3", name_snapshot: "Queso", sku_snapshot: "  ", line_no: 3 }),
+        ],
+      }),
+      isLoading: false,
+      isError: false,
+    })
+    render(<DeliveryNoteDetailPage />)
+
+    const rows = within(screen.getByRole("table", { name: /líneas del remito/i })).getAllByRole("row")
+    expect(rows[1]).toHaveTextContent("Cód. 2216-03")
+    expect(rows[2]).toHaveTextContent("Cód. 2216-05")
+    expect(rows[2]).not.toHaveTextContent("2216-03")
+    expect(rows[3]).not.toHaveTextContent("Cód.")
+  })
+
   it("muestra las notas si las hay", () => {
     mocks.useDeliveryNote.mockReturnValue({ data: note({ notes: "Entregar por la mañana" }), isLoading: false, isError: false })
     render(<DeliveryNoteDetailPage />)

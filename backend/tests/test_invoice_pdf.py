@@ -1107,3 +1107,60 @@ class TestLaMarcaSeResuelveDeLaCuentaDelComprobante:
 
         assert exc.value.status_code == 404
         branding_repo.get_commercial_issuer.assert_not_awaited()
+
+
+# ══════════════════════════════════════════════════════════════════════════════
+# Código del producto en el detalle de la factura (fix codigo-en-comprobantes)
+#
+# Variantes que se llaman igual que su padre ("MARCO PF/ABRIR" 2216-03 / 2216-05)
+# salían indistinguibles. El código acompaña a la descripción; no toca ningún
+# dato fiscal (importes, CAE, QR).
+# ══════════════════════════════════════════════════════════════════════════════
+
+class TestCodigoDelProductoEnElDetalle:
+    def test_la_linea_lleva_el_codigo_y_conserva_la_descripcion(self):
+        view = _view(lines=({**LINE, "name_snapshot": "MARCO PF/ABRIR", "sku_snapshot": " 2216-05 "},))
+
+        assert view.lines[0].code == "2216-05"
+        assert view.lines[0].description == "MARCO PF/ABRIR"
+
+    @pytest.mark.parametrize("extra", [{}, {"sku_snapshot": None}, {"sku_snapshot": "  "}])
+    def test_sin_codigo_la_linea_no_lleva_ninguno(self, extra):
+        assert _view(lines=({**LINE, **extra},)).lines[0].code is None
+
+    def test_el_pdf_imprime_cada_codigo_bajo_su_descripcion(self):
+        from backend.services.fiscal.invoice_pdf import render_invoice_pdf
+
+        # el detalle tiene que sumar lo autorizado (32.500): 10.000 + 12.500 + 10.000
+        def linea(nombre, importe, **extra):
+            return {**LINE, "name_snapshot": nombre, "quantity": Decimal("1"),
+                    "price": Decimal(importe), "subtotal": Decimal(importe), **extra}
+
+        lines = (
+            linea("MARCO PF/ABRIR", "10000.00", sku_snapshot="2216-03"),
+            linea("MARCO PF/ABRIR", "12500.00", sku_snapshot="2216-05"),
+            linea("Flete", "10000.00"),
+        )
+        text, _ = _pdf_text(render_invoice_pdf(_view(lines=lines)))
+
+        assert text.count("Cód.") == 2
+        assert text.index("Cód. 2216-03") < text.index("Cód. 2216-05")
+
+    def test_sin_codigos_el_pdf_no_imprime_el_rotulo(self):
+        from backend.services.fiscal.invoice_pdf import render_invoice_pdf
+
+        text, _ = _pdf_text(render_invoice_pdf(_view()))
+        assert "Cód." not in text
+
+    def test_muchas_lineas_con_codigo_paginan_sin_perder_ninguna(self):
+        from backend.services.fiscal.invoice_pdf import render_invoice_pdf
+
+        lines = [
+            {**LINE, "name_snapshot": f"Perfil {i:02d}", "sku_snapshot": f"P-{i:02d}",
+             "quantity": Decimal("1"), "price": Decimal("650.00"), "subtotal": Decimal("650.00")}
+            for i in range(50)
+        ]
+        text, pages = _pdf_text(render_invoice_pdf(_view(lines=lines)))
+
+        assert pages >= 2
+        assert all(f"Cód. P-{i:02d}" in text for i in range(50))

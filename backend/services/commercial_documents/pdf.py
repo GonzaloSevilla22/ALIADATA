@@ -224,6 +224,9 @@ def _recipient_block(pdf: _CommercialPdf, view: CommercialDocumentView) -> None:
     pdf.set_xy(_MARGIN, bottom + 4)
 
 
+_CODE_LABEL = "Cód."
+
+
 def _lines_table(pdf: _CommercialPdf, view: CommercialDocumentView) -> None:
     palette = view.branding.palette
     if view.show_prices:
@@ -255,7 +258,8 @@ def _lines_table(pdf: _CommercialPdf, view: CommercialDocumentView) -> None:
             header.cell(pdf_text(text))
         for line in view.lines:
             row = table.row()
-            row.cell(pdf_text(line.description))
+            description = f"{line.description}\n{_CODE_LABEL} {line.code}" if line.code else line.description
+            row.cell(pdf_text(description))
             row.cell(pdf_text(line.quantity_label))
             if view.show_prices:
                 row.cell(_format_unit_price(line.unit_price, _CURRENCY))

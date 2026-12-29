@@ -151,6 +151,8 @@ class InvoiceLineView:
     quantity: str
     unit_price: str
     subtotal: str
+    # Código del producto (snapshot de la línea); se imprime bajo la descripción.
+    code: str | None = None
 
 
 @dataclass(frozen=True)
@@ -413,6 +415,7 @@ def build_invoice_view(
                 quantity=_format_quantity(line.get("quantity") or 0, line.get("unit_symbol")),
                 unit_price=_format_unit_price(Decimal(str(line.get("price") or 0)), "ARS"),
                 subtotal=_format_amount(Decimal(str(line.get("subtotal") or 0)), "ARS"),
+                code=str(line.get("sku_snapshot") or "").strip() or None,
             )
             for line in lines
         ),
@@ -686,14 +689,15 @@ def _draw_table_head(pdf: _InvoicePDF) -> None:
 def _draw_line(pdf: _InvoicePDF, line: InvoiceLineView) -> None:
     desc_w = _COLUMNS[0][1]
     pdf.set_font("Helvetica", "", 8.5)
-    wrapped = pdf.multi_cell(desc_w - 2, _ROW_LINE, _latin1(line.description),
+    description = _latin1(f"{line.description}\nCód. {line.code}" if line.code else line.description)
+    wrapped = pdf.multi_cell(desc_w - 2, _ROW_LINE, description,
                              dry_run=True, output="LINES")
     height = _ROW_LINE * max(1, len(wrapped)) + 2
     if pdf.get_y() + height > pdf.page_break_trigger:
         pdf.add_page()
     top = pdf.get_y()
     pdf.set_xy(_MARGIN + 1, top + 1)
-    pdf.multi_cell(desc_w - 2, _ROW_LINE, _latin1(line.description))
+    pdf.multi_cell(desc_w - 2, _ROW_LINE, description)
     pdf.set_xy(_MARGIN + desc_w, top)
     for text, (_, width, align) in zip(
         (line.quantity, line.unit_price, line.subtotal), _COLUMNS[1:]

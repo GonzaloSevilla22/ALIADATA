@@ -371,6 +371,9 @@ export default function DeliveryNoteDetailPage() {
                   <tr key={line.id} className="border-b border-border/50 last:border-b-0">
                     <td className="px-2 py-3 sm:px-4 break-words text-foreground">
                       {line.name_snapshot ?? "—"}
+                      {line.sku_snapshot?.trim() && (
+                        <span className="block text-xs text-muted-foreground">Cód. {line.sku_snapshot.trim()}</span>
+                      )}
                       {line.product_deleted && (
                         <span className="block text-[11px] text-muted-foreground">Producto dado de baja</span>
                       )}

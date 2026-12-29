@@ -305,6 +305,11 @@ class TestRepositorio:
         # — nunca "Sin descripción" en una factura.
         assert ("COALESCE(NULLIF(btrim(soi.name_snapshot), ''), p.name) AS name_snapshot") in normalized
         assert "LEFT JOIN public.products p ON p.id = soi.product_id" in normalized
+        # El código impreso bajo la descripción: el congelado en la línea y, si
+        # la línea no lo tiene, el actual del producto (misma regla que el nombre).
+        assert (
+            "COALESCE(NULLIF(btrim(soi.sku_snapshot), ''), NULLIF(btrim(p.sku), '')) AS sku_snapshot"
+        ) in normalized
 
         kind_query, *kind_args = conn.fetchval.await_args.args
         normalized_kind = " ".join(kind_query.split())

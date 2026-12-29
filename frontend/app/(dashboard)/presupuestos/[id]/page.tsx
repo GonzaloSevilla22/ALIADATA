@@ -394,9 +394,14 @@ export default function QuoteDetailPage() {
               <tbody>
                 {quote.items.map((item) => {
                   const hint = catalogPriceHint(item, products, unitsById)
+                  // El código congelado al cotizar: distingue variantes que se llaman igual.
+                  const code = item.sku_snapshot?.trim()
                   return (
                     <tr key={item.id} className="border-b border-border/50 last:border-b-0">
-                      <td className="px-2 py-3 sm:px-4 break-words text-foreground">{item.name_snapshot ?? "—"}</td>
+                      <td className="px-2 py-3 sm:px-4 break-words text-foreground">
+                        {item.name_snapshot ?? "—"}
+                        {code && <span className="block text-xs text-muted-foreground">Cód. {code}</span>}
+                      </td>
                       <td className="px-2 py-3 sm:px-4 text-right tabular-nums whitespace-nowrap">
                         {formatNumber(Number(item.quantity), 4)}
                         {item.unit_symbol ? ` ${item.unit_symbol}` : ""}

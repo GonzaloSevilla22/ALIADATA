@@ -201,6 +201,38 @@ describe("QuoteDetailPage — cabecera y contenido", () => {
     expect(screen.getByText("Flete")).toBeInTheDocument()
   })
 
+  it("muestra el código congelado junto a la descripción, y distingue variantes homónimas", () => {
+    setQuote(
+      quote({
+        items: [
+          line({ id: "i-1", name_snapshot: "MARCO PF/ABRIR", sku_snapshot: "2216-03", line_no: 1 }),
+          line({ id: "i-2", name_snapshot: "MARCO PF/ABRIR", sku_snapshot: "2216-05", line_no: 2 }),
+        ],
+      }),
+    )
+    render(<QuoteDetailPage />)
+
+    const rows = within(screen.getByRole("table", { name: /líneas del presupuesto/i })).getAllByRole("row")
+    expect(rows[1]).toHaveTextContent("MARCO PF/ABRIR")
+    expect(rows[1]).toHaveTextContent("Cód. 2216-03")
+    expect(rows[2]).toHaveTextContent("Cód. 2216-05")
+    expect(rows[2]).not.toHaveTextContent("2216-03")
+  })
+
+  it("una línea sin código (o con código en blanco) no muestra el rótulo", () => {
+    setQuote(
+      quote({
+        items: [
+          line({ id: "i-1", sku_snapshot: null }),
+          line({ id: "i-2", name_snapshot: "Flete", product_id: null, sku_snapshot: "   ", line_no: 2 }),
+        ],
+      }),
+    )
+    render(<QuoteDetailPage />)
+
+    expect(screen.getByRole("table", { name: /líneas del presupuesto/i })).not.toHaveTextContent("Cód.")
+  })
+
   it("el precio de lista de hoy aparece, sólo informativo, cuando difiere del cotizado", () => {
     setQuote(quote({ items: [line({ id: "i-1", price: "1000", subtotal: "2000" })] }))
     render(<QuoteDetailPage />)
