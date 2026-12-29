@@ -62,6 +62,6 @@
 
 ## 8. Después del merge
 
-- [ ] 8.1 Verificar en prod (sólo `SELECT`): versión, columnas y CHECK, 0 compensaciones sin marca, una definición por función y permisos
-- [ ] 8.2 Comparar, por cuenta afectada, «Ventas del mes» con el total de ventas del mes
-- [ ] 8.3 [PO] Humo: «Ventas del mes» coincide con `/ventas` filtrado al mes; editar una venta a crédito de prueba mueve el Tablero sólo por la diferencia
+- [x] 8.1 Verificar en prod (sólo `SELECT`): versión, columnas y CHECK, 0 compensaciones sin marca, una definición por función y permisos
+- [x] 8.2 Comparar, por cuenta afectada, «Ventas del mes» con el total de ventas del mes
+- [ ] [PO] 8.3 Humo: «Ventas del mes» coincide con `/ventas` filtrado al mes; editar una venta a crédito de prueba mueve el Tablero sólo por la diferencia

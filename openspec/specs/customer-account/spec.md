@@ -32,9 +32,11 @@ El sistema SHALL proveer un ledger `customer_account_movements` (`id`, `customer
 
 El tipo `payment_received_reversal` SHALL designar la anulación de un cobro y SHALL postearse con importe **positivo** (repone la deuda). SHALL ser un tipo propio y SHALL NOT reutilizarse `credit_note` para expresarlo: `credit_note` designa la reversión de un **cargo** y se postea negativo, de modo que un `credit_note` positivo invertiría el significado del tipo para todo lector que dependa de su signo. Tampoco SHALL reutilizarse `adjustment`, reservado a la corrección manual.
 
-`due_date` SHALL designar el **vencimiento del cargo** y SHALL poblarse únicamente en los movimientos que constituyen un cargo; en los demás SHALL quedar nulo. SHALL escribirse en el mismo `INSERT` que crea el movimiento y NO SHALL actualizarse después salvo por la corrección puntual y auditada que describe la capability `receivables-aging` ("Cambiar el vencimiento de un cargo abierto") — la única excepción a la inmutabilidad del ledger, y sólo sobre esta columna. Su ausencia SHALL significar **"cargo sin vencimiento"**, y los movimientos anteriores a la incorporación de la columna SHALL conservarla nula, sin backfill.
+`due_date` SHALL designar el **vencimiento del cargo** y SHALL poblarse únicamente en los movimientos que constituyen un cargo; en los demás SHALL quedar nulo. SHALL escribirse en el mismo `INSERT` que crea el movimiento y NO SHALL actualizarse después salvo por la corrección puntual y auditada que describe la capability `receivables-aging` ("Cambiar el vencimiento de un cargo abierto") — la única excepción a la inmutabilidad de un movimiento ya confirmado, y sólo sobre esta columna. Su ausencia SHALL significar **"cargo sin vencimiento"**, y los movimientos anteriores a la incorporación de la columna SHALL conservarla nula, sin backfill.
 
 La ampliación del CHECK SHALL ser aditiva e idempotente: ninguna fila existente SHALL ser invalidada ni reescrita. La incorporación de `due_date` SHALL ser igualmente aditiva y nullable: NO SHALL requerir valor para las filas existentes ni imponer restricción alguna sobre ellas.
+
+El ledger SHALL llevar además la marca `is_compensation boolean NOT NULL DEFAULT false`, que distingue la reversión de un cargo escrita por la edición o el borrado de una venta (marca verdadera) de una nota de crédito real (marca falsa). Sólo un movimiento `credit_note` SHALL poder llevarla, y un CHECK SHALL garantizarlo. La marca SHALL quedar fijada en la misma transacción que crea el movimiento, por el helper compartido de reversión, antes de que la fila sea visible para otra sesión, y NOT SHALL cambiar después. NOT SHALL alterar el saldo, el importe, el tipo ni la imputación del movimiento.
 
 #### Scenario: movimiento persiste balance_after
 - **WHEN** se postea un movimiento de `amount = 1000` sobre una cuenta con `balance = 0`
@@ -75,6 +77,21 @@ La ampliación del CHECK SHALL ser aditiva e idempotente: ninguna fila existente
 
 - **WHEN** quien puede escribir en la cuenta corrige el `due_date` de un cargo abierto vía la RPC dedicada (`receivables-aging`)
 - **THEN** esa fila cambia únicamente su `due_date`; ningún otro campo del movimiento (`amount`, `movement_type`, `balance_after`, `reference_id`) se modifica jamás por ningún camino
+
+#### Scenario: Sólo una nota de crédito puede ser compensación
+- **WHEN** se intenta registrar un movimiento `sale` con `is_compensation = true`
+- **THEN** el CHECK rechaza la fila (`check_violation`)
+
+#### Scenario: Las compensaciones históricas quedan marcadas
+- **GIVEN** los movimientos `credit_note` anteriores a la marca, todos escritos por una edición o un borrado
+- **WHEN** se aplica la migración
+- **THEN** quedan con `is_compensation = true`, sin cambios en su importe, saldo, referencia ni fecha
+- **AND** una nota de crédito que tenga su evento de emisión no se marca
+
+#### Scenario: Reaplicar la migración no vuelve a clasificar
+- **GIVEN** la marca ya incorporada y una nota de crédito real posterior
+- **WHEN** la migración se ejecuta otra vez
+- **THEN** la nota de crédito real conserva `is_compensation = false`
 
 ### Requirement: Helper intra-transacción c30_register_customer_account_movement
 El sistema SHALL proveer `public.c30_register_customer_account_movement(p_account_id uuid, p_amount numeric, p_type text, p_reference_id uuid DEFAULT NULL, p_due_date date DEFAULT NULL) RETURNS uuid` con `SET search_path = public`, **REVOKE de PUBLIC** (callable solo desde RPCs `SECURITY DEFINER`), que **NO abre transacción propia**. El helper SHALL: (a) lockear la fila de cabecera con `SELECT ... FOR UPDATE`; (b) computar `balance_after = balance + p_amount`; (c) INSERT append-only en `customer_account_movements` con `created_by = auth.uid()` y el vencimiento recibido; (d) UPDATE de `customer_accounts.balance`; (e) RETURN el id del movimiento. La acumulación del saldo SHALL usar UPDATE-then-INSERT bajo `FOR UPDATE`, **nunca** `INSERT ... ON CONFLICT DO UPDATE` con delta.
@@ -226,12 +243,12 @@ El sistema SHALL rechazar toda venta imputada a una forma de pago de `kind = 'cr
 - **THEN** la pantalla muestra el saldo actual (4000) y el saldo proyectado tras la venta (5000)
 
 ### Requirement: Reversión del cargo de cuenta corriente por borrado de venta
-El sistema SHALL registrar un movimiento de tipo `credit_note` por el importe negativo de la huella neta de cargo cuando se borra una venta que había generado un cargo en la cuenta corriente del cliente, dejando el saldo exactamente en el valor previo a esa venta. El movimiento SHALL llevar la misma referencia que el cargo que revierte —el `operation_id` en el camino del formulario, el `id` de la orden en el camino del POS—, para que la derivación del aging lo empareje con ese cargo.
+El sistema SHALL registrar un movimiento de tipo `credit_note` por el importe negativo de la huella neta de cargo cuando se borra una venta que había generado un cargo en la cuenta corriente del cliente, dejando el saldo exactamente en el valor previo a esa venta. El movimiento SHALL llevar la misma referencia que el cargo que revierte —el `operation_id` en el camino del formulario, el `id` de la orden en el camino del POS—, para que la derivación del aging lo empareje con ese cargo, y SHALL llevar `is_compensation = true`, para que ningún reporte de ingresos lo lea como una devolución.
 
 #### Scenario: Venta a crédito impaga
 - **WHEN** se borra una venta que cargó la cuenta corriente de un cliente y el cargo sigue impago
 - **THEN** se registra un movimiento `credit_note` por el importe negativo del cargo
-- **AND** el movimiento lleva la misma referencia que el cargo que revierte
+- **AND** el movimiento lleva la misma referencia que el cargo que revierte y la marca de compensación
 - **AND** el saldo del cliente vuelve exactamente al valor previo a la venta
 
 #### Scenario: Venta sin cargo en cuenta corriente

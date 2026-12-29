@@ -8,7 +8,7 @@ Comparación de métricas entre dos períodos: RPC `rpc_period_comparison`, Edge
 
 El sistema SHALL proveer el RPC `rpc_period_comparison(p_a_start DATE, p_a_end DATE, p_b_start DATE, p_b_end DATE)` que calcula para la cuenta activa, en cada período: `period_a_revenue`, `period_a_expenses`, `period_a_purchases`, `period_a_operations`, y los equivalentes `period_b_*`, más los deltas porcentuales `revenue_delta_pct`, `expenses_delta_pct`, `purchases_delta_pct`, `operations_delta_pct`. El RPC deriva el `account_id` internamente desde `current_account_ids()` — no acepta parámetros de identidad. Reglas de cálculo (RN-D):
 
-- `*_revenue` = Σ `COALESCE(total, amount)` de ventas del período (total de línea, nunca `amount` solo) **menos** Σ notas de crédito del período (`customer_account_movements.movement_type = 'credit_note'`, por `created_at`) (RN-D1).
+- `*_revenue` = Σ `COALESCE(total, amount)` de ventas del período (total de línea, nunca `amount` solo) **menos** Σ notas de crédito del período (por `created_at`, RN-D1), resueltas por el helper único de notas de crédito de la capability `reporting-invariants`, que excluye las compensaciones de una edición o un borrado. El RPC NOT SHALL reimplementar la regla.
 - `*_purchases` = Σ `COALESCE(total, amount)` de compras del período.
 - `*_operations` = operaciones de venta y compra contadas con `COUNT(DISTINCT COALESCE(operation_id, id))` + gastos contados por fila (unificado con el dashboard).
 - Bordes de período: cada rango incluye el día final **completo** — comparación `date < p_end + 1 día`, no `<= p_end` casteado a medianoche UTC (RN-D5).
@@ -62,6 +62,13 @@ La firma de entrada y las columnas de salida NO cambian.
 - **GIVEN** períodos A y B que comparten días
 - **WHEN** se llama al RPC
 - **THEN** cada período suma independientemente sus propias filas — no hay deduplicación ni error
+
+#### Scenario: Una venta a crédito editada no reduce el revenue del comparativo
+
+- **GIVEN** un período con una venta a crédito de $1.000 editada a $1.200
+- **WHEN** se llama al RPC
+- **THEN** el revenue de ese período es $1.200
+- **AND** coincide con el ingreso devengado del Tablero sobre la misma ventana
 
 ### Requirement: Edge Function `ai-comparativo` genera análisis IA de variaciones
 

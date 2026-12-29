@@ -5,9 +5,11 @@
 Invariantes transversales RN-D1..D5 del Modelo V3 (§8) que todo read-model financiero SHALL cumplir: exclusión de documentos cancelados y resta de notas de crédito (RN-D1), revenue de línea consistente (`COALESCE(total, amount)`), ingresos percibidos vs devengados (RN-D3), dinero siempre `NUMERIC` (RN-D4), y bordes de período en fecha local del tenant (RN-D5). Auditado y corregido en `rpc_dashboard_kpi_summary`, `rpc_product_profitability`, `rpc_period_comparison` y `rpc_branch_report` (migración `20260814000001`, 2026-07-06/07). Incluye la especificación de `rpc_branch_report`, que no tenía capability propia.
 ## Requirements
 ### Requirement: RN-D1 — Documentos cancelados jamás suman; las notas de crédito restan
-Ningún read-model financiero SHALL incluir documentos cancelados/anulados en ingresos, costos ni cantidades. Las ventas legacy se anulan por DELETE físico con reposición de stock (quedan fuera por construcción); las `sales_orders` en estado `canceled` nunca escriben filas en `sales`. Las notas de crédito (registradas en `customer_account_movements` con `movement_type = 'credit_note'`) SHALL restarse del revenue del período en el que fueron emitidas (`created_at`) en los read-models de ingresos (`rpc_dashboard_kpi_summary`, `rpc_period_comparison`, `get_dashboard_financials`). Excepción documentada: `rpc_dashboard_channel_margin` no resta NC hasta que exista una regla de atribución por canal (las NC no tienen canal — decisión D6).
+Ningún read-model financiero SHALL incluir documentos cancelados/anulados en ingresos, costos ni cantidades. Las ventas legacy se anulan por DELETE físico con reposición de stock (quedan fuera por construcción); las `sales_orders` en estado `canceled` nunca escriben filas en `sales`. Las notas de crédito (registradas en `customer_account_movements` con `movement_type = 'credit_note'` y **sin** la marca `is_compensation`) SHALL restarse del revenue del período en el que fueron emitidas (`created_at`) en los read-models de ingresos (`rpc_dashboard_kpi_summary`, `rpc_period_comparison`, `get_dashboard_financials`). Excepción documentada: `rpc_dashboard_channel_margin` no resta NC hasta que exista una regla de atribución por canal (las NC no tienen canal — decisión D6).
 
 Cuando el read-model se consulta con filtro de sucursal, la nota de crédito SHALL atribuirse a la sucursal de su documento origen (`customer_account_movements.reference_id` → `sales_orders.branch_id`, que es NOT NULL): la NC es el contra-documento de una venta que sí está filtrada por sucursal, y dejarla a nivel cuenta restaría las NC de toda la cuenta del revenue de una sola sucursal. Una NC cuya referencia no resuelva a una orden de venta no resta en ninguna sucursal bajo filtro (fail-closed), y sí resta en la vista sin filtro.
+
+Una **compensación** (la reversión de un cargo que escriben la edición y el borrado de una venta a crédito, marcada `is_compensation = true`) NOT SHALL restarse del revenue en ningún read-model, con o sin filtro de sucursal: la tabla `sales` ya refleja el resultado de la edición o del borrado, y restar además la compensación descontaría la misma venta dos veces. La distinción SHALL leerse de la marca escrita por el productor y NOT SHALL inferirse de la referencia del movimiento, que en una venta del POS es la misma orden para una devolución real y para una compensación.
 
 #### Scenario: Una nota de crédito resta del revenue del período de su emisión
 - **GIVEN** una cuenta con $10.000 facturados en julio y una NC de $1.000 emitida en julio
@@ -26,6 +28,27 @@ Cuando el read-model se consulta con filtro de sucursal, la nota de crédito SHA
 - **THEN** el revenue de A se reduce en $1.000
 - **AND** al consultar con filtro de sucursal B el revenue de B no se reduce
 - **AND** al consultar sin filtro de sucursal la NC resta una sola vez
+
+#### Scenario: Editar una venta a crédito no resta una devolución
+- **GIVEN** una venta a crédito de $1.000 en el período
+- **WHEN** se edita su importe a $1.200, lo que registra una compensación de $1.000 y un cargo de $1.200
+- **THEN** el revenue del período es $1.200 en el Tablero, en la evolución de ventas y en el comparativo
+- **AND** las notas de crédito informadas del período son $0
+
+#### Scenario: Borrar una venta a crédito no resta una devolución
+- **GIVEN** un período con una venta al contado de $500 y una venta a crédito de $1.000
+- **WHEN** se borra la venta a crédito
+- **THEN** el revenue del período es $500 (no −$500)
+
+#### Scenario: Editar una venta del POS a crédito no resta en su sucursal
+- **GIVEN** una venta del POS a crédito en la sucursal A, cuyo cargo referencia su orden de venta
+- **WHEN** se edita y se consulta el revenue con filtro de sucursal A
+- **THEN** el revenue de A es el importe editado, aunque la compensación referencie una orden de A
+
+#### Scenario: Una devolución real sobre una venta editada sigue restando
+- **GIVEN** una venta del POS a crédito que fue editada y sobre la que después se emite una nota de crédito real de $100
+- **WHEN** se calcula el revenue del período
+- **THEN** resta exactamente $100
 
 ### Requirement: El filtro de sucursal se aplica uniformemente a todos los términos de un read-model
 Todo read-model financiero que acepte un parámetro de sucursal SHALL aplicarlo a **todos** los términos de sus fórmulas, o SHALL declarar explícitamente —en esta spec y devolviendo `NULL` en vez de un valor mezclado— cuál término no es atribuible a una sucursal y por qué. Está prohibido que un término quede sin filtrar de forma silenciosa: un agregado de cuenta combinado con agregados de sucursal produce una cifra que no corresponde a ningún universo real, y el usuario no tiene manera de detectarlo.
@@ -49,7 +72,7 @@ La atribución de sucursal de un movimiento que no la lleva en su propia fila SH
 - **THEN** la métrica devuelve `NULL` y la excepción está documentada en la spec de su capability
 
 ### Requirement: La regla de notas de crédito existe una sola vez y los read-models diario y mensual coinciden
-Los read-models diario (`get_dashboard_financials`) y mensual (`rpc_dashboard_kpi_summary`) SHALL informar el mismo ingreso devengado y la misma ganancia neta cuando se los consulta sobre la misma ventana, la misma cuenta y el mismo filtro de sucursal. Para garantizarlo, la regla de notas de crédito (tipo de movimiento, imputación por `created_at`, signo, y atribución de sucursal) SHALL estar implementada en un único helper de base de datos consumido por ambos, nunca replicada en cada RPC.
+Los read-models diario (`get_dashboard_financials`) y mensual (`rpc_dashboard_kpi_summary`) SHALL informar el mismo ingreso devengado y la misma ganancia neta cuando se los consulta sobre la misma ventana, la misma cuenta y el mismo filtro de sucursal. Para garantizarlo, la regla de notas de crédito (tipo de movimiento, exclusión de las compensaciones, imputación por `created_at`, signo, y atribución de sucursal) SHALL estar implementada en un único helper de base de datos consumido por **todo** read-model que reste notas de crédito —el diario, el mensual, la evolución de ventas (`rpc_sales_evolution`) y el comparativo (`rpc_period_comparison`)—, nunca replicada en cada RPC.
 
 Este requirement nace de una divergencia real: el mensual restaba las NC y el diario no, así que dos tarjetas del mismo Tablero informaban ganancias distintas de la misma ventana sin que nada lo detectara.
 
@@ -67,7 +90,11 @@ Este requirement nace de una divergencia real: el mensual restaba las NC y el di
 #### Scenario: Un cambio en la regla de NC no puede desalinearlos
 - **GIVEN** una modificación de la regla de notas de crédito
 - **WHEN** se implementa
-- **THEN** se aplica en el helper único que ambos read-models consumen, y un gate automatizado verifica que sigan coincidiendo
+- **THEN** se aplica en el helper único que todos los read-models que restan notas de crédito consumen, y un gate automatizado verifica que sigan coincidiendo
+
+#### Scenario: Ningún read-model lee el tipo de movimiento por su cuenta
+- **WHEN** se inspeccionan los cuerpos vigentes de los read-models que restan notas de crédito
+- **THEN** ninguno filtra `customer_account_movements` por `movement_type = 'credit_note'` fuera del helper único
 
 ### Requirement: Revenue de línea consistente en todos los read-models
 Todo read-model financiero que agregue ingresos desde la tabla `sales` SHALL sumar el total de línea con `COALESCE(total, amount)` — nunca `amount` solo (que es precio unitario en filas modernas). La misma regla aplica a `purchases` para costos de compra agregados. Convención de fallback: en filas legacy sin `total`, `amount` representa el total de línea.
@@ -83,7 +110,9 @@ Todo read-model financiero que agregue ingresos desde la tabla `sales` SHALL sum
 - **THEN** la línea aporta $500 (fallback documentado)
 
 ### Requirement: RN-D3 — Ingresos percibidos y devengados como métricas separadas
-El sistema SHALL distinguir: **devengado** (`invoiced_revenue`) = Σ `COALESCE(total, amount)` de ventas del período − Σ NC del período; **percibido** (`collected_revenue`) = devengado − Σ cargos a cuenta corriente del período (`customer_account_movements.movement_type = 'charge'`) + Σ cobros del período (`payments_received.created_at` en el período). Semántica de caja: un cobro suma al percibido del período en que se registra, aunque la venta sea de un período anterior. La rama `mp_status = approved` de RN-D3 es N/A: no existe pasarela de cobro MercadoPago a clientes finales (MP procesa solo el billing de la plataforma).
+El sistema SHALL distinguir: **devengado** (`invoiced_revenue`) = Σ `COALESCE(total, amount)` de ventas del período − Σ NC del período; **percibido** (`collected_revenue`) = devengado − Σ cargos **netos** a cuenta corriente del período (`customer_account_movements.movement_type = 'sale'` más las compensaciones de esos cargos) + Σ cobros del período (`payments_received.created_at` en el período). Semántica de caja: un cobro suma al percibido del período en que se registra, aunque la venta sea de un período anterior. La rama `mp_status = approved` de RN-D3 es N/A: no existe pasarela de cobro MercadoPago a clientes finales (MP procesa solo el billing de la plataforma).
+
+El cargo neto SHALL calcularse por operación: la suma de todos los cargos de la operación y de sus compensaciones, imputada al período del **primer** cargo de esa operación. El cargo de una venta del POS (que referencia la orden) y el que registra su edición (que referencia la operación) SHALL contarse como la misma operación. Así, una venta editada resta su importe vigente una sola vez y una venta borrada no resta nada, igual que en `sales`.
 
 El par cargos + cobros es una métrica de **nivel cuenta** y no se filtra por sucursal: los cargos son atribuibles vía el documento origen, pero los cobros no lo son (`payments_received` no tiene sucursal y su `reference_sale_id` es opcional y en la práctica nulo), y `percibido = devengado − cargos + cobros` es una identidad cuyos tres términos deben vivir en el mismo universo. En consecuencia, cuando el read-model se consulta con filtro de sucursal, `collected_revenue` y `prev_collected_revenue` SHALL devolverse como `NULL` —métrica no computable por sucursal— en lugar de un valor que mezcle un devengado de sucursal con movimientos de toda la cuenta. Esta excepción queda documentada acá conforme al requirement de filtro uniforme.
 
@@ -107,6 +136,21 @@ El par cargos + cobros es una métrica de **nivel cuenta** y no se filtra por su
 - **WHEN** se consulta el resumen del período con filtro de sucursal
 - **THEN** `collected_revenue` y `prev_collected_revenue` son `NULL`
 - **AND** `invoiced_revenue` sí se calcula, filtrado por esa sucursal
+
+#### Scenario: Una venta a crédito editada no altera el percibido
+- **GIVEN** un período cuya única actividad es una venta a crédito de $1.000 sin cobros
+- **WHEN** se edita su importe a $1.200
+- **THEN** `invoiced_revenue` es $1.200 y `collected_revenue` es $0
+
+#### Scenario: Una venta a crédito borrada no altera el percibido
+- **GIVEN** un período con una venta al contado de $500 y una venta a crédito de $1.000 sin cobros
+- **WHEN** se borra la venta a crédito
+- **THEN** `invoiced_revenue` y `collected_revenue` son $500
+
+#### Scenario: La edición en un mes posterior no mueve el cargo de mes
+- **GIVEN** una venta a crédito de $1.000 de noviembre, sin cobros
+- **WHEN** se edita en diciembre a $1.200 conservando su fecha
+- **THEN** `collected_revenue` de noviembre es $0 y el de diciembre también es $0
 
 ### Requirement: RN-D5 — Bordes de período con semántica de fecha local del tenant
 Todo filtro de período en read-models SHALL interpretar los bordes como días calendario completos en la fecha local del tenant (constante de plataforma `America/Argentina/Mendoza` mientras no exista timezone por organización). Los rangos con parámetros `DATE` SHALL incluir el día final completo (comparación `< p_end + 1 día`, no `<= p_end` casteado a medianoche UTC). Las ventanas relativas ("últimos N días") SHALL anclarse a la fecha local del tenant vía el helper `reporting_local_today()`, no a `CURRENT_DATE` del servidor (UTC).
