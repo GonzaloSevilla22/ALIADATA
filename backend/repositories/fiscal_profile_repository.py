@@ -54,7 +54,7 @@ class FiscalProfileRepository(BaseRepository):
                        AND COALESCE(fd.emisor_snapshot->>'ambiente', fp.ambiente) = fp.ambiente
                        AND fd.arca_observado_at
                            > COALESCE(fp.factura_a_confirmada_at, '-infinity'::timestamptz)
-                       AND EXISTS (SELECT 1 FROM jsonb_array_elements(fd.arca_observaciones) o
+                       AND EXISTS (SELECT 1 FROM pg_catalog.jsonb_array_elements(fd.arca_observaciones) o
                                    WHERE o->>'code' = '10234')
                    ) AS factura_a_habilitacion_pendiente
             FROM public.fiscal_profiles fp
