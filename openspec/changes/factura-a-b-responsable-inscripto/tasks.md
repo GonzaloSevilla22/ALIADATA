@@ -19,23 +19,23 @@
 - [x] 1.5 Repetir los conteos de `proposal.md` (órdenes cuyo total no coincide con sus líneas, comprobantes por tipo). Guardar sólo números en `evidence/`
 - [x] 1.6 Listar qué fija la firma de las cuatro funciones que se reescriben. Ya visto para `rpc_fiscal_document_authorize`: `test_fiscal_cae_numero_autoritativo`, `test_factura_fiscal_imprimible`, `test_function_acl_gate` y `test_fiscal_emision_segura.py` esperan cinco parámetros. `KPI_Validation.yml` además reaplica `20261064000001`, que recrearía la versión de cinco y dejaría dos vivas; revisar lo mismo para `rpc_emit_pending_cae` con `20261063000001`
 - [x] 1.7 Red de seguridad: correr los gates `test_facturar_venta_manual`, `test_fiscal_emit_consumidor_final`, `test_factura_fiscal_imprimible`, `test_venta_editable_sin_cae`, `test_punto_venta_predeterminado`, `test_function_acl_gate` y los tests de backend de fiscal; anotar la línea base
-- [ ] 1.8 Capturar la referencia de Factura C: fila completa de `fiscal_documents` y `FECAEDetRequest` de una emisión monotributista (sin cliente, con DNI y con CUIT), como fixture del «no cambia»
+- [x] 1.8 Capturar la referencia de Factura C: fila completa de `fiscal_documents` y `FECAEDetRequest` de una emisión monotributista (sin cliente, con DNI y con CUIT), como fixture del «no cambia»
 
 ## 2. RED: gate SQL (PR A)
 
-- [ ] 2.1 Crear `supabase/tests/test_factura_ab_responsable_inscripto.sql` en transacción con `ROLLBACK`; molde `test_facturar_venta_manual.sql`. Siembra: cuenta RI de homologación, cuenta RI de producción, cuenta monotributista, clientes de cada condición y productos con y sin alícuota
-- [ ] 2.2 **Ejecutar** `rpc_emit_sale_invoice`: A a RI, A a monotributista (DocTipo 80), B a consumidor final, B con DNI (96), B a exento con CUIT, B sin cliente
-- [ ] 2.3 Los dos caminos: orden de `rpc_quick_sale` y venta manual promovida con `rpc_promote_legacy_sale_to_order`
-- [ ] 2.4 Importes: los tres casos de design D5 y una venta con variante que hereda del padre, línea de servicio y alícuota por defecto. Assertar suma exacta de alícuotas, de líneas y del total
-- [ ] 2.5 Cada bloqueo de design D8 y D9 que controla la base, más `lines_total_mismatch` e IVA que redondea a cero: sin fila nueva y sin avance de `document_sequences`
-- [ ] 2.6 Guard directo en `rpc_emit_pending_cae`: RI con C, monotributista con A, B sin desglose, desglose que no suma, alícuota repetida, A con DocTipo 96, B a RI, tipo desconocido
-- [ ] 2.7 RI en `produccion` rechazado con `ri_production_not_enabled` por las dos funciones
-- [ ] 2.8 Vista previa: igual a lo emitido; no escribe; orden de otra cuenta da `P0404`; `p_expected_plan` distinto da `invoice_plan_changed`
-- [ ] 2.9 Re-emisión después de `rejected` y `voided`: recalcula, y el comprobante viejo conserva su desglose
-- [ ] 2.10 Factura C igual a la referencia de 1.8, campo por campo; ninguna línea de venta ni de orden cambia al emitir
-- [ ] 2.11 Observaciones: `rpc_fiscal_document_authorize` guarda la lista junto con el CAE, también en la rama de colisión; sin lista queda NULL. Con 10234 se bloquea la A siguiente por las dos funciones, la B no; confirmar la modalidad desbloquea y una 10234 posterior vuelve a bloquear; una 10234 de otra cuenta o de otro ambiente no bloquea
-- [ ] 2.12 Estructura: una sola versión de cada función; el plan, `claim_pending` y `authorize` sin `EXECUTE` para `anon` ni `authenticated`; `COMMENT` presentes; sin escritura directa en `fiscal_documents` ni `document_sequences`
-- [ ] 2.13 Ejecutar y guardar la salida en rojo
+- [x] 2.1 Crear `supabase/tests/test_factura_ab_responsable_inscripto.sql` en transacción con `ROLLBACK`; molde `test_facturar_venta_manual.sql`. Siembra: cuenta RI de homologación, cuenta RI de producción, cuenta monotributista, clientes de cada condición y productos con y sin alícuota
+- [x] 2.2 **Ejecutar** `rpc_emit_sale_invoice`: A a RI, A a monotributista (DocTipo 80), B a consumidor final, B con DNI (96), B a exento con CUIT, B sin cliente
+- [x] 2.3 Los dos caminos: orden de `rpc_quick_sale` y venta manual promovida con `rpc_promote_legacy_sale_to_order`
+- [x] 2.4 Importes: los tres casos de design D5 y una venta con variante que hereda del padre, línea de servicio y alícuota por defecto. Assertar suma exacta de alícuotas, de líneas y del total
+- [x] 2.5 Cada bloqueo de design D8 y D9 que controla la base, más `lines_total_mismatch` e IVA que redondea a cero: sin fila nueva y sin avance de `document_sequences`
+- [x] 2.6 Guard directo en `rpc_emit_pending_cae`: RI con C, monotributista con A, B sin desglose, desglose que no suma, alícuota repetida, A con DocTipo 96, B a RI, tipo desconocido
+- [x] 2.7 RI en `produccion` rechazado con `ri_production_not_enabled` por las dos funciones
+- [x] 2.8 Vista previa: igual a lo emitido; no escribe; orden de otra cuenta da `P0404`; `p_expected_plan` distinto da `invoice_plan_changed`
+- [x] 2.9 Re-emisión después de `rejected` y `voided`: recalcula, y el comprobante viejo conserva su desglose
+- [x] 2.10 Factura C igual a la referencia de 1.8, campo por campo; ninguna línea de venta ni de orden cambia al emitir
+- [x] 2.11 Observaciones: `rpc_fiscal_document_authorize` guarda la lista junto con el CAE, también en la rama de colisión; sin lista queda NULL. Con 10234 se bloquea la A siguiente por las dos funciones, la B no; confirmar la modalidad desbloquea y una 10234 posterior vuelve a bloquear; una 10234 de otra cuenta o de otro ambiente no bloquea
+- [x] 2.12 Estructura: una sola versión de cada función; el plan, `claim_pending` y `authorize` sin `EXECUTE` para `anon` ni `authenticated`; `COMMENT` presentes; sin escritura directa en `fiscal_documents` ni `document_sequences`
+- [x] 2.13 Ejecutar y guardar la salida en rojo
 
 ## 3. GREEN: migración `20261098000001_factura_ab_responsable_inscripto.sql` (PR A)
 

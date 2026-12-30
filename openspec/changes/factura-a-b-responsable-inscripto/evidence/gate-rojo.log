@@ -1,0 +1,16 @@
+# Gate en ROJO (antes de la migración, 2026-12-30): sin ON_ERROR_STOP, un SAVEPOINT por bloque.
+# El bloque (10), Factura C, pasa: es la referencia tomada con el código anterior.
+NOTICE:  PASS (setup): 3 cuentas sintéticas con perfil, punto de venta, clientes y productos.
+NOTICE:  setup: la base todavía no tiene la migración; los bloques que la necesitan van a fallar.
+ERROR:  GATE FACTURA-AB (0) firma de rpc_emit_sale_invoice: esperaba [true], obtuve [false]
+ERROR:  GATE FACTURA-AB (1) RI producción con 2 args: el mensaje no nombra ri_production_not_enabled: ri_not_supported: la facturación A/B para Responsables Inscriptos aún no está disponible. Completá la configuración cuando se habilite la función.
+ERROR:  ri_not_supported: la facturación A/B para Responsables Inscriptos aún no está disponible. Completá la configuración cuando se habilite la función.
+ERROR:  ri_not_supported: la facturación A/B para Responsables Inscriptos aún no está disponible. Completá la configuración cuando se habilite la función.
+ERROR:  ri_not_supported: la facturación A/B para Responsables Inscriptos aún no está disponible. Completá la configuración cuando se habilite la función.
+ERROR:  GATE FACTURA-AB (5) CUIT sin condición sqlstate (ri_not_supported: la facturación A/B para Responsables Inscriptos aún no está disponible. Completá la configuración cuando se habilite la función.): esperaba [P0422], obtuve [P0401]
+ERROR:  GATE FACTURA-AB (6) RI con C sqlstate (function public.rpc_emit_pending_cae(p_comprobante_type => unknown, p_total => unknown, p_client_id => unknown, p_receptor_doc_tipo => unknown, p_receptor_doc_nro => unknown, p_neto => unknown, p_iva_amount => unknown, p_iva_alicuota_id => unknown, p_iva_breakdown => unknown, p_receptor_address => unknown) does not exist): esperaba [P0422], obtuve [42883]
+ERROR:  GATE FACTURA-AB (7) emit: el mensaje no nombra ri_production_not_enabled: ri_not_supported: la facturación A/B para Responsables Inscriptos aún no está disponible. Completá la configuración cuando se habilite la función.
+ERROR:  column "iva_rate" of relation "products" does not exist
+ERROR:  ri_not_supported: la facturación A/B para Responsables Inscriptos aún no está disponible. Completá la configuración cuando se habilite la función.
+NOTICE:  PASS (10): la Factura C del monotributista es la misma fila de siempre y no toca líneas.
+ERROR:  ri_not_supported: la facturación A/B para Responsables Inscriptos aún no está disponible. Completá la configuración cuando se habilite la función.
