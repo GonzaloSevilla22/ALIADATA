@@ -9,7 +9,7 @@
 --        vieja (A1 se despliega antes que A2).
 --   (2)  Letra y receptor por condición (A y B).
 --   (3)  Los dos caminos: POS (rpc_quick_sale) y venta manual promovida.
---   (4)  Importes: design D5, herencia de variante, servicio y residuo.
+--   (4)  Importes: design D5, herencia de variante, servicio y reparto entre líneas.
 --   (5)  Cada bloqueo: sin comprobante y sin avance de la numeración.
 --   (6)  Guard de rpc_emit_pending_cae llamado directo.
 --   (7)  Producción cerrada para el Responsable Inscripto.
@@ -463,7 +463,24 @@ BEGIN
   PERFORM pg_temp.eq('(4) residuo: líneas en el orden del detalle',
     (SELECT string_agg(l->>'iva', ',' ORDER BY (l->>'item_id')::uuid) FROM jsonb_array_elements(d.iva_breakdown->'lineas') l),
     '1.74,1.74,1.73');
-  RAISE NOTICE 'PASS (4): casos de D5, herencia, servicio, alícuota de la cuenta y residuo en la última línea.';
+
+  -- Resto mayor: 12 líneas de 0,05 al 21 % (cada una 0,0087; el grupo da 0,10).
+  -- Diez suman un centavo y dos no: ninguna negativa ni por encima de su subtotal.
+  v_o := pg_temp.sale('h', NULL, VARIADIC array_fill(pg_temp.line('h.p21', 0.05), ARRAY[12]));
+  d := pg_temp.emit(v_o);
+  PERFORM pg_temp.eq('(4) líneas chicas: totales', format('%s/%s', d.neto, d.iva_amount), '0.50/0.10');
+  PERFORM pg_temp.eq('(4) líneas chicas: reparto en el orden del detalle',
+    (SELECT string_agg(l->>'iva', ',' ORDER BY (l->>'item_id')::uuid) FROM jsonb_array_elements(d.iva_breakdown->'lineas') l),
+    rtrim(repeat('0.01,', 10) || repeat('0.00,', 2), ','));
+  PERFORM pg_temp.eq('(4) líneas chicas: 0 <= IVA <= subtotal y neto + IVA = subtotal',
+    (SELECT count(*)::text FROM jsonb_array_elements(d.iva_breakdown->'lineas') l
+      JOIN public.sales_order_items i ON i.id = (l->>'item_id')::uuid
+      WHERE (l->>'iva')::numeric BETWEEN 0 AND i.subtotal AND (l->>'net')::numeric >= 0
+        AND (l->>'net')::numeric + (l->>'iva')::numeric = i.subtotal), '12');
+  PERFORM pg_temp.eq('(4) líneas chicas: suman el grupo',
+    (SELECT format('%s/%s', sum((l->>'net')::numeric), sum((l->>'iva')::numeric))
+       FROM jsonb_array_elements(d.iva_breakdown->'lineas') l), '0.50/0.10');
+  RAISE NOTICE 'PASS (4): casos de D5, herencia, servicio, alícuota de la cuenta y reparto del residuo por resto mayor.';
 END $$;
 ROLLBACK TO SAVEPOINT b4;
 
@@ -550,13 +567,17 @@ BEGIN
     ('importe no numérico',       pg_temp.direct('factura_b', NULL, NULL, NULL, pg_temp.bd(5, 'x', '21.00'))),
     ('id desconocido',            pg_temp.direct('factura_b', NULL, NULL, NULL, pg_temp.bd(3), 121, 100, 21, 3)),
     ('alícuota repetida',         pg_temp.direct('factura_b', NULL, NULL, NULL,
-        jsonb_set(pg_temp.bd(5, '50.00', '10.50'), '{alicuotas}', (pg_temp.bd(5, '50.00', '10.50')->'alicuotas') || (pg_temp.bd(5, '50.00', '10.50')->'alicuotas')))),
+        jsonb_set(pg_temp.bd(5, '50.00', '10.50'), '{alicuotas}', (pg_temp.bd(5, '50.00', '10.50')->'alicuotas') || (pg_temp.bd(5, '50.00', '10.50')->'alicuotas')), 121, 100, 21, NULL)),
     ('importe incoherente',       pg_temp.direct('factura_b', NULL, NULL, NULL, pg_temp.bd(5, '101.00', '20.00'), 121, 101, 20)),
-    ('base cero',                 pg_temp.direct('factura_b', NULL, NULL, NULL, pg_temp.bd(5, '0.00', '0.00'), 121, 0, 0)),
+    ('base cero',                 pg_temp.direct('factura_b', NULL, NULL, NULL, pg_temp.bd(5, '0.00', '0.00'), 0, 0, 0)),
     ('no suma el total',          pg_temp.direct('factura_b', NULL, NULL, NULL, pg_temp.bd(), 121.01)),
-    ('no suma el neto',           pg_temp.direct('factura_b', NULL, NULL, NULL, pg_temp.bd(), 121, 99, 22)),
+    ('no suma el neto',           pg_temp.direct('factura_b', NULL, NULL, NULL, pg_temp.bd(), 120, 99, 21)),
     ('líneas no suman',           pg_temp.direct('factura_b', NULL, NULL, NULL,
         jsonb_set(pg_temp.bd(), '{lineas,0,net}', '"99.99"'))),
+    ('línea con neto negativo',   pg_temp.direct('factura_b', NULL, NULL, NULL, jsonb_set(pg_temp.bd(), '{lineas}',
+        '[{"rate": "21", "net": "101.00", "iva": "21.00"}, {"rate": "21", "net": "-1.00", "iva": "0.00"}]'::jsonb))),
+    ('línea con IVA negativo',    pg_temp.direct('factura_b', NULL, NULL, NULL, jsonb_set(pg_temp.bd(), '{lineas}',
+        '[{"rate": "21", "net": "100.00", "iva": "21.01"}, {"rate": "21", "net": "0.00", "iva": "-0.01"}]'::jsonb))),
     ('sin líneas',                pg_temp.direct('factura_b', NULL, NULL, NULL, pg_temp.bd() - 'lineas')),
     ('alic_id que no es el suyo', pg_temp.direct('factura_b', NULL, NULL, NULL, pg_temp.bd(), 121, 100, 21, 4))
   ) AS t(label, sql)
@@ -564,7 +585,7 @@ BEGIN
     PERFORM pg_temp.rejects('(6) ' || r.label, 'h', r.sql, 'P0422', 'iva_breakdown_invalid');
   END LOOP;
 
-  PERFORM pg_temp.rejects('(6) A con DocTipo 96', 'h', pg_temp.direct('factura_a', 'h.ri', 96, '30123456', pg_temp.bd()),
+  PERFORM pg_temp.rejects('(6) A con DocTipo 96', 'h', pg_temp.direct('factura_a', 'h.ri', 96, '30444444447', pg_temp.bd()),
     'P0422', 'receptor_invalid_for_type');
   PERFORM pg_temp.rejects('(6) A con CUIT corto', 'h', pg_temp.direct('factura_a', 'h.ri', 80, '3044444', pg_temp.bd()),
     'P0422', 'receptor_invalid_for_type');

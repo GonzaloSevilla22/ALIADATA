@@ -14,3 +14,7 @@ ERROR:  column "iva_rate" of relation "products" does not exist
 ERROR:  ri_not_supported: la facturación A/B para Responsables Inscriptos aún no está disponible. Completá la configuración cuando se habilite la función.
 NOTICE:  PASS (10): la Factura C del monotributista es la misma fila de siempre y no toca líneas.
 ERROR:  ri_not_supported: la facturación A/B para Responsables Inscriptos aún no está disponible. Completá la configuración cuando se habilite la función.
+
+# Segundo ciclo rojo (reparto del residuo por resto mayor y rechazo de líneas negativas):
+ERROR:  GATE FACTURA-AB (4) líneas chicas: reparto en el orden del detalle: esperaba [0.01,0.01,0.01,0.01,0.01,0.01,0.01,0.01,0.01,0.01,0.00,0.00], obtuve [0.01,0.01,0.01,0.01,0.01,0.01,0.01,0.01,0.01,0.01,0.01,-0.01]
+ERROR:  GATE FACTURA-AB (6) línea con neto negativo sqlstate (sin error): esperaba [P0422], obtuve [<null>]

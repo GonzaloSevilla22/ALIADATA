@@ -39,19 +39,19 @@
 
 ## 3. GREEN: migración `20261098000001_factura_ab_responsable_inscripto.sql` (PR A)
 
-- [ ] 3.1 Cabecera con causa, mediciones, md5 de partida y rollback. LF
-- [ ] 3.2 Columnas y CHECK: `products.iva_rate`, `clients.fiscal_address`, `fiscal_profiles.iva_rate_default`, `factura_a_modalidad` y `factura_a_confirmada_at`, `fiscal_documents.iva_breakdown`, `receptor_address`, `arca_observaciones` y `arca_observado_at`. Verificar los permisos por columna de cada tabla
-- [ ] 3.3 `v_products_with_stock`: `iva_rate` como última columna, conservando opciones y permisos vivos
-- [ ] 3.4 Resolución de alícuota y `_fiscal_sale_invoice_plan` (D2, D3, D5, D8), internas
-- [ ] 3.5 `rpc_emit_pending_cae`: `DROP` + `CREATE` con los dos parámetros nuevos al final y `DEFAULT NULL`; guard de D7 y D14 antes de `rpc_next_document_number`; permisos y `COMMENT`
-- [ ] 3.6 `rpc_emit_sale_invoice`: `DROP` + `CREATE` con `p_expected_plan`; rama RI por el plan; rama no RI textual; mismo orden de locks y mismos controles de orden desincronizada y re-emisión
-- [ ] 3.7 `rpc_preview_sale_invoice`: sólo lectura, `authenticated`, con los mismos roles que la emisión
-- [ ] 3.8 `rpc_fiscal_document_claim_pending`: `DROP` + `CREATE` con `iva_breakdown`; re-`REVOKE` y `COMMENT`
-- [ ] 3.9 `rpc_fiscal_document_authorize`: `DROP` + `CREATE` con `p_observaciones` como sexto parámetro y `DEFAULT NULL`; el resto del cuerpo textual; re-`REVOKE` y `COMMENT`. Bloqueo por 10234 en el plan y en `rpc_emit_pending_cae` (D16)
-- [ ] 3.10 Verificación por introspección al final de la migración; `supabase db reset`; gate en verde
-- [ ] 3.11 Mutaciones: quitar por separado cada control de D7, el cálculo por diferencia, el cierre de producción, la escritura de observaciones y el bloqueo por 10234; el gate debe fallar en cada una
-- [ ] 3.12 `rollback_20261098000001_…sql` en `supabase/migrations_bak/`, probado ida y vuelta en local
-- [ ] 3.13 Cablear el gate en `KPI_Validation.yml` con `run_gate_strict.py`; ajustar los gates y los pasos de reaplicación de 1.6; actualizar `MONEY_GATES` si corresponde. Correr los de 1.7 y comparar
+- [x] 3.1 Cabecera con causa, mediciones, md5 de partida y rollback. LF
+- [x] 3.2 Columnas y CHECK: `products.iva_rate`, `clients.fiscal_address`, `fiscal_profiles.iva_rate_default`, `factura_a_modalidad` y `factura_a_confirmada_at`, `fiscal_documents.iva_breakdown`, `receptor_address`, `arca_observaciones` y `arca_observado_at`. Verificar los permisos por columna de cada tabla
+- [x] 3.3 `v_products_with_stock`: `iva_rate` como última columna, conservando opciones y permisos vivos
+- [x] 3.4 Resolución de alícuota y `_fiscal_sale_invoice_plan` (D2, D3, D5, D8), internas
+- [x] 3.5 `rpc_emit_pending_cae`: `DROP` + `CREATE` con los dos parámetros nuevos al final y `DEFAULT NULL`; guard de D7 y D14 antes de `rpc_next_document_number`; permisos y `COMMENT`
+- [x] 3.6 `rpc_emit_sale_invoice`: `DROP` + `CREATE` con `p_expected_plan`; rama RI por el plan; rama no RI textual; mismo orden de locks y mismos controles de orden desincronizada y re-emisión
+- [x] 3.7 `rpc_preview_sale_invoice`: sólo lectura, `authenticated`, con los mismos roles que la emisión
+- [x] 3.8 `rpc_fiscal_document_claim_pending`: `DROP` + `CREATE` con `iva_breakdown`; re-`REVOKE` y `COMMENT`
+- [x] 3.9 `rpc_fiscal_document_authorize`: `DROP` + `CREATE` con `p_observaciones` como sexto parámetro y `DEFAULT NULL`; el resto del cuerpo textual; re-`REVOKE` y `COMMENT`. Bloqueo por 10234 en el plan y en `rpc_emit_pending_cae` (D16)
+- [x] 3.10 Verificación por introspección al final de la migración; `supabase db reset`; gate en verde
+- [x] 3.11 Mutaciones: quitar por separado cada control de D7, el cálculo por diferencia, el cierre de producción, la escritura de observaciones y el bloqueo por 10234; el gate debe fallar en cada una
+- [x] 3.12 `rollback_20261098000001_…sql` en `supabase/migrations_bak/`, probado ida y vuelta en local
+- [x] 3.13 Cablear el gate en `KPI_Validation.yml` con `run_gate_strict.py`; ajustar los gates y los pasos de reaplicación de 1.6; actualizar `MONEY_GATES` si corresponde. Correr los de 1.7 y comparar
 
 ## 4. Backend: dominio y ARCA (PR A)
 

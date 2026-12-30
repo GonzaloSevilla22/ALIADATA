@@ -231,6 +231,9 @@ BEGIN
        OR COALESCE(e->>'iva', '') !~ c_money THEN
       RETURN 'una línea tiene importes ilegibles';
     END IF;
+    IF (e->>'net')::numeric < 0 OR (e->>'iva')::numeric < 0 THEN
+      RETURN 'una línea tiene neto o IVA negativo';
+    END IF;
   END LOOP;
 
   FOR e IN SELECT value FROM jsonb_array_elements(p_breakdown->'alicuotas') LOOP
@@ -431,15 +434,21 @@ BEGIN
     SELECT rate, sum(subtotal) AS total, round(sum(subtotal) * rate / (100 + rate), 2) AS iva
     FROM   rated GROUP BY rate
   ), per_line AS (
-    SELECT r.id, r.subtotal, r.rate, round(r.subtotal * r.rate / (100 + r.rate), 2) AS raw_iva,
-           row_number() OVER (PARTITION BY r.rate ORDER BY r.id DESC) AS from_last
-    FROM   rated r
+    -- Reparto entre líneas por RESTO MAYOR: cada línea parte del piso en
+    -- centavos de su IVA exacto, y los centavos que faltan para llegar al IVA
+    -- del grupo van a las de mayor resto (desempate por id). Así ninguna queda
+    -- negativa ni por encima de su subtotal y todas quedan a menos de un centavo
+    -- de su valor exacto. El IVA y el neto por alícuota salen del total del grupo.
+    SELECT e.id, e.subtotal, e.rate,
+           floor(e.exact * 100) / 100 AS floor_iva,
+           row_number() OVER (PARTITION BY e.rate
+                              ORDER BY e.exact * 100 - floor(e.exact * 100) DESC, e.id) AS remainder_rank
+    FROM   (SELECT r.id, r.subtotal, r.rate, r.subtotal * r.rate / (100 + r.rate) AS exact FROM rated r) e
   ), adjusted AS (
-    -- El residuo del redondeo cae en la última línea de cada alícuota.
     SELECT p.id, p.subtotal, p.rate,
-           CASE WHEN p.from_last = 1
-                THEN g.iva - sum(p.raw_iva) OVER (PARTITION BY p.rate) + p.raw_iva
-                ELSE p.raw_iva END AS iva
+           p.floor_iva
+           + CASE WHEN p.remainder_rank <= (g.iva - sum(p.floor_iva) OVER (PARTITION BY p.rate)) * 100
+                  THEN 0.01 ELSE 0 END AS iva
     FROM   per_line p JOIN groups g ON g.rate = p.rate
   )
   SELECT
