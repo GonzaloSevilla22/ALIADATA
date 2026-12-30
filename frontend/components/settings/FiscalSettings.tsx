@@ -983,15 +983,17 @@ const FACTURA_A_LABELS: Record<FacturaAModalidad, string> = {
   sujeta_a_retencion: "«Operación sujeta a retención»",
 }
 
+const RECONFIRM_FACTURA_A = "Ya resolví el trámite: volver a emitir Factura A"
+
 /** Qué le impide hoy emitir una Factura A, o null. */
 function facturaABlock(profile: FiscalProfile): string | null {
   if (!profile.facturaAModalidad)
     return "Todavía no podés emitir Factura A: indicá cuál te habilitó ARCA. La Factura B sale igual."
   if (profile.facturaAModalidad !== "sin_leyenda")
-    return "Tenés habilitada una Factura A que la app todavía no la emite. La Factura B sale igual."
+    return "Tenés habilitada una Factura A que la app todavía no emite. La Factura B sale igual."
   if (profile.facturaAHabilitacionPendiente)
     return "ARCA indicó que tu habilitación de comprobantes está pendiente y frenamos las Facturas A nuevas. " +
-      "Resolvé primero el trámite en ARCA y después volvé a guardar la modalidad."
+      `Resolvé primero el trámite en ARCA y después tocá «${RECONFIRM_FACTURA_A}».`
   return null
 }
 
@@ -1002,6 +1004,7 @@ export function IvaFacturaASection() {
   const [modalidad, setModalidad] = useState<FacturaAModalidad | null>(null)
   const [saveError, setSaveError] = useState<string | null>(null)
   const [saveOk, setSaveOk] = useState(false)
+  const [sending, setSending] = useState<"save" | "reconfirm" | null>(null)
 
   if (!profile) return null
 
@@ -1009,30 +1012,54 @@ export function IvaFacturaASection() {
   const selectedModalidad = modalidad ?? profile.facturaAModalidad
   const block = facturaABlock(profile)
 
-  async function save() {
+  // Sólo la modalidad que el usuario cambió: mandarla renueva la confirmación en
+  // el servidor, y guardar la alícuota no puede levantar el bloqueo por la 10234.
+  const changedModalidad = modalidad && modalidad !== profile.facturaAModalidad ? modalidad : null
+  const habilitationPending =
+    profile.facturaAModalidad === "sin_leyenda" && profile.facturaAHabilitacionPendiente
+
+  async function submit(
+    action: "save" | "reconfirm",
+    changes: { iva_rate_default?: string; factura_a_modalidad?: FacturaAModalidad },
+  ) {
     if (!profile) return
     setSaveError(null)
     setSaveOk(false)
+    setSending(action)
     try {
       await upsert.mutateAsync({
         cuit: profile.cuit,
         iva_condition: profile.ivaCondition,
         ambiente: profile.ambiente,
-        iva_rate_default: selectedRate,
-        // Mandarla aunque no cambie es la confirmación que levanta el bloqueo.
-        ...(selectedModalidad ? { factura_a_modalidad: selectedModalidad } : {}),
+        ...changes,
       })
       setSaveOk(true)
     } catch (err: unknown) {
       setSaveError(err instanceof Error ? err.message : "Error al guardar.")
+    } finally {
+      setSending(null)
     }
   }
+
+  const busy = sending !== null || upsert.isPending
 
   return (
     <div className="flex flex-col gap-4">
       {block && (
         <div role="alert" className="rounded-md border border-warning/25 bg-warning/10 p-3 text-sm text-foreground">
-          {block}
+          <p>{block}</p>
+          {habilitationPending && (
+            <Button
+              type="button"
+              variant="outline"
+              size="sm"
+              className="mt-2 h-auto whitespace-normal py-1.5 text-left"
+              disabled={busy}
+              onClick={() => void submit("reconfirm", { factura_a_modalidad: "sin_leyenda" })}
+            >
+              {sending === "reconfirm" ? "Enviando..." : RECONFIRM_FACTURA_A}
+            </Button>
+          )}
         </div>
       )}
 
@@ -1080,8 +1107,18 @@ export function IvaFacturaASection() {
       )}
       {saveOk && <p role="status" className="text-sm text-success">Guardado.</p>}
 
-      <Button type="button" className="self-start" disabled={upsert.isPending} onClick={() => void save()}>
-        {upsert.isPending ? "Guardando..." : "Guardar IVA y Factura A"}
+      <Button
+        type="button"
+        className="self-start"
+        disabled={busy}
+        onClick={() =>
+          void submit("save", {
+            iva_rate_default: selectedRate,
+            ...(changedModalidad ? { factura_a_modalidad: changedModalidad } : {}),
+          })
+        }
+      >
+        {sending === "save" ? "Guardando..." : "Guardar IVA y Factura A"}
       </Button>
     </div>
   )

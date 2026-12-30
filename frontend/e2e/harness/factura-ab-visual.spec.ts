@@ -93,8 +93,10 @@ for (const size of SIZES) {
           await noHorizontalOverflow(page)
           if (caso === "producto") await page.getByText(ready).first().scrollIntoViewIfNeeded()
           if (caso === "config") {
-            const save = page.getByRole("button", { name: "Guardar IVA y Factura A" })
-            await save.scrollIntoViewIfNeeded()
+            // La sección entera a la vista: el aviso de bloqueo, su confirmación y «Guardar».
+            await page.getByText(ready).first().evaluate((el) => el.scrollIntoView({ block: "start" }))
+            await expect(page.getByRole("button", { name: /Ya resolví el trámite/ })).toBeInViewport()
+            await noHorizontalOverflow(page)
           }
           await shot(page, name, size.width, theme, caso === "observaciones" || caso === "cliente")
         })

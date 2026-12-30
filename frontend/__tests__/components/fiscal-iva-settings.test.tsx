@@ -3,7 +3,7 @@
  * Factura A»: sólo para Responsables Inscriptos.
  */
 import { describe, it, expect, vi, beforeEach } from "vitest"
-import { render, screen, waitFor } from "@testing-library/react"
+import { render, screen, waitFor, within } from "@testing-library/react"
 import userEvent from "@testing-library/user-event"
 import React from "react"
 import type { FiscalProfile } from "@/hooks/data/use-fiscal-profile"
@@ -41,6 +41,7 @@ beforeEach(() => {
   upsertMock.mockReset().mockResolvedValue(perfil())
 })
 
+const RECONFIRM = "Ya resolví el trámite: volver a emitir Factura A"
 const save = () => screen.getByRole("button", { name: "Guardar IVA y Factura A" })
 
 describe("IVA y Factura A", () => {
@@ -97,20 +98,63 @@ describe("IVA y Factura A", () => {
     state.profile = perfil({ facturaAModalidad: "sujeta_a_retencion" })
     render(<IvaFacturaASection />)
 
-    expect(screen.getByRole("alert")).toHaveTextContent(/todavía no la emite/i)
+    expect(screen.getByRole("alert")).toHaveTextContent("una Factura A que la app todavía no emite.")
   })
 
-  it("bloqueada por la 10234: lo explica y permite confirmar la misma modalidad", async () => {
+  it("sin bloqueo y sin tocar la modalidad sólo manda la alícuota", async () => {
+    state.profile = perfil({ facturaAModalidad: "sin_leyenda" })
+    const user = userEvent.setup()
+    render(<IvaFacturaASection />)
+    expect(screen.queryByRole("button", { name: RECONFIRM })).toBeNull()
+    await user.click(save())
+
+    await waitFor(() => expect(upsertMock).toHaveBeenCalled())
+    expect(upsertMock.mock.calls[0][0]).not.toHaveProperty("factura_a_modalidad")
+  })
+
+  it("bloqueada por la 10234: lo explica y ofrece una confirmación propia", async () => {
     state.profile = perfil({ facturaAModalidad: "sin_leyenda", facturaAHabilitacionPendiente: true })
     const user = userEvent.setup()
     render(<IvaFacturaASection />)
 
-    expect(screen.getByRole("alert")).toHaveTextContent(/habilitación.*pendiente/i)
-    expect(screen.getByRole("alert")).toHaveTextContent(/primero el trámite en ARCA/i)
+    const alert = screen.getByRole("alert")
+    expect(alert).toHaveTextContent(/habilitación.*pendiente/i)
+    expect(alert).toHaveTextContent(/primero el trámite en ARCA/i)
+    expect(alert).toHaveTextContent("Ya resolví el trámite: volver a emitir Factura A")
+    await user.click(within(alert).getByRole("button", { name: RECONFIRM }))
+
+    await waitFor(() => expect(upsertMock).toHaveBeenCalledWith({
+      cuit: "20-12345678-6", iva_condition: "responsable_inscripto", ambiente: "homologacion",
+      factura_a_modalidad: "sin_leyenda",
+    }))
+  })
+
+  it("bloqueada: cambiar sólo la alícuota no confirma la modalidad", async () => {
+    state.profile = perfil({ facturaAModalidad: "sin_leyenda", facturaAHabilitacionPendiente: true })
+    const user = userEvent.setup()
+    render(<IvaFacturaASection />)
+    await user.click(screen.getByRole("combobox", { name: "Alícuota por defecto" }))
+    await user.click(screen.getByRole("option", { name: "10,5%" }))
     await user.click(save())
 
     await waitFor(() => expect(upsertMock).toHaveBeenCalled())
-    expect(upsertMock.mock.calls[0][0].factura_a_modalidad).toBe("sin_leyenda")
+    expect(upsertMock.mock.calls[0][0].iva_rate_default).toBe("10.5")
+    expect(upsertMock.mock.calls[0][0]).not.toHaveProperty("factura_a_modalidad")
+  })
+
+  it("la confirmación muestra el envío y el error", async () => {
+    state.profile = perfil({ facturaAModalidad: "sin_leyenda", facturaAHabilitacionPendiente: true })
+    let reject: (reason: Error) => void = () => {}
+    upsertMock.mockReturnValueOnce(new Promise((_resolve, r) => { reject = r }))
+    const user = userEvent.setup()
+    render(<IvaFacturaASection />)
+    await user.click(screen.getByRole("button", { name: RECONFIRM }))
+
+    expect(screen.getByRole("button", { name: "Enviando..." })).toBeDisabled()
+    expect(save()).toBeDisabled()
+    reject(new Error("No tenés permisos para realizar esta acción."))
+    expect(await screen.findByText("No tenés permisos para realizar esta acción.")).toBeInTheDocument()
+    expect(screen.getByRole("button", { name: RECONFIRM })).toBeEnabled()
   })
 
   it("un error al guardar se muestra", async () => {

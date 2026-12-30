@@ -1,0 +1,9 @@
+# rojo de la revisión del PR #718, punto 2 (y 3), antes de implementar
+     × con otra modalidad avisa que la app todavía no la emite
+     × sin bloqueo y sin tocar la modalidad sólo manda la alícuota
+     × bloqueada por la 10234: lo explica y ofrece una confirmación propia
+     × bloqueada: cambiar sólo la alícuota no confirma la modalidad
+     × la confirmación muestra el envío y el error
+⎯⎯⎯⎯⎯⎯⎯ Failed Tests 5 ⎯⎯⎯⎯⎯⎯⎯
+ Test Files  1 failed (1)
+      Tests  5 failed | 5 passed (10)
