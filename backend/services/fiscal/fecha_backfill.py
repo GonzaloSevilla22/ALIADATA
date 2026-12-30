@@ -26,6 +26,7 @@ from __future__ import annotations
 
 import datetime
 import logging
+from decimal import Decimal
 from typing import Protocol
 
 from backend.services.fiscal.fiscal_document_port import CAERequest, FiscalDocumentPort
@@ -47,7 +48,7 @@ def _cae_request(doc: dict) -> CAERequest:
         comprobante_type=doc["comprobante_type"],
         punto_de_venta=int(doc["punto_de_venta"]),
         number=int(doc["number"]),
-        total=float(doc.get("total") or 0),
+        total=Decimal(str(doc.get("total") or 0)),
         cuit_emisor=str(doc.get("cuit") or ""),
         ambiente=doc.get("ambiente") or "homologacion",
     )

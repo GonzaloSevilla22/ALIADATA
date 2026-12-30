@@ -18,10 +18,18 @@ Design refs: D5 (máquina de estados), D6 (OQ-1=A relay), PA-22
 from __future__ import annotations
 
 import datetime
+import json
 import logging
+from decimal import Decimal
 
 from backend.core.timezone import today_in_argentina
-from backend.services.fiscal.fiscal_document_port import CAERequest, CAEResponse, FiscalDocumentPort
+from backend.services.fiscal.fiscal_document_port import (
+    ArcaObservacion,
+    CAERequest,
+    CAEResponse,
+    FiscalDocumentPort,
+    IvaRateAmount,
+)
 from backend.services.fiscal.wsfe_adapter import WSFEAdapter
 
 logger = logging.getLogger(__name__)
@@ -29,6 +37,42 @@ logger = logging.getLogger(__name__)
 # Backoff por intento (en minutos): 1, 2, 5, 15, 60, 60, 60, ...
 _BACKOFF_MINUTES = [1, 2, 5, 15, 60]
 DEFAULT_MAX_ATTEMPTS = 10
+
+
+def _importe(value: object) -> Decimal | None:
+    return None if value is None else Decimal(str(value))
+
+
+def _desglose(value: object) -> tuple[IvaRateAmount, ...] | None:
+    """`fiscal_documents.iva_breakdown` como tipos de dominio.
+
+    None = el comprobante no lo tiene. Ilegible → () y el adapter se niega a
+    enviar (no levanta: un comprobante marcado tiene que poder reconciliarse).
+    """
+    if value is None:
+        return None
+    try:
+        data = json.loads(value) if isinstance(value, str) else value
+        return tuple(
+            IvaRateAmount(id=int(a["id"]), base=Decimal(a["base"]), amount=Decimal(a["amount"]))
+            for a in data["alicuotas"]
+        )
+    except (ValueError, TypeError, KeyError, ArithmeticError):
+        return ()
+
+
+def _con_observaciones(
+    observaciones: list[ArcaObservacion] | None,
+) -> dict[str, list[ArcaObservacion]]:
+    """Argumento extra de `update_authorized`: sólo cuando ARCA observó."""
+    return {"observaciones": observaciones} if observaciones else {}
+
+
+def _codigos(observaciones: list[ArcaObservacion] | None) -> str:
+    """Para el detalle de un congelamiento: la 10234 no puede perderse sin rastro."""
+    if not observaciones:
+        return ""
+    return f" Observaciones de ARCA: {', '.join(str(o['code']) for o in observaciones)}."
 
 
 class _MarcaDelTick:
@@ -106,16 +150,17 @@ class CAERelayProcessor:
             comprobante_type=doc["comprobante_type"],
             punto_de_venta=doc["punto_de_venta"],
             number=doc["number"],
-            total=float(doc.get("total", 0)),
+            total=Decimal(str(doc.get("total", 0))),
             cuit_emisor=doc.get("cuit", ""),
             ambiente=doc.get("ambiente", "homologacion"),
             cuit_receptor=doc.get("cuit_receptor"),
             receptor_iva_condition=doc.get("receptor_iva_condition"),
             receptor_doc_tipo=doc.get("receptor_doc_tipo"),
             receptor_doc_nro=doc.get("receptor_doc_nro"),
-            neto=float(doc["neto"]) if doc.get("neto") is not None else None,
-            iva_amount=float(doc["iva_amount"]) if doc.get("iva_amount") is not None else None,
+            neto=_importe(doc.get("neto")),
+            iva_amount=_importe(doc.get("iva_amount")),
             iva_alicuota_id=doc.get("iva_alicuota_id"),
+            iva_breakdown=_desglose(doc.get("iva_breakdown")),
             # factura-fiscal-imprimible (OQ-7): la fecha que se le pide a ARCA es
             # la del día en Argentina, no la del reloj UTC del servidor (una
             # factura pedida después de las 21:00 salía con la fecha de mañana,
@@ -216,6 +261,7 @@ class CAERelayProcessor:
                     number=response.number,
                     # factura-fiscal-imprimible (D5): la fecha que ARCA confirmó.
                     fecha_comprobante=response.fecha_comprobante,
+                    **_con_observaciones(response.observaciones),
                 )
             except Exception as exc:
                 logger.critical(
@@ -230,7 +276,7 @@ class CAERelayProcessor:
                     detail=(
                         f"PERSIST_FAILED_AFTER_ARCA_APPROVAL: ARCA aprobó con CAE "
                         f"{response.cae} (vto {response.cae_due_date}) pero la "
-                        f"escritura local falló: {exc}"
+                        f"escritura local falló: {exc}{_codigos(response.observaciones)}"
                     ),
                 )
                 return
@@ -364,6 +410,7 @@ class CAERelayProcessor:
                     number=rec.number or requested,
                     # factura-fiscal-imprimible (D5): la ResultGet.CbteFch.
                     fecha_comprobante=rec.fecha_comprobante,
+                    **_con_observaciones(rec.observaciones),
                 )
             except Exception as exc:
                 logger.critical(
@@ -377,7 +424,7 @@ class CAERelayProcessor:
                     detail=(
                         f"PERSIST_FAILED_AFTER_ARCA_RECONCILE: ARCA tiene el comprobante "
                         f"con CAE {rec.cae} (vto {rec.cae_due_date}) pero la escritura "
-                        f"local falló: {exc}"
+                        f"local falló: {exc}{_codigos(rec.observaciones)}"
                     ),
                 )
                 return

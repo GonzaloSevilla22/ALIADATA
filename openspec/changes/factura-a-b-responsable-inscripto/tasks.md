@@ -55,14 +55,14 @@
 
 ## 4. Backend: dominio y ARCA (PR A)
 
-- [ ] 4.1 RED/GREEN `invoice_type_resolver`: monotributista → A, exento emisor → C. Corregir los tests que fijan la regla vieja
+- [x] 4.1 RED/GREEN `invoice_type_resolver`: monotributista → A, exento emisor → C. Corregir los tests que fijan la regla vieja
 - [ ] 4.2 RED/GREEN paridad: test de integración que compara el resolver con la base en todas las combinaciones
-- [ ] 4.3 RED/GREEN `CAERequest` con desglose por alícuota e importes `Decimal`; el relay lo construye desde la fila
-- [ ] 4.4 RED/GREEN `WSFEAdapter`: `AlicIva` multialícuota, controles de D5 antes de enviar, sin tipo ni alícuota por defecto (los dos `.get(…, 6)`). Leer con context7 la documentación de `zeep` si hace falta tocar el armado
-- [ ] 4.5 Pedido de Factura C idéntico a la referencia de 1.8
-- [ ] 4.6 Marca previa, reconciliación y congelamiento con comprobantes A y B: envío sin respuesta, `FECompConsultar` que lo encuentra y que no lo encuentra
-- [ ] 4.7 RED/GREEN observaciones de un aprobado (D16): el adapter las devuelve desde `FECAESolicitar` y desde `FECompConsultar`; el relay las pasa a `update_authorized` en los dos caminos; quedan en `arca_observaciones`. Un caso por código (10234, 10217, 10063, 10188), uno con varias, uno con un código desconocido y uno con la lista ilegible, que conserva el CAE
-- [ ] 4.8 El stub sigue negándose en `produccion` con A y B
+- [x] 4.3 RED/GREEN `CAERequest` con desglose por alícuota e importes `Decimal`; el relay lo construye desde la fila
+- [x] 4.4 RED/GREEN `WSFEAdapter`: `AlicIva` multialícuota, controles de D5 antes de enviar, sin tipo ni alícuota por defecto (los dos `.get(…, 6)`). Leer con context7 la documentación de `zeep` si hace falta tocar el armado
+- [x] 4.5 Pedido de Factura C idéntico a la referencia de 1.8
+- [x] 4.6 Marca previa, reconciliación y congelamiento con comprobantes A y B: envío sin respuesta, `FECompConsultar` que lo encuentra y que no lo encuentra
+- [x] 4.7 RED/GREEN observaciones de un aprobado (D16): el adapter las devuelve desde `FECAESolicitar` y desde `FECompConsultar`; el relay las pasa a `update_authorized` en los dos caminos; quedan en `arca_observaciones`. Un caso por código (10234, 10217, 10063, 10188), uno con varias, uno con un código desconocido y uno con la lista ilegible, que conserva el CAE
+- [x] 4.8 El stub sigue negándose en `produccion` con A y B
 - [x] 4.9 (D17) RED/GREEN `PlatformCredentialProvider` por ambiente: juegos separados, ambiente obligatorio, sin fallback, claves fuera de `repr`, logs y errores
 - [x] 4.10 (D17) RED/GREEN adapter y factory: falta del juego antes de la marca y sin red; cache del ticket separada; real si hay algún juego. Las cuatro combinaciones por los dos ambientes
 - [x] 4.11 (D17) RED/GREEN CUIT del representante según el ambiente del perfil; revisar el resto de los llamadores (tabla en design)

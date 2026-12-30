@@ -10,6 +10,7 @@ Design ref: D5 (máquina de estados), D6 (relay idempotente)
 from __future__ import annotations
 
 import datetime
+import json
 
 from backend.repositories.base import BaseRepository
 
@@ -109,6 +110,7 @@ class FiscalDocumentRepository(BaseRepository):
         cae_due_date: datetime.date,
         number: int | None = None,
         fecha_comprobante: datetime.date | None = None,
+        observaciones: list | None = None,
     ) -> bool:
         """Transiciona el comprobante a authorized con el CAE obtenido.
 
@@ -139,7 +141,22 @@ class FiscalDocumentRepository(BaseRepository):
         la persiste junto con la foto del emisor SÓLO en la transición real a
         `authorized`. `None` = no confirmada: la factura no se imprime hasta el
         backfill (OQ-9), nunca con una fecha adivinada.
+
+        factura-a-b-responsable-inscripto (D16): `observaciones` es el 6.º
+        parámetro (`DEFAULT NULL`): código y mensaje de lo que ARCA observó sobre
+        el aprobado, guardado en la misma escritura que el CAE.
         """
+        if observaciones:
+            return await self._conn.fetchval(
+                "SELECT public.rpc_fiscal_document_authorize("
+                "$1::uuid, $2, $3, $4::bigint, $5::date, $6::jsonb)",
+                doc_id,
+                cae,
+                cae_due_date,
+                number,
+                fecha_comprobante,
+                json.dumps(observaciones),
+            )
         return await self._conn.fetchval(
             "SELECT public.rpc_fiscal_document_authorize($1::uuid, $2, $3, $4::bigint, $5::date)",
             doc_id,
