@@ -10,9 +10,10 @@ Rama: `opsx/factura-a-b-responsable-inscripto-apply-a2` (desde `origin/main` bf6
 - 4.1 y 4.3-4.8 (dominio y ARCA). Rojo en `grupo4-rojo.log` (31 fallan); la referencia de Factura C pasaba antes del cambio y sigue igual.
 - 5.1-5.6 (API). Rojo en `grupo5-rojo.log`.
 - 4.2 y 5.7: `test_factura_ab_integration.py` 18 passed; contra el backend de `origin/main` fallan 16 (`integracion-rojo.log`).
+- 6.1: suite hermética 4938 passed, 1 skipped, 7 fallos preexistentes, cobertura 92,63 %; integración 182 passed; gates SQL 125/125 (39 estrictos). Sin correr: las carreras y los pasos de reaplicación del workflow (A2 no toca `supabase/`).
 
 ## Pendiente
-- 6.1 y PR.
+- 6.2 y 6.3 (CI, merge y verificación en producción): no son de esta corrida.
 
 ## Próximo paso
-6.1: suite completa y gates SQL.
+Revisión del PR, CI y merge; después, verificación en producción y §15 de pendientes del PO.

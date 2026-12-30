@@ -80,7 +80,7 @@
 
 ## 6. Cierre del PR A
 
-- [ ] 6.1 Suite de backend con cobertura ≥ 87 % y todos los gates SQL
+- [x] 6.1 Suite de backend con cobertura ≥ 87 % y todos los gates SQL
 - [ ] 6.2 PR, CI en verde, merge. Verificar en prod: migración, md5, permisos, `COMMENT` y que una cuenta monotributista siguió facturando C con CAE real
 - [ ] 6.3 Confirmar que un RI en `produccion` sigue cerrado (sólo lectura del cuerpo vivo; no intentar emitir)
 

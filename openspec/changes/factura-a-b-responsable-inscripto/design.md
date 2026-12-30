@@ -338,6 +338,14 @@ Otro código se guarda igual y se muestra con el mensaje de ARCA.
 
 *Alternativas descartadas:* reusar el certificado de producción (ARCA no lo reconoce en homologación); certificado por cuenta en el bucket (deprecado desde la delegación, y suma secretos por cuenta).
 
+### Notas de implementación de A2
+
+- **Emisión y vista previa responden distinto ante el mismo `P0422`.** La emisión conserva su contrato (`P0422` → 409) y devuelve `code = invoice_data_incomplete` con la lista en `blockers`; `invoice_plan_changed` lleva su `code`. La vista previa usa el mapeo estándar (`invoice_preview_not_applicable` → 422) y devuelve los bloqueos en el cuerpo, con 200.
+- **Los dos bloqueos del servicio** (`client_cuit_invalid`, `receptor_required`) viven en `services/fiscal/invoice_blockers.py`. La emisión pide la vista previa sólo si el emisor es RI; si el servicio no tiene nada que bloquear, los bloqueos de la base siguen saliendo de la RPC.
+- **`observaciones` viaja sólo cuando existe**: sin ella `update_authorized` llama a la RPC con cinco argumentos, igual que antes. Un elemento ilegible se descarta solo, para no perder una 10234 que venga con él; el NUL se quita porque jsonb lo rechaza.
+- **Si falla la persistencia de un aprobado observado**, los códigos quedan en el detalle del congelamiento.
+- El listado de ventas y el de órdenes devuelven `fiscal_observaciones` para cualquier tipo; mostrarlas sólo en A y B es de la interfaz.
+
 ## Risks / Trade-offs
 
 | Riesgo | Mitigación |
