@@ -65,6 +65,13 @@ EMIT_RPC_RESULT = {
 }
 
 
+def _issuer(iva_condition: str = "monotributista") -> AsyncMock:
+    """Repo del perfil fiscal del emisor (no RI: la emisión no cambia)."""
+    repo = AsyncMock()
+    repo.get_by_account_id = AsyncMock(return_value={"iva_condition": iva_condition})
+    return repo
+
+
 # ══════════════════════════════════════════════════════════════════════════════
 # FIXTURES
 # ══════════════════════════════════════════════════════════════════════════════
@@ -175,6 +182,8 @@ class TestEmitInvoiceService:
             auth=writer_auth,
             sales_order_id=SALES_ORDER_ID,
             point_of_sale_id=None,
+            profile_repo=_issuer(),
+            account_id=ACCOUNT_ID,
         )
 
         assert result["status"] == "pending_cae"
@@ -195,6 +204,8 @@ class TestEmitInvoiceService:
                 auth=member_auth,
                 sales_order_id=SALES_ORDER_ID,
                 point_of_sale_id=None,
+                profile_repo=_issuer(),
+                account_id=ACCOUNT_ID,
             )
 
         assert exc_info.value.status_code == 403
@@ -217,6 +228,8 @@ class TestEmitInvoiceService:
                 auth=writer_auth,
                 sales_order_id=SALES_ORDER_ID,
                 point_of_sale_id=None,
+                profile_repo=_issuer(),
+                account_id=ACCOUNT_ID,
             )
 
         assert exc_info.value.status_code == 409
@@ -239,6 +252,8 @@ class TestEmitInvoiceService:
                 auth=writer_auth,
                 sales_order_id=SALES_ORDER_ID,
                 point_of_sale_id=None,
+                profile_repo=_issuer(),
+                account_id=ACCOUNT_ID,
             )
 
         assert exc_info.value.status_code == 404
@@ -261,6 +276,8 @@ class TestEmitInvoiceService:
                 auth=writer_auth,
                 sales_order_id=SALES_ORDER_ID,
                 point_of_sale_id=None,
+                profile_repo=_issuer(),
+                account_id=ACCOUNT_ID,
             )
 
         assert exc_info.value.status_code == 400
@@ -283,6 +300,8 @@ class TestEmitInvoiceService:
                 auth=writer_auth,
                 sales_order_id=SALES_ORDER_ID,
                 point_of_sale_id=None,
+                profile_repo=_issuer(),
+                account_id=ACCOUNT_ID,
             )
 
         assert exc_info.value.status_code == 403
@@ -301,6 +320,8 @@ class TestEmitInvoiceService:
             auth=writer_auth,
             sales_order_id=SALES_ORDER_ID,
             point_of_sale_id=PV_ID,
+            profile_repo=_issuer(),
+            account_id=ACCOUNT_ID,
         )
 
         repo.emit_sale_invoice.assert_called_once_with(

@@ -74,8 +74,8 @@ class ClientRepository(BaseRepository):
     async def create(self, user_id: str, account_id: str, data: dict) -> asyncpg.Record | None:
         return await self.fetchrow(
             """
-            INSERT INTO clients (user_id, account_id, name, email, phone, tax_id, iva_condition, legal_name, payment_terms_days)
-            VALUES ($1, $2, $3, $4, $5, $6, $7, $8, $9)
+            INSERT INTO clients (user_id, account_id, name, email, phone, tax_id, iva_condition, legal_name, payment_terms_days, fiscal_address)
+            VALUES ($1, $2, $3, $4, $5, $6, $7, $8, $9, $10)
             RETURNING *
             """,
             user_id,
@@ -87,6 +87,7 @@ class ClientRepository(BaseRepository):
             data.get("iva_condition"),
             data.get("legal_name"),
             data.get("payment_terms_days"),
+            data.get("fiscal_address"),
         )
 
     async def update(self, client_id: str, account_id: str, data: dict) -> asyncpg.Record | None:
@@ -99,7 +100,7 @@ class ClientRepository(BaseRepository):
         fields = {
             k: v
             for k, v in data.items()
-            if v is not None or k == "payment_terms_days"
+            if v is not None or k in ("payment_terms_days", "fiscal_address")
         }
         if not fields:
             return await self.get_by_id(client_id, account_id)
@@ -166,7 +167,7 @@ class ClientRepository(BaseRepository):
             WITH client_agg AS (
                 SELECT
                     c.id, c.account_id, c.user_id, c.name, c.email, c.phone,
-                    c.tax_id, c.iva_condition, c.legal_name, c.created_at,
+                    c.tax_id, c.iva_condition, c.legal_name, c.fiscal_address, c.created_at,
                     COALESCE(agg.ops_total, 0)::int AS purchase_count,
                     COALESCE(agg.ops_window, 0)::int AS purchase_count_90d,
                     COALESCE(agg.total_spent, 0)::numeric AS total_spent,

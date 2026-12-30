@@ -192,6 +192,7 @@ async def update_product(
         base_unit_provided="base_unit_id" in payload.model_fields_set,
         # balanza-etiquetas-pos (D2): mismo tri-estado para el código de balanza.
         scale_plu_provided="scale_plu" in payload.model_fields_set,
+        iva_rate_provided="iva_rate" in payload.model_fields_set,
         category_repo=category_repo,
     )
 

@@ -11,11 +11,16 @@ from __future__ import annotations
 
 import datetime
 import uuid
+from decimal import Decimal
 from typing import Literal
 
 from pydantic import BaseModel, ConfigDict, Field, field_validator, model_validator
 
 from backend.core.timezone import today_in_argentina
+from backend.schemas.common import IvaRate
+
+# Modalidades de Factura A (RG 5762/2025). None = el usuario no la declaró.
+FacturaAModalidad = Literal["sin_leyenda", "pago_cbu_informada", "sujeta_a_retencion"]
 
 
 def _check_receptor_coherente(tipo: int | None, nro: str | None) -> None:
@@ -76,6 +81,18 @@ class FiscalProfileCreate(BaseModel):
     domicilio_comercial: str | None = Field(default=None, max_length=200)
     iibb_numero: str | None = Field(default=None, max_length=30)
     inicio_actividades: datetime.date | None = None
+    # factura-a-b-responsable-inscripto (D9): alícuota por defecto (ausente
+    # conserva, null es 422) y modalidad de Factura A (tri-estado). La fecha de
+    # confirmación NO se acepta: la pone el servidor.
+    iva_rate_default: IvaRate | None = None
+    factura_a_modalidad: FacturaAModalidad | None = None
+
+    @field_validator("iva_rate_default", mode="before")
+    @classmethod
+    def _alicuota_no_se_borra(cls, value: object) -> object:
+        if value is None:
+            raise ValueError("iva_rate_default no se puede borrar: omitilo para conservarlo.")
+        return value
 
     @field_validator(
         "iibb_condition", "razon_social", "nombre_fantasia", "domicilio_comercial", "iibb_numero",
@@ -143,6 +160,10 @@ class FiscalProfileOut(BaseModel):
     domicilio_comercial: str | None = None
     iibb_numero: str | None = None
     inicio_actividades: datetime.date | None = None
+    # factura-a-b-responsable-inscripto (D9)
+    iva_rate_default: Decimal = Decimal("21")
+    factura_a_modalidad: str | None = None
+    factura_a_confirmada_at: datetime.datetime | None = None
 
 
 # ── PointOfSale schemas ──────────────────────────────────────────────────────

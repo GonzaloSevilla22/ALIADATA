@@ -70,12 +70,12 @@
 
 ## 5. Backend: API (PR A)
 
-- [ ] 5.1 RED/GREEN `GET /sales-orders/{id}/invoice-preview`: router → service → repository, schema de salida con importes decimales, bloqueos y avisos
-- [ ] 5.2 RED/GREEN `POST /sales-orders/{id}/emit-invoice`: `expected` opcional; dígito verificador y umbral antes de llamar a la RPC, sólo para emisor RI; errores RFC 7807 con la lista de bloqueos
-- [ ] 5.3 RED/GREEN `POST /fiscal/documents/emit`: los rechazos del guard se traducen a 4xx
-- [ ] 5.4 RED/GREEN `iva_rate` en productos (alta, edición tri-estado, lectura) y `fiscal_address` en clientes
-- [ ] 5.5 RED/GREEN alícuota por defecto y modalidad en el perfil fiscal, tri-estado; `factura_a_confirmada_at` la pone el servidor al recibir la modalidad
-- [ ] 5.6 RED/GREEN observaciones en las lecturas que alimentan el detalle del comprobante (ventas y órdenes)
+- [x] 5.1 RED/GREEN `GET /sales-orders/{id}/invoice-preview`: router → service → repository, schema de salida con importes decimales, bloqueos y avisos
+- [x] 5.2 RED/GREEN `POST /sales-orders/{id}/emit-invoice`: `expected` opcional; dígito verificador y umbral antes de llamar a la RPC, sólo para emisor RI; errores RFC 7807 con la lista de bloqueos
+- [x] 5.3 RED/GREEN `POST /fiscal/documents/emit`: los rechazos del guard se traducen a 4xx
+- [x] 5.4 RED/GREEN `iva_rate` en productos (alta, edición tri-estado, lectura) y `fiscal_address` en clientes
+- [x] 5.5 RED/GREEN alícuota por defecto y modalidad en el perfil fiscal, tri-estado; `factura_a_confirmada_at` la pone el servidor al recibir la modalidad
+- [x] 5.6 RED/GREEN observaciones en las lecturas que alimentan el detalle del comprobante (ventas y órdenes)
 - [ ] 5.7 Integración real (`pytest -m "integration and not arca"`): vista previa y emisión A y B por HTTP, con otra cuenta y con cada rol; relay con cliente SOAP falso que aplica 10018, 10022, 10023, 10048, 10051 y 10061
 
 ## 6. Cierre del PR A
