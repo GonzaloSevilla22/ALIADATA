@@ -76,6 +76,8 @@ for (const size of SIZES) {
         await page.getByRole("button", { name: /Emitir comprobante AFIP/ }).click()
         await page.getByRole("button", { name: "Completar datos del cliente" }).click()
         await page.getByRole("heading", { name: "Datos del cliente" }).waitFor()
+        await expect(page.getByLabel("Nombre")).toHaveValue("Distribuidora Inventada")
+        await page.getByLabel("Domicilio fiscal").scrollIntoViewIfNeeded()
         await shot(page, "dialogo-datos-del-cliente", size.width, theme)
       })
 
@@ -89,15 +91,32 @@ for (const size of SIZES) {
           await open(page, caso, theme)
           await page.getByText(ready).first().waitFor()
           await noHorizontalOverflow(page)
-          if (caso === "config") await page.getByText(ready).first().scrollIntoViewIfNeeded()
           if (caso === "producto") await page.getByText(ready).first().scrollIntoViewIfNeeded()
+          if (caso === "config") {
+            const save = page.getByRole("button", { name: "Guardar IVA y Factura A" })
+            await save.scrollIntoViewIfNeeded()
+          }
           await shot(page, name, size.width, theme, caso === "observaciones" || caso === "cliente")
+        })
+      }
+
+      for (const [caso, name] of [["ordenes", "entrada-ventas-ordenes"], ["conversion", "entrada-conversion"]]) {
+        test(name, async ({ page }) => {
+          await open(page, caso, theme)
+          const emit = page.getByRole("button", { name: /Emitir comprobante AFIP/ }).filter({ visible: true }).first()
+          await expect(emit).toBeEnabled()
+          await emit.click()
+          await expect(page.getByRole("dialog").getByRole("heading", { level: 2, name: "Factura A" })).toBeVisible()
+          await noHorizontalOverflow(page)
+          await shot(page, name, size.width, theme)
         })
       }
 
       test("entrada /ventas: Facturar → Emitir comprobante → vista previa", async ({ page }) => {
         await open(page, "ventas", theme)
-        await page.getByRole("button", { name: /^Facturar/ }).filter({ visible: true }).first().click()
+        // La fila se abre y recién ahí está la acción (mismo camino que facturar-venta-visual).
+        await page.getByText("Libro de cocina").filter({ visible: true }).first().click()
+        await page.getByRole("button", { name: "Facturar esta venta en AFIP" }).filter({ visible: true }).first().click()
         const emit = page.getByRole("button", { name: /Emitir comprobante AFIP/ }).filter({ visible: true }).first()
         await expect(emit).toBeEnabled()
         await emit.click()

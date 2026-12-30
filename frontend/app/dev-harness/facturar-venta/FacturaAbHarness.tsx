@@ -7,13 +7,17 @@
  *     vista previa simulada;
  *   observaciones → `FiscalInvoiceSummary` autorizado con la 10234 y con avisos;
  *   cliente, producto, config → los tres formularios reales;
- *   ventas → el listado REAL de /ventas con un emisor RI (Facturar → Emitir).
+ *   ventas → el listado REAL de /ventas con un emisor RI (Facturar → Emitir);
+ *   ordenes → la página REAL de /ventas/ordenes (la que también usa el POS);
+ *   conversion → el panel «Venta registrada» de presupuesto → venta y remito → venta.
  * `window.fetch` hacia el backend y Supabase se intercepta.
  */
 
 import { useEffect, useState } from "react"
 
+import OrdenesPage from "@/app/(dashboard)/ventas/ordenes/page"
 import { SaleOperationsList } from "@/components/ventas/sale-operations-list"
+import { SaleCheckoutSuccess } from "@/components/ventas/SaleCheckoutSuccess"
 import { EmitInvoiceButton } from "@/components/fiscal/EmitInvoiceButton"
 import { FiscalInvoiceSummary } from "@/components/fiscal/FiscalInvoiceSummary"
 import { ClientForm } from "@/components/forms/client-form"
@@ -133,6 +137,19 @@ function installFetchIntercept(caso: string) {
     if (method === "POST" && url.includes("/promote-to-order")) {
       return json({ sales_order_id: "so-h", sale_operation_id: "op-ri", replayed: false })
     }
+    if (url.endsWith("/sales-orders")) {
+      return json([{
+        id: "so-h", account_id: "acc-h", branch_id: "br-h", client_id: "c-h", source_quote_id: null,
+        status: "confirmed", payment_method: "other", total: "1210.00", sale_operation_id: "op-ri",
+        fiscal_document_id: null, created_by: "u-h", created_at: STAMP, items: [],
+      }])
+    }
+    if (url.endsWith("/clients/c-h")) {
+      return json({
+        id: "c-h", account_id: "acc-h", name: CLIENT.name, email: null, phone: null, tax_id: CLIENT.taxId,
+        iva_condition: CLIENT.ivaCondition, legal_name: CLIENT.legalName, fiscal_address: null, created_at: STAMP,
+      })
+    }
     if (url.endsWith("/product-categories") || url.includes("/product-categories?")) {
       return json([{ id: "cat-h", account_id: "acc-h", name: "Librería", sort_order: 1, is_active: true, created_at: STAMP }])
     }
@@ -156,6 +173,14 @@ function Case({ caso }: { caso: string }) {
   }
   if (caso === "cliente") return <div className="max-w-lg"><ClientForm initialData={CLIENT} onSuccess={() => {}} /></div>
   if (caso === "producto") return <div className="max-w-lg"><ProductForm initialData={PRODUCT} onSuccess={() => {}} /></div>
+  if (caso === "ordenes") return <OrdenesPage />
+  if (caso === "conversion") {
+    return (
+      <div className="max-w-md rounded-lg border border-border bg-card p-4">
+        <SaleCheckoutSuccess salesOrderId="so-h" total={1210} onClose={() => {}} />
+      </div>
+    )
+  }
   if (caso === "config") return <div className="max-w-2xl"><FiscalSettings /></div>
   if (caso === "ventas") {
     return (

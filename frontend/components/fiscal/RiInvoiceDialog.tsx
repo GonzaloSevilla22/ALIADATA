@@ -236,7 +236,7 @@ export function RiInvoiceDialog({
           <DialogTitle
             ref={titleRef}
             tabIndex={-1}
-            className="rounded-sm pr-6 text-xl text-foreground outline-none focus-visible:ring-2 focus-visible:ring-ring"
+            className="self-start rounded-sm px-1 py-0.5 text-xl text-foreground outline-none focus-visible:ring-2 focus-visible:ring-ring"
           >
             {title}
           </DialogTitle>
