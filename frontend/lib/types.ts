@@ -484,6 +484,8 @@ export interface Sale {
   date: string
   productId: string
   productName: string
+  /** Código del producto de la línea (snapshot al vender); null si no tiene. */
+  productSku?: string | null
   clientId: string
   clientName: string
   quantity: number

@@ -24,6 +24,7 @@ interface SaleApiRow extends FiscalReadModelRow {
   date: string
   product_id: string
   product_name?: string | null
+  product_sku?: string | null
   product?: { name: string } | null
   client_id: string | null
   client_name?: string | null
@@ -173,12 +174,13 @@ export function buildSaleOperationUpdatePayload({ saleIds, newItems, meta: opMet
   return { ...payload, ...moneyIntentPayload(money ?? {}) }
 }
 
-function mapSale(s: SaleApiRow): Sale {
+export function mapSale(s: SaleApiRow): Sale {
   return {
     id:          s.id,
     date:        s.date.split("T")[0],
     productId:   s.product_id,
     productName: s.product_name || s.product?.name || "Eliminado",
+    productSku:  s.product_sku ?? null,
     clientId:    s.client_id    || "",
     clientName:  s.client_name  || s.client?.name || "Consumidor Final",
     quantity:    Number(s.quantity),

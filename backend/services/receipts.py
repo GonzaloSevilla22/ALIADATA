@@ -186,6 +186,8 @@ class SalesReceiptItem:
     quantity: str
     unit_price: Decimal | float | int
     subtotal: Decimal | float | int
+    # Código del producto; va en su propia columna, delante de la descripción.
+    code: str | None = None
 
 
 @dataclass(frozen=True)
@@ -202,6 +204,17 @@ class SalesReceiptData:
 _SALES_MARGIN = 18
 _SALES_CONTENT_WIDTH = 174.0
 _SALES_LOGO_BOX = (50.0, 18.0)
+_SALES_DESC_WIDTH = 86.0
+_SALES_CODE_WIDTH = 28.0  # sale del ancho de la descripción
+_SALES_CODE_CHARS = 14
+_SALES_DESC_CHARS = 46
+
+
+def _fit(pdf: FPDF, text: str, width: float) -> str:
+    """El texto recortado para que entre en `width` mm con la fuente actual (la celda es de una línea)."""
+    while text and pdf.get_string_width(text) > width:
+        text = text[:-1]
+    return text
 
 
 def build_sales_receipt_pdf(data: SalesReceiptData) -> bytes:
@@ -247,7 +260,16 @@ def build_sales_receipt_pdf(data: SalesReceiptData) -> bytes:
     pdf.set_fill_color(*palette.table_head_fill)
     pdf.set_text_color(*palette.table_head_text)
     pdf.set_font("Helvetica", "B", 10)
-    pdf.cell(86, 9, "  Descripcion", fill=True, new_x="RIGHT", new_y="TOP")
+    # La columna del código sólo existe si alguna línea lo tiene: un comprobante
+    # sin códigos conserva la tabla de siempre.
+    codes = [(item.code or "").strip() for item in data.items]
+    code_w = _SALES_CODE_WIDTH if any(codes) else 0.0
+    desc_w = _SALES_DESC_WIDTH - code_w
+    if code_w:
+        pdf.cell(code_w, 9, pdf_text("  Código"), fill=True, new_x="RIGHT", new_y="TOP")
+        pdf.cell(desc_w, 9, "Descripcion", fill=True, new_x="RIGHT", new_y="TOP")
+    else:
+        pdf.cell(desc_w, 9, "  Descripcion", fill=True, new_x="RIGHT", new_y="TOP")
     pdf.cell(18, 9, "Cant.", fill=True, align="C", new_x="RIGHT", new_y="TOP")
     pdf.cell(35, 9, "P. unit.", fill=True, align="R", new_x="RIGHT", new_y="TOP")
     pdf.cell(35, 9, "Subtotal  ", fill=True, align="R", new_x="LMARGIN", new_y="NEXT")
@@ -256,8 +278,12 @@ def build_sales_receipt_pdf(data: SalesReceiptData) -> bytes:
     pdf.set_draw_color(*palette.rule)
     pdf.set_line_width(0.2)
     pdf.set_font("Helvetica", "", 10)
-    for item in data.items:
-        pdf.cell(86, 9, "  " + pdf_text(item.name)[:46], border="B", new_x="RIGHT", new_y="TOP")
+    for item, code in zip(data.items, codes):
+        if code_w:
+            pdf.cell(code_w, 9, "  " + pdf_text(code)[:_SALES_CODE_CHARS], border="B", new_x="RIGHT", new_y="TOP")
+            pdf.cell(desc_w, 9, _fit(pdf, pdf_text(item.name), desc_w - 2), border="B", new_x="RIGHT", new_y="TOP")
+        else:
+            pdf.cell(desc_w, 9, "  " + pdf_text(item.name)[:_SALES_DESC_CHARS], border="B", new_x="RIGHT", new_y="TOP")
         pdf.cell(18, 9, pdf_text(str(item.quantity)), border="B", align="C", new_x="RIGHT", new_y="TOP")
         pdf.cell(35, 9, _format_unit_price(item.unit_price, data.currency), border="B", align="R", new_x="RIGHT", new_y="TOP")
         pdf.cell(35, 9, _format_amount(item.subtotal, data.currency) + "  ", border="B", align="R", new_x="LMARGIN", new_y="NEXT")

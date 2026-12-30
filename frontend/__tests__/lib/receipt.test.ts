@@ -414,3 +414,52 @@ describe("comprobante interno — payload del PDF del servidor", () => {
     expect(JSON.stringify(payload)).not.toContain("ventas@sumar.com.ar")
   })
 })
+
+// ══════════════════════════════════════════════════════════════════════════════
+// Código del producto en el comprobante de venta: columna «Código» delante de la
+// descripción (misma regla que presupuesto, remito y factura).
+
+describe("comprobante — columna «Código» delante de la descripción", () => {
+  const coded = makeOp({
+    items: [
+      makeItem({ id: "s1", productName: "MARCO PF/ABRIR", productSku: "2216-03" }),
+      makeItem({ id: "s2", productName: "MARCO PF/ABRIR", productSku: " 2216-05 " }),
+      makeItem({ id: "s3", productName: "Flete", productSku: null }),
+    ],
+    total: 600,
+  })
+  const plain = makeOp({ items: [makeItem({ productSku: null }), makeItem({ id: "s2", productSku: "   " })] })
+
+  it("HTML: «Código» es la primera columna y cada renglón lleva el suyo", () => {
+    const html = generateReceiptHTML(coded, BASE_OPTS)
+    expect(html.indexOf("<th>Código</th>")).toBeGreaterThan(-1)
+    expect(html.indexOf("<th>Código</th>")).toBeLessThan(html.indexOf("<th>Descripción</th>"))
+    expect(html).toMatch(/<td class="product-code">2216-03<\/td>\s*<td class="product-name">MARCO PF\/ABRIR<\/td>/)
+    expect(html).toMatch(/<td class="product-code">2216-05<\/td>\s*<td class="product-name">MARCO PF\/ABRIR<\/td>/)
+    expect(html).toMatch(/<td class="product-code"><\/td>\s*<td class="product-name">Flete<\/td>/)
+  })
+
+  it("HTML: sin ningún código la columna no aparece", () => {
+    const html = generateReceiptHTML(plain, BASE_OPTS)
+    expect(html).not.toContain("<th>Código</th>")
+    expect(html).not.toContain('<td class="product-code">')
+  })
+
+  it("HTML: el código va escapado", () => {
+    const op = makeOp({ items: [makeItem({ productSku: `<b>"x"</b>` })] })
+    const html = generateReceiptHTML(op, BASE_OPTS)
+    expect(html).toContain('<td class="product-code">&lt;b&gt;&quot;x&quot;&lt;/b&gt;</td>')
+  })
+
+  it("texto para WhatsApp: el código va delante del nombre, sólo en los renglones que lo tienen", () => {
+    const text = generateReceiptText(coded, BASE_OPTS)
+    expect(text).toContain("• 2216-03 · MARCO PF/ABRIR x2 →")
+    expect(text).toContain("• 2216-05 · MARCO PF/ABRIR x2 →")
+    expect(text).toContain("• Flete x2 →")
+  })
+
+  it("payload del PDF: cada renglón manda su código (o null)", () => {
+    expect(buildSalesReceiptPdfPayload(coded, BASE_OPTS).items.map((i) => i.code)).toEqual(["2216-03", "2216-05", null])
+    expect(buildSalesReceiptPdfPayload(plain, BASE_OPTS).items.map((i) => i.code)).toEqual([null, null])
+  })
+})

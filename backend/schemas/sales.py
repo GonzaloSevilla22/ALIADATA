@@ -146,6 +146,8 @@ class SaleItemOut(OperationEditStateOut):
     date: datetime.date
     product_id: uuid.UUID | None = None
     product_name: str | None = None
+    # Código del producto de la línea (snapshot o, si falta, el del maestro).
+    product_sku: str | None = None
     client_id: uuid.UUID | None = None
     client_name: str | None = None
     operation_id: uuid.UUID | None = None
@@ -264,6 +266,8 @@ class PromoteToOrderOut(BaseModel):
 
 class SalesReceiptItemIn(BaseModel):
     name: str
+    # Código del producto; opcional (un navegador con el frontend anterior no lo manda).
+    code: str | None = None
     quantity: str
     unit_price: Decimal
     subtotal: Decimal
