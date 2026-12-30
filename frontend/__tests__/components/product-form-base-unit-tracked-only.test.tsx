@@ -26,6 +26,9 @@ const KG: UnitOfMeasure = { id: "u-kg", name: "Kilogramo", symbol: "kg", type: "
 // «Ajustar stock» con CAN_STOCK sobre el conjunto de roles (useOrgRole). Estos tests no
 // miden eso (lo hace product-form-stock-ledger.test.tsx): un owner deja la superficie
 // como estaba antes.
+// factura-a-b-responsable-inscripto: el formulario lee el perfil fiscal para ofrecer
+// «Alícuota de IVA» sólo a un Responsable Inscripto. Sin perfil, no cambia nada.
+vi.mock("@/hooks/data/use-fiscal-profile", () => ({ useFiscalProfile: () => ({ profile: null }) }))
 vi.mock("@/hooks/useOrgRole", () => ({
   useOrgRole: () => ({ role: "owner", roles: ["owner"], rolesResolved: true, isWriter: true, isLoading: false }),
 }))
