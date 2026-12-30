@@ -14,8 +14,9 @@ autoriza nada ni loguea en CRITICAL): pedir el OK del PO también para el
 ensayo.
 
 Uso (la conexión es la del backend: DATABASE_URL; el adapter real se arma con
-AFIP_PLATFORM_CERT/KEY/CUIT como el relay — sin certificado, el stub, que se
-niega a consultar comprobantes de producción):
+AFIP_PLATFORM_CERT/KEY/CUIT (y `_HOMO`) como el relay, eligiendo por el ambiente
+de cada comprobante — sin ningún juego, el stub, que se niega a consultar
+comprobantes de producción):
 
     python -m backend.scripts.backfill_fecha_comprobante            # ensayo
     python -m backend.scripts.backfill_fecha_comprobante --apply    # escribe

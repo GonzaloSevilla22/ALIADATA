@@ -30,6 +30,7 @@ from backend.schemas.fiscal import (
 )
 from backend.services.fiscal.cae_relay_processor import CAERelayProcessor
 from backend.services.fiscal.fiscal_document_port import FiscalDocumentPort
+from backend.services.fiscal.platform_credential_provider import PlatformCredentialProvider
 
 logger = logging.getLogger(__name__)
 
@@ -112,8 +113,8 @@ async def set_cert_path(
 async def get_fiscal_profile(repo: FiscalProfileRepository, account_id: str) -> dict:
     """Obtiene el perfil fiscal de la cuenta. 404 si no existe.
 
-    v22: inyecta `platform_representante_cuit` desde la config de plataforma
-    (AFIP_PLATFORM_CUIT en env). Este campo es de lectura — solo el CUIT del
+    v22: inyecta `platform_representante_cuit` desde la config de plataforma, el
+    del ambiente del perfil (D17: AFIP_PLATFORM_CUIT o AFIP_PLATFORM_CUIT_HOMO). Este campo es de lectura — solo el CUIT del
     representante para guiar al usuario en el onboarding ARCA. El cert/key NUNCA
     se expone en ningún campo de la respuesta (OQ-3, D8).
     """
@@ -125,7 +126,9 @@ async def get_fiscal_profile(repo: FiscalProfileRepository, account_id: str) -> 
     # Si no está configurado (no hay cert de plataforma) → None (no rompe la UI).
     try:
         from backend.core.config import settings as _settings
-        platform_cuit = _settings.afip_platform_cuit or None
+        platform_cuit = PlatformCredentialProvider(settings=_settings).cuit_or_none(
+            profile["ambiente"]
+        )
     except Exception:
         platform_cuit = None
 

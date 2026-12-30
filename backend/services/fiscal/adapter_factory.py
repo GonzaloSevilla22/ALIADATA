@@ -9,7 +9,10 @@ build_cae_adapter(platform_provider, ticket_cache) -> FiscalDocumentPort
   platform_provider no config / None -> WSFEStubAdapter (default seguro)
 
 El `ambiente` (homologacion/produccion) viaja en CAERequest.ambiente y lo resuelve
-el adapter internamente (D2).
+el adapter internamente (D2), incluida la credencial (D17 de
+factura-a-b-responsable-inscripto): la factory entrega el adapter real si hay
+ALGÚN juego configurado y el stub sólo si no hay ninguno. Un comprobante cuyo
+ambiente no tiene juego recibe el adapter real y falla sin enviar.
 
 Backward-compat: los parámetros has_cert/service_client/account_id se aceptan pero
 son ignorados para el gate principal. El gate ahora es el platform_provider (D4 v22).
@@ -62,7 +65,7 @@ def build_cae_adapter(  # noqa: D417 — el gate de ambiente se explica en el do
 
     Args:
         platform_provider: PlatformCredentialProvider del representante de la plataforma.
-            Si es None o no configurado (is_configured() == False) → stub.
+            Si es None o sin ningún juego completo (is_configured() == False) → stub.
             Si configurado → WSFEAdapter real con cert de plataforma.
         ticket_cache: puerto de cache del TA (D5). Si es None, el adapter llama
             loginCms en cada invocación (no rompe, pero genera cooldown de WSAA).
@@ -96,8 +99,8 @@ def build_cae_adapter_from_settings(
     El provider se crea a partir de `settings` (env vars del proceso actual).
 
     Returns:
-        WSFEAdapter real si AFIP_PLATFORM_CERT/KEY/CUIT están configurados;
-        WSFEStubAdapter si no (default seguro).
+        WSFEAdapter real si está completo AFIP_PLATFORM_CERT/KEY/CUIT o su juego
+        `_HOMO`; WSFEStubAdapter si no hay ninguno (default seguro).
     """
     try:
         from backend.core.config import settings

@@ -6,6 +6,8 @@ Implementa FiscalDocumentPort contra los web services de AFIP/ARCA.
 Resuelve el ambiente (homologacion|produccion) desde el perfil de la cuenta (D2).
 
 v22 CAMBIO DE AUTENTICACIÓN (governance CRÍTICO):
+  (D17: hay un juego de credenciales por ambiente y se elige SÓLO por
+  `CAERequest.ambiente`, sin fallback).
   En el modelo de delegación, el adapter autentica WSAA con el certificado del
   REPRESENTANTE de la plataforma (PlatformCredentialProvider), no con el cert
   per-account del bucket afip-certs. El TA del representante es compartido entre
@@ -37,6 +39,7 @@ from backend.services.fiscal.fiscal_document_port import (
     FiscalDocumentPort,
     ReconcileResponse,
 )
+from backend.services.fiscal.platform_credential_provider import PlatformCredentialMissingError
 from backend.services.fiscal.ticket_cache_port import TicketCache
 
 if TYPE_CHECKING:
@@ -439,13 +442,27 @@ class WSFEAdapter(FiscalDocumentPort):
                 submitted=True,
             )
 
+        except PlatformCredentialMissingError as exc:
+            # D17: error previo al envío (no hubo marca ni red). Misma semántica
+            # que WSFE_ERROR: reintento con backoff.
+            logger.error(
+                "WSFEAdapter: doc %s sin enviar — %s", invoice_data.fiscal_document_id, exc,
+            )
+            return CAEResponse(
+                cae=None,
+                cae_due_date=None,
+                is_approved=False,
+                error_code="PLATFORM_CREDENTIALS_MISSING",
+                error_detail=str(exc),
+            )
+
         except Exception as exc:
             # v22 (D7, OQ-4): distinguir error de delegación de error de datos/red
             if self._is_delegation_error(exc):
                 representante_cuit = "Aliadata"
                 try:
                     if self._platform_provider is not None:
-                        representante_cuit = self._platform_provider.get_cuit()
+                        representante_cuit = self._platform_provider.get_cuit(invoice_data.ambiente)
                 except Exception:
                     pass
 
@@ -512,7 +529,10 @@ class WSFEAdapter(FiscalDocumentPort):
                 "Verificar que AFIP_PLATFORM_CERT/KEY/CUIT están seteados en el backend."
             )
 
-        representante_cuit = self._platform_provider.get_cuit()
+        # D17: el juego del ambiente del comprobante, o nada. Antes de la cache,
+        # de firmar y de la red.
+        self._platform_provider.require_configured(invoice_data.ambiente)
+        representante_cuit = self._platform_provider.get_cuit(invoice_data.ambiente)
 
         # ── (D5) Verificar cache primero — keyada por representante+ambiente ────
         cache_key = f"{representante_cuit}:wsfe:{invoice_data.ambiente}"
@@ -538,8 +558,8 @@ class WSFEAdapter(FiscalDocumentPort):
             ) from e
 
         # v22: leer cert/key del REPRESENTANTE (no del bucket per-account)
-        cert_content = self._platform_provider.get_cert()
-        key_content  = self._platform_provider.get_key()
+        cert_content = self._platform_provider.get_cert(invoice_data.ambiente)
+        key_content  = self._platform_provider.get_key(invoice_data.ambiente)
 
         # Firmar TRA con el cert del representante y obtener CMS
         cms = self._sign_tra(cert_content, key_content, invoice_data.ambiente)

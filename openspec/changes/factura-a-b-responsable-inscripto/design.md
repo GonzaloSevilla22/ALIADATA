@@ -315,6 +315,29 @@ Otro código se guarda igual y se muestra con el mensaje de ARCA.
 
 **Factura C.** Las observaciones se guardan para cualquier tipo, pero se muestran sólo en A y B, para que el monotributista no vea cambios.
 
+### D17 — Credenciales de plataforma por ambiente
+
+**Problema.** `PlatformCredentialProvider` leía un solo juego de variables y el `ambiente` del comprobante sólo elegía las URLs. Un perfil en `homologacion` intentaba entrar al WSAA de homologación con el certificado de producción y fallaba siempre: la A y la B no se podían probar desde la app.
+
+**Decisión (PO, 2026-12-30).** Un segundo juego de variables de entorno: `AFIP_PLATFORM_CERT_HOMO`, `AFIP_PLATFORM_KEY_HOMO`, `AFIP_PLATFORM_CUIT_HOMO`. El juego sin sufijo es el de producción.
+
+- La credencial se elige **sólo** por `CAERequest.ambiente`, sin fallback en ninguna dirección. Pedir certificado, clave o CUIT exige el ambiente.
+- Si falta el juego del ambiente, el adapter falla antes de la marca previa y sin red (`PLATFORM_CREDENTIALS_MISSING`, misma semántica que `WSFE_ERROR`: reintento con backoff). El mensaje nombra ambiente y variables.
+- Un comprobante marcado sigue yendo sólo a la reconciliación; sin credencial devuelve `unknown` y la marca se conserva.
+- La cache del ticket de acceso ya se separaba por `{cuit}:wsfe:{ambiente}`.
+- Gate de la factory: adapter real si hay **algún** juego completo; stub sólo si no hay ninguno. Los dos guards «el stub nunca opera en producción» no cambian.
+
+| Llamador | Qué juego usa |
+|---|---|
+| `wsfe_adapter.py` (firma, cache, emisión, reconciliación, mensaje de delegación) | El del `ambiente` del comprobante |
+| `adapter_factory.py` | Ninguno: sólo pregunta si hay algún juego (real vs stub) |
+| `cae_relay_processor.py` | Ninguno. El mensaje del guard de producción sigue nombrando las variables de producción |
+| `fiscal_profile_service.py` (CUIT del representante que se muestra) | El del `ambiente` del perfil; si falta, no muestra ninguno |
+| `routers/fiscal.py` (cron del relay) | Ninguno: arma el adapter y éste elige por comprobante |
+| `scripts/backfill_fecha_comprobante.py` | Igual que el cron |
+
+*Alternativas descartadas:* reusar el certificado de producción (ARCA no lo reconoce en homologación); certificado por cuenta en el bucket (deprecado desde la delegación, y suma secretos por cuenta).
+
 ## Risks / Trade-offs
 
 | Riesgo | Mitigación |
@@ -329,6 +352,7 @@ Otro código se guarda igual y se muestra con el mensaje de ARCA.
 | Las ventas y KPIs de una cuenta RI incluyen IVA: la «ganancia» queda sobreestimada | Declarado. Candidato `iva-debito-kpis-asientos` |
 | El umbral de $ 10.000.000 cambia por norma | Ya es configuración |
 | La primera cuenta RI factura de golpe las ventas viejas | Salen con fecha del día de emisión, como en C. Avisarle |
+| `fiscal_documents` no guarda el ambiente en el que se emitió: el relay usa el ambiente **actual** del perfil. Si el perfil cambia de ambiente con un comprobante `pending_cae`, sale (o se reconcilia) en el otro. Con D17 el ambiente de homologación pasa a responder, así que el cambio deja de fallar solo | Abierto. No cambiar el ambiente de un perfil con comprobantes pendientes; se decide en 11.0 antes de abrir producción |
 
 ## Migration Plan
 

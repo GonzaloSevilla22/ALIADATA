@@ -63,6 +63,10 @@
 - [ ] 4.6 Marca previa, reconciliación y congelamiento con comprobantes A y B: envío sin respuesta, `FECompConsultar` que lo encuentra y que no lo encuentra
 - [ ] 4.7 RED/GREEN observaciones de un aprobado (D16): el adapter las devuelve desde `FECAESolicitar` y desde `FECompConsultar`; el relay las pasa a `update_authorized` en los dos caminos; quedan en `arca_observaciones`. Un caso por código (10234, 10217, 10063, 10188), uno con varias, uno con un código desconocido y uno con la lista ilegible, que conserva el CAE
 - [ ] 4.8 El stub sigue negándose en `produccion` con A y B
+- [x] 4.9 (D17) RED/GREEN `PlatformCredentialProvider` por ambiente: juegos separados, ambiente obligatorio, sin fallback, claves fuera de `repr`, logs y errores
+- [x] 4.10 (D17) RED/GREEN adapter y factory: falta del juego antes de la marca y sin red; cache del ticket separada; real si hay algún juego. Las cuatro combinaciones por los dos ambientes
+- [x] 4.11 (D17) RED/GREEN CUIT del representante según el ambiente del perfil; revisar el resto de los llamadores (tabla en design)
+- [x] 4.12 (D17) Delta spec `afip-platform-credential` y pasos del PO en `docs/pendientes-manuales-po.md` §15
 
 ## 5. Backend: API (PR A)
 
@@ -119,6 +123,7 @@
 
 ## 11. Apertura de producción (PR C)
 
+- [ ] 11.0 Revisión previa a la apertura: decidir con el PO si se cierran en la migración de apertura o se aceptan los dos residuos del camino directo por PostgREST que dejó A1, que sólo alcanzan a la propia cuenta: (a) `rpc_emit_pending_cae` no exige domicilio en la Factura A ni coteja el documento del receptor con el del cliente; (b) `factura_a_confirmada_at` es escribible por el dueño de la cuenta vía PostgREST. Revisar también el riesgo del cambio de ambiente con comprobantes pendientes (design, riesgos)
 - [ ] 11.1 [PO] Visto bueno escrito para abrir producción, con 10.4 y 10.6 completos
 - [ ] 11.2 RED: el gate pasa a exigir que un RI en `produccion` emita
 - [ ] 11.3 GREEN: migración que quita la condición de D14, desde el cuerpo vivo, y su rollback de una línea

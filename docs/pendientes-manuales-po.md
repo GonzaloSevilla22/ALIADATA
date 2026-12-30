@@ -162,6 +162,16 @@ Cuando el PR esté mergeado y desplegado:
 - [ ] Con otro presupuesto, pasalo a remito y **anulá** el remito. **Qué esperar**: el aviso dice que el presupuesto se reabre; el stock vuelve y el presupuesto queda editable.
 - [ ] Un presupuesto con una línea de servicio: **«Remito»** aparece deshabilitado y explica por qué.
 
+## 15. `factura-a-b-responsable-inscripto` — certificado de homologación en Render (D17)
+
+Sin esto, una cuenta en `homologacion` no puede pedir CAE desde la app: el comprobante queda pendiente y su error dice qué variables faltan. No me pases ningún valor por chat.
+
+- [ ] En Render, en el servicio del backend → **Environment**, agregá tres variables con el certificado, la clave y el CUIT del representante de **homologación** (el que se generó en WSASS), en el mismo formato que las de producción (el PEM completo, con sus líneas `BEGIN` y `END`): `AFIP_PLATFORM_CERT_HOMO`, `AFIP_PLATFORM_KEY_HOMO`, `AFIP_PLATFORM_CUIT_HOMO`.
+- [ ] **No toques** `AFIP_PLATFORM_CERT`, `AFIP_PLATFORM_KEY` ni `AFIP_PLATFORM_CUIT`: son las de producción y siguen facturando.
+- [ ] Guardá con **redeploy** y esperá a que el deploy termine en verde.
+- [ ] Comprobación: con la cuenta de prueba en `homologacion`, abrí **Configuración → Fiscal**. **Qué esperar**: el CUIT del representante que muestra es el de homologación. Si no aparece ninguno, falta `AFIP_PLATFORM_CUIT_HOMO`.
+- [ ] La prueba completa es la primera emisión de homologación (grupo 10 de las tareas, después de las pantallas): tiene que terminar con CAE. Si queda pendiente con un aviso de variables sin configurar, falta alguna de las tres.
+
 ## Registro de la corrida autónoma del 2026-11-04 (lo que hizo el agente)
 
 Se completa a medida que se mergea cada PR. Orden pactado: changes de a uno, siempre con la opción recomendada en cada OQ.
