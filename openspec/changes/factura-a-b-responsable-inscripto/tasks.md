@@ -1,5 +1,7 @@
 > **Governance CRÍTICO.** Ninguna tarea empieza sin la aprobación explícita del PO sobre `proposal.md`. Tres PRs de apply: **A** (grupos 1–6), **B** (7–9), **C** (11). Las tareas `[PO]` no las hace el agente. TDD: cada prueba nueva se ejecuta y se guarda en rojo antes de implementar.
 
+> **El PR A se divide en dos.** **A1** = grupos 1–3 (sólo base de datos, más el mensaje del token nuevo en el frontend). **A2** = grupos 4–6 (backend y API), en otra corrida. Motivo: al mergear, la migración (GitHub Actions) y el backend (Render) se despliegan por separado y sin orden garantizado; con A1 solo en producción primero, el orden queda determinista. Por eso A1 debe convivir con el backend ya desplegado. El grupo 0 se saltea (OQ-8, ver `proposal.md`).
+
 ## 0. Hotfix previo (opcional: sólo si el PO acepta OQ-8)
 
 - [ ] 0.1 [PO] Aprobación explícita del hotfix (CRÍTICO). Sin ella, saltear el grupo
@@ -10,13 +12,13 @@
 
 ## 1. Preparación y línea base (PR A)
 
-- [ ] 1.1 Registrar en `proposal.md` la respuesta del PO a OQ-1…OQ-8 y ajustar design y specs si alguna difiere de la recomendada
-- [ ] 1.2 `git fetch` y listar `supabase/migrations`: confirmar que `20261098000001` está libre; si no, usar el siguiente
-- [ ] 1.3 Leer en prod (sólo `SELECT`) `pg_get_functiondef`, `COMMENT`, permisos y md5 sin CR de las funciones de la tabla de design. Si alguno cambió, partir del cuerpo vivo y actualizar la tabla
-- [ ] 1.4 Listar en prod todo lo que llama a `rpc_emit_pending_cae` y `rpc_fiscal_document_claim_pending`, por `pg_get_functiondef` y en `backend/`; confirmar que no hay un llamador nuevo
-- [ ] 1.5 Repetir los conteos de `proposal.md` (órdenes cuyo total no coincide con sus líneas, comprobantes por tipo). Guardar sólo números en `evidence/`
-- [ ] 1.6 Listar qué fija la firma de las cuatro funciones que se reescriben. Ya visto para `rpc_fiscal_document_authorize`: `test_fiscal_cae_numero_autoritativo`, `test_factura_fiscal_imprimible`, `test_function_acl_gate` y `test_fiscal_emision_segura.py` esperan cinco parámetros. `KPI_Validation.yml` además reaplica `20261064000001`, que recrearía la versión de cinco y dejaría dos vivas; revisar lo mismo para `rpc_emit_pending_cae` con `20261063000001`
-- [ ] 1.7 Red de seguridad: correr los gates `test_facturar_venta_manual`, `test_fiscal_emit_consumidor_final`, `test_factura_fiscal_imprimible`, `test_venta_editable_sin_cae`, `test_punto_venta_predeterminado`, `test_function_acl_gate` y los tests de backend de fiscal; anotar la línea base
+- [x] 1.1 Registrar en `proposal.md` la respuesta del PO a OQ-1…OQ-8 y ajustar design y specs si alguna difiere de la recomendada
+- [x] 1.2 `git fetch` y listar `supabase/migrations`: confirmar que `20261098000001` está libre; si no, usar el siguiente
+- [x] 1.3 Leer en prod (sólo `SELECT`) `pg_get_functiondef`, `COMMENT`, permisos y md5 sin CR de las funciones de la tabla de design. Si alguno cambió, partir del cuerpo vivo y actualizar la tabla
+- [x] 1.4 Listar en prod todo lo que llama a `rpc_emit_pending_cae` y `rpc_fiscal_document_claim_pending`, por `pg_get_functiondef` y en `backend/`; confirmar que no hay un llamador nuevo
+- [x] 1.5 Repetir los conteos de `proposal.md` (órdenes cuyo total no coincide con sus líneas, comprobantes por tipo). Guardar sólo números en `evidence/`
+- [x] 1.6 Listar qué fija la firma de las cuatro funciones que se reescriben. Ya visto para `rpc_fiscal_document_authorize`: `test_fiscal_cae_numero_autoritativo`, `test_factura_fiscal_imprimible`, `test_function_acl_gate` y `test_fiscal_emision_segura.py` esperan cinco parámetros. `KPI_Validation.yml` además reaplica `20261064000001`, que recrearía la versión de cinco y dejaría dos vivas; revisar lo mismo para `rpc_emit_pending_cae` con `20261063000001`
+- [x] 1.7 Red de seguridad: correr los gates `test_facturar_venta_manual`, `test_fiscal_emit_consumidor_final`, `test_factura_fiscal_imprimible`, `test_venta_editable_sin_cae`, `test_punto_venta_predeterminado`, `test_function_acl_gate` y los tests de backend de fiscal; anotar la línea base
 - [ ] 1.8 Capturar la referencia de Factura C: fila completa de `fiscal_documents` y `FECAEDetRequest` de una emisión monotributista (sin cliente, con DNI y con CUIT), como fixture del «no cambia»
 
 ## 2. RED: gate SQL (PR A)
