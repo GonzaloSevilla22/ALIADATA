@@ -11,7 +11,9 @@ ARCA falso que aplica las validaciones 10018, 10022, 10023, 10048, 10051 y
 from __future__ import annotations
 
 import contextlib
+import io
 import json
+import re
 import uuid
 from decimal import Decimal
 from unittest.mock import AsyncMock, MagicMock, patch
@@ -26,6 +28,7 @@ from backend.services.fiscal import wsfe_adapter as wsfe_module
 from backend.services.fiscal.cae_relay_processor import CAERelayProcessor
 from backend.services.fiscal.invoice_type_resolver import resolve_invoice_type
 from backend.services.fiscal.wsfe_adapter import WSFEAdapter
+from backend.services.receipts import _format_amount
 from backend.tests.conftest import TEST_SECRET, make_token
 from backend.tests.integration_db import (
     assert_local_dsn,
@@ -489,3 +492,112 @@ async def test_relay_authorizes_what_the_database_froze(condition, tax_id, cbte_
         assert orders[0]["fiscal_observaciones"] == [{"code": 10217, "message": "monotributo"}]
         assert sales["items"][0]["fiscal_observaciones"] == [
             {"code": 10217, "message": "monotributo"}]
+
+
+# ── Grupo 8 — el perfil avisa que la Factura A quedó bloqueada (D16) ─────────
+
+async def test_profile_reports_the_10234_block_until_the_mode_is_confirmed_again():
+    """`/configuracion/fiscal` explica el bloqueo: el dato derivado del perfil
+    tiene que coincidir con lo que bloquea la base."""
+    async with _issuers("responsable_inscripto") as (issuer,):
+        client_id = await issuer.client("responsable_inscripto", CLIENT_CUIT)
+        product = await issuer.product("21")
+        order = await issuer.sale(client_id, (product, "121"))
+        next_order = await issuer.sale(client_id, (product, "121"))
+        headers = _headers(issuer.user_id, issuer.account_id)
+        async with _app() as http:
+            before = (await http.get("/fiscal/profile", headers=headers)).json()
+            emitted = await http.post(_emit_path(order), headers=headers)
+        assert before["factura_a_habilitacion_pendiente"] is False
+        adapter = WSFEAdapter(platform_provider=MagicMock())
+        with patch.object(adapter, "_get_wsaa_token", new=AsyncMock(return_value=("t", "s"))), \
+                patch.object(wsfe_module, "_build_zeep_client",
+                             return_value=_fake_arca([], [(10234, "habilitación pendiente")])):
+            await CAERelayProcessor(
+                adapter=adapter, repo=FiscalDocumentRepository(issuer.conn),
+            ).process_document_by_id(emitted.json()["fiscal_document_id"])
+
+        async with _app() as http:
+            blocked = (await http.get("/fiscal/profile", headers=headers)).json()
+            preview = (await http.get(_preview_path(next_order), headers=headers)).json()
+            confirmed = await http.post("/fiscal/profile", headers=headers, json={
+                "cuit": before["cuit"], "iva_condition": "responsable_inscripto",
+                "ambiente": "homologacion", "factura_a_modalidad": "sin_leyenda",
+            })
+            after = (await http.get("/fiscal/profile", headers=headers)).json()
+
+        assert blocked["factura_a_habilitacion_pendiente"] is True
+        assert "invoice_a_habilitation_pending" in [b["code"] for b in preview["blockers"]]
+        assert confirmed.status_code == 200, confirmed.text
+        assert after["factura_a_habilitacion_pendiente"] is False
+
+
+# ── Grupo 7 — el PDF se arma con lo que la base guardó de verdad ─────────────
+
+def _flat_pdf_text(content: bytes) -> str:
+    pypdf = pytest.importorskip("pypdf")
+    reader = pypdf.PdfReader(io.BytesIO(content))
+    return " ".join(" ".join(page.extract_text() or "" for page in reader.pages).split())
+
+
+def _amount_after(label: str, amount: str) -> str:
+    """`rótulo: $ 1.234,56`, como lo imprime la factura."""
+    return re.escape(label) + r"\s*" + re.escape(_format_amount(Decimal(amount), "ARS"))
+
+
+@pytest.mark.parametrize(
+    ("condition", "tax_id", "comprobante_type"),
+    [("monotributista", CLIENT_CUIT, "factura_a"), (None, None, "factura_b")],
+)
+async def test_the_pdf_of_an_authorized_document_prints_what_the_database_froze(
+        condition, tax_id, comprobante_type):
+    """`iva_breakdown`, los `item_id` de las líneas y el receptor congelado salen
+    del plan real: el PDF tiene que saber leerlos."""
+    async with _issuers("responsable_inscripto") as (issuer,):
+        client_id = None if condition is None else await issuer.client(condition, tax_id)
+        order = await issuer.sale(
+            client_id,
+            (await issuer.product("21"), "999.99"), (await issuer.product("10.5"), "333.33"),
+        )
+        headers = _headers(issuer.user_id, issuer.account_id)
+        async with _app() as http:
+            profile = (await http.get("/fiscal/profile", headers=headers)).json()
+            saved = await http.post("/fiscal/profile", headers=headers, json={
+                "cuit": profile["cuit"], "iva_condition": profile["iva_condition"],
+                "ambiente": profile["ambiente"], "razon_social": "Emisora de Integración SRL",
+                "domicilio_comercial": "Calle Emisora 456", "iibb_numero": "0712345",
+                "inicio_actividades": "2019-03-01",
+            })
+            preview = (await http.get(_preview_path(order), headers=headers)).json()
+            emitted = await http.post(_emit_path(order), headers=headers)
+        assert saved.status_code == 200, saved.text
+        assert emitted.status_code == 200, emitted.text
+        document_id = emitted.json()["fiscal_document_id"]
+        adapter = WSFEAdapter(platform_provider=MagicMock())
+        with patch.object(adapter, "_get_wsaa_token", new=AsyncMock(return_value=("t", "s"))), \
+                patch.object(wsfe_module, "_build_zeep_client", return_value=_fake_arca([], [])):
+            await CAERelayProcessor(
+                adapter=adapter, repo=FiscalDocumentRepository(issuer.conn),
+            ).process_document_by_id(document_id)
+        assert (await _document(issuer.conn, document_id))["status"] == "authorized"
+
+        async with _app() as http:
+            response = await http.get(f"/fiscal/documents/{document_id}/pdf", headers=headers)
+
+        assert response.status_code == 200, response.text
+        assert response.headers["content-type"] == "application/pdf"
+        text = _flat_pdf_text(response.content)
+        assert preview["comprobante_type"] == comprobante_type
+        assert re.search(_amount_after("Importe Total:", preview["total"]), text), text
+        if comprobante_type == "factura_a":
+            assert re.search(_amount_after("Importe Neto Gravado:", preview["neto"]), text), text
+            rates = preview["iva_breakdown"]["alicuotas"]
+            assert len(rates) == 2
+            for rate in rates:
+                label = f"IVA {str(rate['rate']).replace('.', ',')}%:"
+                assert re.search(_amount_after(label, rate["amount"]), text), (label, text)
+            assert "Ley Nº 27.618" in text
+            assert "Domicilio: Calle Integración 123" in text
+        else:
+            assert re.search(_amount_after("IVA Contenido:", preview["iva_amount"]), text), text
+            assert "A CONSUMIDOR FINAL" in text

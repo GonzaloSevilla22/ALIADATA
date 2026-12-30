@@ -22,6 +22,8 @@ const PARENT: Product = {
   cost: null, price: 0, margin: null, stock: 0, minStock: 0, isVariant: false, stockControlType: "variant_only",
 }
 
+// factura-a-b-responsable-inscripto: los formularios de producto leen el perfil fiscal.
+vi.mock("@/hooks/data/use-fiscal-profile", () => ({ useFiscalProfile: () => ({ profile: null }) }))
 vi.mock("next/navigation", () => ({ useSearchParams: () => new URLSearchParams() }))
 vi.mock("@tanstack/react-query", () => ({ useQueryClient: () => ({ invalidateQueries: vi.fn() }) }))
 vi.mock("@/contexts/auth-context", () => ({ useAuth: () => ({ user: { role: "member" } }) }))

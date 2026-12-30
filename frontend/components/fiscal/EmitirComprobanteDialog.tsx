@@ -73,6 +73,32 @@ function comprobanteLabel(ivaCondition: FiscalProfile["ivaCondition"] | undefine
 /** Superficie de advertencia (patrón superficie/texto de tokens-contraste-aa). */
 const WARNING_SURFACE = "flex items-start gap-2 rounded-md border border-warning/25 bg-warning/10 p-3 text-sm text-foreground"
 
+/**
+ * Delegación ARCA sin confirmar: aviso, nunca bloqueo (OQ-4). Lo comparte la
+ * vista previa de la Factura A y B (`RiInvoiceDialog`).
+ */
+export function DelegationNotice({ onNavigate }: { onNavigate: () => void }) {
+  return (
+    <div className={WARNING_SURFACE} role="status">
+      <AlertCircle className="h-4 w-4 mt-0.5 shrink-0 text-warning" />
+      <div className="flex flex-col gap-1">
+        <span className="font-medium">Delegación en ARCA no autorizada</span>
+        <span className="text-xs text-muted-foreground">
+          Si todavía no autorizaste a Aliadata a facturar en tu nombre, ARCA va a
+          rechazar el comprobante. Autorizá la delegación y confirmalo en Datos fiscales.
+        </span>
+        <Link
+          href="/configuracion/fiscal"
+          className="text-xs underline underline-offset-2 hover:opacity-80 flex items-center gap-1"
+          onClick={onNavigate}
+        >
+          Configurar autorización <ExternalLink className="h-3 w-3" />
+        </Link>
+      </div>
+    </div>
+  )
+}
+
 // ── Component ─────────────────────────────────────────────────────────────────
 
 export function EmitirComprobanteDialog({
@@ -158,25 +184,7 @@ export function EmitirComprobanteDialog({
           {!noProfile && !noPVs && (
             <>
               {/* Delegation not authorized — aviso, NO bloqueo (OQ-4) */}
-              {!delegationOk && (
-                <div className={WARNING_SURFACE} role="status">
-                  <AlertCircle className="h-4 w-4 mt-0.5 shrink-0 text-warning" />
-                  <div className="flex flex-col gap-1">
-                    <span className="font-medium">Delegación en ARCA no autorizada</span>
-                    <span className="text-xs text-muted-foreground">
-                      Si todavía no autorizaste a Aliadata a facturar en tu nombre, ARCA va a
-                      rechazar el comprobante. Autorizá la delegación y confirmalo en Datos fiscales.
-                    </span>
-                    <Link
-                      href="/configuracion/fiscal"
-                      className="text-xs underline underline-offset-2 hover:opacity-80 flex items-center gap-1"
-                      onClick={() => onOpenChange(false)}
-                    >
-                      Configurar autorización <ExternalLink className="h-3 w-3" />
-                    </Link>
-                  </div>
-                </div>
-              )}
+              {!delegationOk && <DelegationNotice onNavigate={() => onOpenChange(false)} />}
 
               <div className="rounded-md border border-border bg-muted/30 p-3 text-sm">
                 <div className="flex items-center justify-between gap-2">

@@ -17,6 +17,7 @@ import { RelabelUnitDialog } from "@/components/products/RelabelUnitDialog"
 import {
   BarcodeField,
   CostPriceFields,
+  IvaRateField,
   NO_BASE_UNIT,
   ProductNameField,
   ProductUnitField,
@@ -24,6 +25,7 @@ import {
   SkuField,
   StockFields,
   useCostPriceFields,
+  useIvaRateField,
 } from "@/components/forms/ProductFormFields"
 import type { Product, StockControlType } from "@/lib/types"
 import { Package, Wrench } from "lucide-react"
@@ -60,6 +62,7 @@ export function SimpleProductForm({ onSuccess, initialData }: SimpleProductFormP
   // cuenta por id — PRODUCT_CATEGORIES (lista fija) se retiró.
   const [categoryId, setCategoryId] = useState<string | null>(initialData?.categoryId ?? null)
   const money = useCostPriceFields({ cost: initialData?.cost ?? null, price: initialData?.price || 0 })
+  const iva = useIvaRateField(initialData?.ivaRate)
   const [stock, setStock] = useState(initialData?.stock || 0)
   // Corrección del PR #584: `??`, no `||` — un mínimo 0 ("sin alerta", RN-23)
   // es un valor, no un vacío; el 10 queda sólo como default de un alta nueva.
@@ -117,6 +120,7 @@ export function SimpleProductForm({ onSuccess, initialData }: SimpleProductFormP
       ...(!initialData || money.costTouched ? { cost: money.cost } : {}),
       price: money.price,
       margin: money.margin,
+      ...(iva.touched ? { ivaRate: iva.rate } : {}),
       minStock: stockControlType === "untracked" ? 0 : minStock,
       barcode,
       sku: sku.trim() || undefined,
@@ -196,6 +200,8 @@ export function SimpleProductForm({ onSuccess, initialData }: SimpleProductFormP
         </div>
 
         <CostPriceFields fields={money} />
+
+        <IvaRateField field={iva} />
 
         {/* ── Tipo de inventario + unidad ─────────────────────────────────── */}
         <div className="grid grid-cols-1 sm:grid-cols-2 gap-3">

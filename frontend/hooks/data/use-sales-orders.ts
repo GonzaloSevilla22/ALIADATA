@@ -15,6 +15,7 @@
 
 import { useQuery, useMutation, useQueryClient } from "@tanstack/react-query"
 import { pythonClient } from "@/lib/api/python-client"
+import { PythonApiError } from "@/lib/api/python-api-error"
 import { queryKeys } from "@/lib/query-keys"
 import { invalidateAfterSale } from "@/lib/query-invalidation"
 import type { PaymentMethodKind } from "@/lib/types"
@@ -30,6 +31,15 @@ export type SalesOrderStatus = "draft" | "confirmed" | "canceled"
 export interface EmitInvoiceInput {
   /** Opcional: UUID del punto de venta. Si se omite, el backend auto-selecciona el único PV activo. */
   point_of_sale_id?: string | null
+  /**
+   * factura-a-b-responsable-inscripto (D2): lo que mostró la vista previa. Es
+   * una comprobación (409 `invoice_plan_changed`): el tipo lo decide la base.
+   */
+  expected?: {
+    comprobante_type: "factura_a" | "factura_b"
+    /** Tal cual lo devolvió la vista previa (texto decimal). */
+    iva_amount: string
+  }
 }
 
 export interface EmitInvoiceResult {
@@ -126,7 +136,24 @@ export interface QuickSaleInput {
 
 // ── Error translation ─────────────────────────────────────────────────────────
 
-export function translateEmitInvoiceError(message: string): string {
+/** factura-a-b-responsable-inscripto: rechazos propios de la Factura A y B. */
+const INVOICE_AB_MESSAGES: Record<string, string> = {
+  invoice_plan_changed:
+    "La venta cambió desde que la revisaste. Mirá la vista previa y confirmá de nuevo.",
+  invoice_data_incomplete: "Faltan datos para emitir la factura.",
+  ri_production_not_enabled: "La Factura A y B estará disponible pronto.",
+  invoice_a_mode_missing: "Indicá en la configuración fiscal qué Factura A te habilitó ARCA.",
+  invoice_a_mode_unsupported: "La app todavía emite sólo la Factura A sin leyenda.",
+  invoice_a_habilitation_pending:
+    "ARCA indicó que tu habilitación para emitir Factura A está pendiente. Resolvé el trámite y volvé a confirmar la modalidad en la configuración fiscal.",
+  invalid_comprobante_for_issuer: "Ese tipo de comprobante no corresponde a tu condición frente al IVA.",
+  receptor_invalid_for_type: "El cliente no corresponde a ese tipo de factura. Revisá sus datos.",
+  iva_breakdown_invalid: "No pudimos calcular el IVA de esta venta. Revisá sus líneas y probá de nuevo.",
+}
+
+export function translateEmitInvoiceError(message: string, code?: string): string {
+  const own = Object.keys(INVOICE_AB_MESSAGES).find((key) => code === key || message.includes(key))
+  if (own) return INVOICE_AB_MESSAGES[own]
   if (message.includes("already_invoiced"))
     return "Esta venta ya tiene un comprobante emitido."
   // venta-editable-vs-promocion-legacy (D6): la orden ya no coincide con su
@@ -139,7 +166,8 @@ export function translateEmitInvoiceError(message: string): string {
     return "Esta venta se borró: no hay nada que facturar. Actualizá la lista."
   if (message.includes("order_not_confirmed"))
     return "La venta debe estar confirmada para emitir un comprobante."
-  if (message.includes("ri_not_supported") || message.includes("ri_production_not_enabled"))
+  // Base anterior a la Factura A y B (ventana de despliegue).
+  if (message.includes("ri_not_supported"))
     return "La facturación A/B para Responsables Inscriptos aún no está disponible."
   if (message.includes("fiscal_profile_not_found"))
     return "No hay perfil fiscal configurado. Configuralo en Ajustes > Fiscal."
@@ -270,6 +298,13 @@ export function useEmitInvoice(salesOrderId: string) {
           payload
         )
       } catch (err) {
+        // Se conserva el `code`: el diálogo de la vista previa distingue los
+        // rechazos que se resuelven ahí mismo.
+        if (err instanceof PythonApiError) {
+          throw new PythonApiError(translateEmitInvoiceError(err.message, err.code), err.status, {
+            code: err.code,
+          })
+        }
         throw new Error(translateEmitInvoiceError((err as Error).message))
       }
     },

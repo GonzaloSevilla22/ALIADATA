@@ -104,6 +104,11 @@ export const queryKeys = {
     all:   () => ["pointsOfSale"] as const,
     lists: () => ["pointsOfSale", "list"] as const,
   },
+  // factura-a-b-responsable-inscripto: vista previa de la Factura A o B.
+  invoicePreview: {
+    all:    () => ["invoicePreview"] as const,
+    detail: (salesOrderId: string) => ["invoicePreview", salesOrderId] as const,
+  },
   fiscalDocuments: {
     all:     () => ["fiscalDocuments"] as const,
     pending: () => ["fiscalDocuments", "pending"] as const,

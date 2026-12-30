@@ -44,6 +44,8 @@ export function ClientForm({ onSuccess, initialData }: ClientFormProps) {
   const [taxId,        setTaxId]        = useState(initialData?.taxId        || "")
   const [ivaCondition, setIvaCondition] = useState<IvaCondition | "">(initialData?.ivaCondition || "")
   const [legalName,    setLegalName]    = useState(initialData?.legalName    || "")
+  // factura-a-b-responsable-inscripto: lo exige la Factura A; opcional acá.
+  const [fiscalAddress, setFiscalAddress] = useState(initialData?.fiscalAddress || "")
 
   // Real-time phone validation state
   const hasPhone      = phone.trim().length > 0
@@ -85,6 +87,10 @@ export function ClientForm({ onSuccess, initialData }: ClientFormProps) {
       // cobranzas-vencimientos (D14): el form SIEMPRE lo informa (conoce el
       // valor vigente) — vacio = null = "usa el plazo de la cuenta".
       paymentTermsDays: parsedTerms,
+      // Sólo viaja si cambió: así una lectura que no lo trae nunca lo borra.
+      ...(fiscalAddress.trim() !== (initialData?.fiscalAddress ?? "")
+        ? { fiscalAddress: fiscalAddress.trim() || null }
+        : {}),
     }
 
     try {
@@ -279,6 +285,19 @@ export function ClientForm({ onSuccess, initialData }: ClientFormProps) {
             value={legalName}
             onChange={(e) => setLegalName(e.target.value)}
             placeholder="Ej: ACME S.R.L."
+            className="bg-background border-border text-foreground"
+          />
+        </div>
+
+        <div className="flex flex-col gap-2">
+          <Label htmlFor="client-fiscal-address" className="text-foreground">Domicilio fiscal</Label>
+          <Input
+            id="client-fiscal-address"
+            selectOnFocus
+            maxLength={200}
+            value={fiscalAddress}
+            onChange={(e) => setFiscalAddress(e.target.value)}
+            placeholder="Ej: Av. San Martín 123, Mendoza"
             className="bg-background border-border text-foreground"
           />
         </div>

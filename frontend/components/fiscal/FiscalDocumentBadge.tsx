@@ -23,7 +23,7 @@ import { useEffect, useRef, useState, useId } from "react"
 import { createClient } from "@/lib/supabase/client"
 import { Badge } from "@/components/ui/badge"
 import { AlertTriangle, Ban, Loader2 } from "lucide-react"
-import type { FiscalDocumentStatus } from "@/lib/types"
+import type { ArcaObservation, FiscalDocumentStatus } from "@/lib/types"
 
 // ── Types ─────────────────────────────────────────────────────────────────────
 
@@ -55,6 +55,12 @@ interface FiscalDocumentBadgeProps {
    * contenedor (que pasa una arrow nueva) re-suscribiría el canal.
    */
   onStatusChange?: (status: FiscalDocumentStatus) => void
+  /**
+   * factura-a-b-responsable-inscripto (D16): las observaciones de ARCA llegan
+   * en el mismo UPDATE que autoriza el comprobante. Se entregan antes que el
+   * cambio de estado.
+   */
+  onArcaObservations?: (observations: ArcaObservation[]) => void
 }
 
 // ── Config ────────────────────────────────────────────────────────────────────
@@ -100,6 +106,7 @@ export function FiscalDocumentBadge({
   verbose = false,
   initialFrozen = false,
   onStatusChange,
+  onArcaObservations,
 }: FiscalDocumentBadgeProps) {
   const [status, setStatus] = useState<FiscalDocumentStatus>(initialStatus)
   const [frozen, setFrozen] = useState<boolean>(initialFrozen)
@@ -109,9 +116,11 @@ export function FiscalDocumentBadge({
   // sección "Venta generada" del detalle) compartían el topic y rompían la pantalla.
   const instanceId = useId()
   const onStatusChangeRef = useRef(onStatusChange)
+  const onArcaObservationsRef = useRef(onArcaObservations)
   useEffect(() => {
     onStatusChangeRef.current = onStatusChange
-  }, [onStatusChange])
+    onArcaObservationsRef.current = onArcaObservations
+  }, [onStatusChange, onArcaObservations])
 
   useEffect(() => {
     // Reset cuando el documento cambia (ej. la tabla re-renderiza otra fila)
@@ -137,6 +146,8 @@ export function FiscalDocumentBadge({
           filter: `id=eq.${documentId}`,
         },
         (payload) => {
+          const observed = payload.new?.arca_observaciones as ArcaObservation[] | null | undefined
+          if (Array.isArray(observed)) onArcaObservationsRef.current?.(observed)
           const newStatus = payload.new?.status as FiscalDocumentStatus | undefined
           if (newStatus && newStatus !== status) {
             setStatus(newStatus)

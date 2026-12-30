@@ -54,6 +54,9 @@ const HAND_MADE_CHILD: Product = {
 
 let productsList: Product[] = [PARENT, VARIANT]
 
+// factura-a-b-responsable-inscripto: el formulario lee el perfil fiscal para ofrecer
+// «Alícuota de IVA» sólo a un Responsable Inscripto. Sin perfil, no cambia nada.
+vi.mock("@/hooks/data/use-fiscal-profile", () => ({ useFiscalProfile: () => ({ profile: null }) }))
 vi.mock("@/hooks/useOrgRole", () => ({
   useOrgRole: () => ({ role: "owner", roles: ["owner"], rolesResolved: true, isWriter: true, isLoading: false }),
 }))

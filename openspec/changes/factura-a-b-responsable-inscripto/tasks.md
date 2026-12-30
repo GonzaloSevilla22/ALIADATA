@@ -87,30 +87,30 @@
 
 ## 7. PDF (PR B)
 
-- [ ] 7.1 Red de seguridad: tests de Factura C en verde y sin editar en todo el grupo
-- [ ] 7.2 RED/GREEN `build_invoice_view` para A: netos por línea, IVA por alícuota, receptor completo, leyenda por condición del receptor y por observación 10217, 409 si el desglose no suma
-- [ ] 7.3 RED/GREEN `build_invoice_view` para B: precios finales, bloque de Transparencia Fiscal, «A CONSUMIDOR FINAL»
-- [ ] 7.4 Textos legales como constantes con la norma citada
-- [ ] 7.5 Render y golden nuevos de A y B: una página, 60 líneas, dos alícuotas, A con la leyenda disparada por 10217, con y sin marca, homologación con marca de agua. Mirar las páginas renderizadas
-- [ ] 7.6 QR con `tipoCmp` 1 y 6
+- [x] 7.1 Red de seguridad: tests de Factura C en verde y sin editar en todo el grupo
+- [x] 7.2 RED/GREEN `build_invoice_view` para A: netos por línea, IVA por alícuota, receptor completo, leyenda por condición del receptor y por observación 10217, 409 si el desglose no suma
+- [x] 7.3 RED/GREEN `build_invoice_view` para B: precios finales, bloque de Transparencia Fiscal, «A CONSUMIDOR FINAL»
+- [x] 7.4 Textos legales como constantes con la norma citada
+- [x] 7.5 Render y golden nuevos de A y B: una página, 60 líneas, dos alícuotas, A con la leyenda disparada por 10217, con y sin marca, homologación con marca de agua. Mirar las páginas renderizadas
+- [x] 7.6 QR con `tipoCmp` 1 y 6
 
 ## 8. Pantallas (PR B)
 
-- [ ] 8.1 RED/GREEN hook `useInvoicePreview`: sólo se habilita con emisor RI y diálogo abierto; se invalida al guardar cliente, producto o perfil
-- [ ] 8.2 RED/GREEN `EmitirComprobanteDialog`: letra y motivo, receptor, importes, avisos, bloqueos con su acción, carga, error, `invoice_plan_changed`
-- [ ] 8.3 RED/GREEN `EmitInvoiceButton`: RI abre siempre el diálogo; monotributista igual que hoy, con test de que no pide la vista previa
-- [ ] 8.4 RED/GREEN formulario de cliente desde el bloqueo, con vuelta a la vista previa recalculada
-- [ ] 8.5 RED/GREEN «Domicilio fiscal» en el cliente; «Alícuota de IVA» en producto simple, padre y variante, sólo RI
-- [ ] 8.6 RED/GREEN sección «IVA y Factura A» en `/configuracion/fiscal`, sólo RI
-- [ ] 8.7 Mensajes de `translateEmitInvoiceError` para los códigos nuevos; retirar «Facturación A/B no disponible aún» y mostrar el cierre de producción mientras dure
-- [ ] 8.8 RED/GREEN observaciones: textos por código en `lib/fiscal-comprobante.ts`; alerta de 10234 y avisos en `FiscalInvoiceSummary` y en el resultado de la emisión, también cuando la autorización llega por Realtime; nada nuevo en Factura C; bloqueo explicado en «IVA y Factura A»
-- [ ] 8.9 Verificación visual con el arnés `facturar-venta` y Playwright: desktop 1280 y mobile 375, claro y oscuro, para A, B, bloqueada, dos alícuotas, autorizada con 10234 y con un aviso, cargando y error; más los tres formularios. Teclado, foco y contraste AA
-- [ ] 8.10 Recorrer las cinco entradas: `/ventas`, `/ventas/ordenes`, POS, presupuesto → venta, remito → venta
+- [x] 8.1 RED/GREEN hook `useInvoicePreview`: sólo se habilita con emisor RI y diálogo abierto; se invalida al guardar cliente, producto o perfil
+- [x] 8.2 RED/GREEN `EmitirComprobanteDialog`: letra y motivo, receptor, importes, avisos, bloqueos con su acción, carga, error, `invoice_plan_changed`
+- [x] 8.3 RED/GREEN `EmitInvoiceButton`: RI abre siempre el diálogo; monotributista igual que hoy, con test de que no pide la vista previa
+- [x] 8.4 RED/GREEN formulario de cliente desde el bloqueo, con vuelta a la vista previa recalculada
+- [x] 8.5 RED/GREEN «Domicilio fiscal» en el cliente; «Alícuota de IVA» en producto simple, padre y variante, sólo RI
+- [x] 8.6 RED/GREEN sección «IVA y Factura A» en `/configuracion/fiscal`, sólo RI
+- [x] 8.7 Mensajes de `translateEmitInvoiceError` para los códigos nuevos; retirar «Facturación A/B no disponible aún» y mostrar el cierre de producción mientras dure
+- [x] 8.8 RED/GREEN observaciones: textos por código en `lib/fiscal-comprobante.ts`; alerta de 10234 y avisos en `FiscalInvoiceSummary` y en el resultado de la emisión, también cuando la autorización llega por Realtime; nada nuevo en Factura C; bloqueo explicado en «IVA y Factura A»
+- [x] 8.9 Verificación visual con el arnés `facturar-venta` y Playwright: desktop 1280 y mobile 375, claro y oscuro, para A, B, bloqueada, dos alícuotas, autorizada con 10234 y con un aviso, cargando y error; más los tres formularios. Teclado, foco y contraste AA
+- [x] 8.10 Recorrer las cinco entradas: `/ventas`, `/ventas/ordenes`, POS, presupuesto → venta, remito → venta
 
 ## 9. Cierre del PR B
 
-- [ ] 9.1 Suites completas, `tsc` sin errores nuevos, `openspec validate --strict`
-- [ ] 9.2 `docs/pendientes-manuales-po.md`: sección nueva con los pasos de homologación (grupo 10) y la primera emisión real
+- [x] 9.1 Suites completas, `tsc` sin errores nuevos, `openspec validate --strict`
+- [x] 9.2 `docs/pendientes-manuales-po.md`: sección nueva con los pasos de homologación (grupo 10) y la primera emisión real
 - [ ] 9.3 PR, CI en verde, merge y verificación del despliegue
 
 ## 10. Homologación

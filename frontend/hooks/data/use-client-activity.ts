@@ -34,6 +34,7 @@ interface ClientActivityApiRow {
   tax_id?: string | null
   iva_condition?: string | null
   legal_name?: string | null
+  fiscal_address?: string | null
   created_at: string
   purchase_count: number | string
   purchase_count_90d: number | string
@@ -61,6 +62,7 @@ export interface ClientActivity {
   taxId?: string
   ivaCondition?: string
   legalName?: string
+  fiscalAddress?: string
   purchaseCount: number
   purchaseCount90d: number
   totalSpent: number
@@ -127,6 +129,7 @@ function mapClientActivity(r: ClientActivityApiRow): ClientActivity {
     taxId:                  r.tax_id        || undefined,
     ivaCondition:           r.iva_condition || undefined,
     legalName:              r.legal_name    || undefined,
+    fiscalAddress:          r.fiscal_address || undefined,
     purchaseCount:          toNumber(r.purchase_count),
     purchaseCount90d:       toNumber(r.purchase_count_90d),
     totalSpent:             toNumber(r.total_spent),

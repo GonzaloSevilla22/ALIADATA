@@ -13,7 +13,7 @@
  * mockear media app.
  */
 
-import { isFiscalDocumentStatus, type SaleFiscalState } from "@/lib/types"
+import { isFiscalDocumentStatus, type ArcaObservation, type SaleFiscalState } from "@/lib/types"
 
 /**
  * Número de punto de venta con el formato de ARCA (4 dígitos: 3 → "0003").
@@ -52,6 +52,7 @@ export interface FiscalReadModelRow {
   fiscal_cae?: string | null
   fiscal_cae_due_date?: string | null
   fiscal_comprobante_type?: string | null
+  fiscal_observaciones?: ArcaObservation[] | null
 }
 
 /**
@@ -75,6 +76,7 @@ export function mapFiscalState(row: FiscalReadModelRow): SaleFiscalState | null 
     cae:             row.fiscal_cae ?? null,
     caeDueDate:      row.fiscal_cae_due_date ? row.fiscal_cae_due_date.slice(0, 10) : null,
     comprobanteType: row.fiscal_comprobante_type ?? null,
+    ...(row.fiscal_observaciones?.length ? { observations: row.fiscal_observaciones } : {}),
   }
 }
 
@@ -127,3 +129,41 @@ export function hasPrintableInvoice(fiscal?: SaleFiscalState | null): fiscal is 
   return !!fiscal && fiscal.status === "authorized" && !fiscal.frozen
 }
 
+
+// ── factura-a-b-responsable-inscripto (D16): observaciones de ARCA ────────────
+
+/** La habilitación del emisor está pendiente: la A emitida se anula y no salen más. */
+export const ARCA_HABILITATION_PENDING_CODE = 10234
+
+const ARCA_OBSERVATION_TEXTS: Record<number, string> = {
+  [ARCA_HABILITATION_PENDING_CODE]:
+    "ARCA autorizó esta Factura A pero indica que tu habilitación de comprobantes está pendiente: " +
+    "hay que anularla con una nota de crédito desde ARCA.",
+  10217: "ARCA informa que el receptor es monotributista: la factura impresa incluye la leyenda sobre el crédito fiscal.",
+  10063: "ARCA avisa que el receptor de una Factura A tiene que estar activo en IVA o en el monotributo. Revisá sus datos.",
+  10188: "ARCA avisa que a esta operación le correspondía una Factura de Crédito Electrónica MiPyME.",
+}
+
+export interface FiscalNotice {
+  code: number
+  severity: "alert" | "warning"
+  text: string
+}
+
+/**
+ * Los textos a mostrar, con la alerta primero. Sólo en Factura A y B: en una C
+ * no aparece nada nuevo, aunque ARCA haya observado algo.
+ */
+export function fiscalNotices(
+  comprobanteType: string | null | undefined,
+  observations: readonly ArcaObservation[] | null | undefined,
+): FiscalNotice[] {
+  if (comprobanteType !== "factura_a" && comprobanteType !== "factura_b") return []
+  return (observations ?? [])
+    .map(({ code, message }): FiscalNotice => ({
+      code,
+      severity: code === ARCA_HABILITATION_PENDING_CODE ? "alert" : "warning",
+      text: ARCA_OBSERVATION_TEXTS[code] ?? `ARCA observó (código ${code}): ${message}`,
+    }))
+    .sort((a, b) => Number(b.severity === "alert") - Number(a.severity === "alert"))
+}

@@ -22,6 +22,9 @@ let productsList: Product[] = []
 const KG: UnitOfMeasure = { id: "u-kg", name: "Kilogramo", symbol: "kg", type: "weight", factor: 1, isSystem: true }
 const UN: UnitOfMeasure = { id: "u-un", name: "Unidad", symbol: "u", type: "unit", factor: 1, isSystem: true }
 
+// factura-a-b-responsable-inscripto: el formulario lee el perfil fiscal para ofrecer
+// «Alícuota de IVA» sólo a un Responsable Inscripto. Sin perfil, no cambia nada.
+vi.mock("@/hooks/data/use-fiscal-profile", () => ({ useFiscalProfile: () => ({ profile: null }) }))
 vi.mock("@/hooks/useOrgRole", () => ({
   useOrgRole: () => ({ role: currentRoles[0], roles: currentRoles, rolesResolved: true, isWriter: true, isLoading: false }),
 }))

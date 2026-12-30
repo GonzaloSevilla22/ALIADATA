@@ -1,0 +1,126 @@
+# rojo del campo derivado factura_a_habilitacion_pendiente (integración)
+FAILED tests/test_factura_ab_integration.py::test_profile_reports_the_10234_block_until_the_mode_is_confirmed_again - KeyError: 'factura_a_habilitacion_pendiente'
+# rojo del grupo 8 (frontend), antes de implementar
+     × la 10234 es una alerta: hay que anular con nota de crédito desde ARCA
+     × la 10217 es un aviso con texto propio
+     × la 10063 es un aviso con texto propio
+     × la 10188 es un aviso con texto propio
+     × otro código se muestra con el mensaje de ARCA
+     × la alerta va primero
+     × en factura_c no muestra nada
+     × en nota_credito_b no muestra nada
+     × en null no muestra nada
+     × en undefined no muestra nada
+     × sin observaciones (null) no muestra nada
+     × sin observaciones (undefined) no muestra nada
+     × sin observaciones (undefined) no muestra nada
+     × las lleva cuando existen
+     × invoice_plan_changed
+     × invoice_data_incomplete
+     × ri_production_not_enabled
+     × invoice_a_mode_missing
+     × invoice_a_mode_unsupported
+     × invoice_a_habilitation_pending
+     × invalid_comprobante_for_issuer
+     × receptor_invalid_for_type
+     × iva_breakdown_invalid
+     × el error de la mutación conserva el code
+     × la 10234 es una alerta con enlace a la configuración fiscal
+     × 10063 y 10188 quedan como avisos persistentes, sin alerta
+     × se ve en el alta, admite hasta 200 caracteres y viaja al crear
+     × muestra el guardado y no lo reenvía si no se toca
+     × vaciarlo lo borra (null)
+     × la página la muestra sólo a un Responsable Inscripto
+     × sin modalidad declarada avisa que la A está frenada y no preselecciona ninguna
+     × declarar «Sin leyenda» y guardar manda modalidad y alícuota
+     × sin elegir modalidad sólo manda la alícuota
+     × con otra modalidad avisa que la app todavía no la emite
+     × bloqueada por la 10234: lo explica y permite confirmar la misma modalidad
+     × un error al guardar se muestra
+     × aparece en el producto simple
+     × aparece en el producto padre
+     × aparece en el producto variante
+     × elegir 10,5 % la manda al guardar
+     × editar otra cosa no la toca
+     × volver a «Usar la de la cuenta» la borra
+     × ofrece 10,5, 21 y 27, y conserva una cargada por API
+     × con un solo punto de venta igual abre el diálogo y no emite hasta confirmar
+     × el foco va al título
+     × Factura B sin cliente: consumidor final, avisos y varias alícuotas
+     × muestra el estado de carga y no deja emitir
+     × con un error muestra el motivo y permite reintentar
+     × en producción cerrada muestra el mensaje del cierre, sin error crudo ni reintento
+     × ya no muestra «Facturación A/B no disponible aún»
+     × de configuración: enlace a la configuración fiscal y emitir deshabilitado
+     × sin cliente: explica que hay que asignarlo editando la venta
+     × sin letra decidida no promete ninguna
+     × del cliente: se completa en el formulario encima y la vista previa se recalcula
+     × invoice_plan_changed: el diálogo queda abierto, recalcula y avisa
+     × invoice_data_incomplete: el diálogo queda abierto, recalcula y avisa
+     × otro rechazo cierra, avisa y devuelve la fila a su estado inicial
+     × si la venta cambió antes de la vista previa, cerrar avisa al contenedor
+     × cuando la autorización llega en vivo con la 10234 muestra la alerta
+ FAIL  __tests__/hooks/use-invoice-preview.test.tsx [ __tests__/hooks/use-invoice-preview.test.tsx ]
+ FAIL  __tests__/lib/iva.test.ts [ __tests__/lib/iva.test.ts ]
+⎯⎯⎯⎯⎯⎯ Failed Tests 59 ⎯⎯⎯⎯⎯⎯⎯
+ FAIL  __tests__/hooks/use-emit-invoice-errors.test.ts > translateEmitInvoiceError — códigos de Factura A y B > invoice_plan_changed
+ FAIL  __tests__/hooks/use-emit-invoice-errors.test.ts > translateEmitInvoiceError — códigos de Factura A y B > invoice_data_incomplete
+ FAIL  __tests__/hooks/use-emit-invoice-errors.test.ts > translateEmitInvoiceError — códigos de Factura A y B > ri_production_not_enabled
+ FAIL  __tests__/hooks/use-emit-invoice-errors.test.ts > translateEmitInvoiceError — códigos de Factura A y B > invoice_a_mode_missing
+ FAIL  __tests__/hooks/use-emit-invoice-errors.test.ts > translateEmitInvoiceError — códigos de Factura A y B > invoice_a_mode_unsupported
+ FAIL  __tests__/hooks/use-emit-invoice-errors.test.ts > translateEmitInvoiceError — códigos de Factura A y B > invoice_a_habilitation_pending
+ FAIL  __tests__/hooks/use-emit-invoice-errors.test.ts > translateEmitInvoiceError — códigos de Factura A y B > invalid_comprobante_for_issuer
+ FAIL  __tests__/hooks/use-emit-invoice-errors.test.ts > translateEmitInvoiceError — códigos de Factura A y B > receptor_invalid_for_type
+ FAIL  __tests__/hooks/use-emit-invoice-errors.test.ts > translateEmitInvoiceError — códigos de Factura A y B > iva_breakdown_invalid
+ FAIL  __tests__/hooks/use-emit-invoice-errors.test.ts > translateEmitInvoiceError — códigos de Factura A y B > el error de la mutación conserva el code
+ FAIL  __tests__/lib/fiscal-observations.test.ts > fiscalNotices > la 10234 es una alerta: hay que anular con nota de crédito desde ARCA
+ FAIL  __tests__/lib/fiscal-observations.test.ts > fiscalNotices > la 10217 es un aviso con texto propio
+ FAIL  __tests__/lib/fiscal-observations.test.ts > fiscalNotices > la 10063 es un aviso con texto propio
+ FAIL  __tests__/lib/fiscal-observations.test.ts > fiscalNotices > la 10188 es un aviso con texto propio
+ FAIL  __tests__/lib/fiscal-observations.test.ts > fiscalNotices > otro código se muestra con el mensaje de ARCA
+ FAIL  __tests__/lib/fiscal-observations.test.ts > fiscalNotices > la alerta va primero
+ FAIL  __tests__/lib/fiscal-observations.test.ts > fiscalNotices > en factura_c no muestra nada
+ FAIL  __tests__/lib/fiscal-observations.test.ts > fiscalNotices > en nota_credito_b no muestra nada
+ FAIL  __tests__/lib/fiscal-observations.test.ts > fiscalNotices > en null no muestra nada
+ FAIL  __tests__/lib/fiscal-observations.test.ts > fiscalNotices > en undefined no muestra nada
+ FAIL  __tests__/lib/fiscal-observations.test.ts > fiscalNotices > sin observaciones (null) no muestra nada
+ FAIL  __tests__/lib/fiscal-observations.test.ts > fiscalNotices > sin observaciones (undefined) no muestra nada
+ FAIL  __tests__/lib/fiscal-observations.test.ts > fiscalNotices > sin observaciones (undefined) no muestra nada
+ FAIL  __tests__/lib/fiscal-observations.test.ts > mapFiscalState — observaciones > las lleva cuando existen
+ FAIL  __tests__/components/client-form-fiscal-address.test.tsx > ClientForm — Domicilio fiscal > se ve en el alta, admite hasta 200 caracteres y viaja al crear
+ FAIL  __tests__/components/client-form-fiscal-address.test.tsx > ClientForm — Domicilio fiscal > muestra el guardado y no lo reenvía si no se toca
+ FAIL  __tests__/components/client-form-fiscal-address.test.tsx > ClientForm — Domicilio fiscal > vaciarlo lo borra (null)
+ FAIL  __tests__/components/emit-invoice-button-ri.test.tsx > Responsable Inscripto — vista previa antes de emitir > con un solo punto de venta igual abre el diálogo y no emite hasta confirmar
+ FAIL  __tests__/components/emit-invoice-button-ri.test.tsx > Responsable Inscripto — vista previa antes de emitir > el foco va al título
+ FAIL  __tests__/components/emit-invoice-button-ri.test.tsx > Responsable Inscripto — vista previa antes de emitir > Factura B sin cliente: consumidor final, avisos y varias alícuotas
+ FAIL  __tests__/components/emit-invoice-button-ri.test.tsx > Responsable Inscripto — vista previa antes de emitir > muestra el estado de carga y no deja emitir
+ FAIL  __tests__/components/emit-invoice-button-ri.test.tsx > Responsable Inscripto — vista previa antes de emitir > con un error muestra el motivo y permite reintentar
+ FAIL  __tests__/components/emit-invoice-button-ri.test.tsx > Responsable Inscripto — vista previa antes de emitir > en producción cerrada muestra el mensaje del cierre, sin error crudo ni reintento
+ FAIL  __tests__/components/emit-invoice-button-ri.test.tsx > Responsable Inscripto — vista previa antes de emitir > ya no muestra «Facturación A/B no disponible aún»
+ FAIL  __tests__/components/emit-invoice-button-ri.test.tsx > bloqueos > de configuración: enlace a la configuración fiscal y emitir deshabilitado
+ FAIL  __tests__/components/emit-invoice-button-ri.test.tsx > bloqueos > sin cliente: explica que hay que asignarlo editando la venta
+ FAIL  __tests__/components/emit-invoice-button-ri.test.tsx > bloqueos > sin letra decidida no promete ninguna
+ FAIL  __tests__/components/emit-invoice-button-ri.test.tsx > bloqueos > del cliente: se completa en el formulario encima y la vista previa se recalcula
+ FAIL  __tests__/components/emit-invoice-button-ri.test.tsx > rechazos al emitir > invoice_plan_changed: el diálogo queda abierto, recalcula y avisa
+ FAIL  __tests__/components/emit-invoice-button-ri.test.tsx > rechazos al emitir > invoice_data_incomplete: el diálogo queda abierto, recalcula y avisa
+ FAIL  __tests__/components/emit-invoice-button-ri.test.tsx > rechazos al emitir > otro rechazo cierra, avisa y devuelve la fila a su estado inicial
+ FAIL  __tests__/components/emit-invoice-button-ri.test.tsx > rechazos al emitir > si la venta cambió antes de la vista previa, cerrar avisa al contenedor
+ FAIL  __tests__/components/emit-invoice-button-ri.test.tsx > observaciones de ARCA en el resultado de la emisión > cuando la autorización llega en vivo con la 10234 muestra la alerta
+ FAIL  __tests__/components/fiscal-invoice-summary-observaciones.test.tsx > FiscalInvoiceSummary — observaciones > la 10234 es una alerta con enlace a la configuración fiscal
+ FAIL  __tests__/components/fiscal-invoice-summary-observaciones.test.tsx > FiscalInvoiceSummary — observaciones > 10063 y 10188 quedan como avisos persistentes, sin alerta
+ FAIL  __tests__/components/fiscal-iva-settings.test.tsx > IVA y Factura A > la página la muestra sólo a un Responsable Inscripto
+ FAIL  __tests__/components/fiscal-iva-settings.test.tsx > IVA y Factura A > sin modalidad declarada avisa que la A está frenada y no preselecciona ninguna
+ FAIL  __tests__/components/fiscal-iva-settings.test.tsx > IVA y Factura A > declarar «Sin leyenda» y guardar manda modalidad y alícuota
+ FAIL  __tests__/components/fiscal-iva-settings.test.tsx > IVA y Factura A > sin elegir modalidad sólo manda la alícuota
+ FAIL  __tests__/components/fiscal-iva-settings.test.tsx > IVA y Factura A > con otra modalidad avisa que la app todavía no la emite
+ FAIL  __tests__/components/fiscal-iva-settings.test.tsx > IVA y Factura A > bloqueada por la 10234: lo explica y permite confirmar la misma modalidad
+ FAIL  __tests__/components/fiscal-iva-settings.test.tsx > IVA y Factura A > un error al guardar se muestra
+ FAIL  __tests__/components/product-form-iva-rate.test.tsx > Alícuota de IVA del producto > aparece en el producto simple
+ FAIL  __tests__/components/product-form-iva-rate.test.tsx > Alícuota de IVA del producto > aparece en el producto padre
+ FAIL  __tests__/components/product-form-iva-rate.test.tsx > Alícuota de IVA del producto > aparece en el producto variante
+ FAIL  __tests__/components/product-form-iva-rate.test.tsx > Alícuota de IVA del producto > elegir 10,5 % la manda al guardar
+ FAIL  __tests__/components/product-form-iva-rate.test.tsx > Alícuota de IVA del producto > editar otra cosa no la toca
+ FAIL  __tests__/components/product-form-iva-rate.test.tsx > Alícuota de IVA del producto > volver a «Usar la de la cuenta» la borra
+ FAIL  __tests__/components/product-form-iva-rate.test.tsx > Alícuota de IVA del producto > ofrece 10,5, 21 y 27, y conserva una cargada por API
+ Test Files  9 failed (9)
+      Tests  59 failed | 17 passed (76)

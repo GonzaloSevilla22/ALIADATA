@@ -6,7 +6,13 @@ import { useProducts } from "@/hooks/data/use-products"
 import { ProductCategorySelect } from "@/components/product-categories/ProductCategorySelect"
 import { toast } from "sonner"
 import { isBaseUnitLockedError, productSaveErrorMessage } from "@/lib/product-form-errors"
-import { NO_BASE_UNIT, ProductNameField, ProductUnitField } from "@/components/forms/ProductFormFields"
+import {
+  IvaRateField,
+  NO_BASE_UNIT,
+  ProductNameField,
+  ProductUnitField,
+  useIvaRateField,
+} from "@/components/forms/ProductFormFields"
 import { RelabelUnitDialog } from "@/components/products/RelabelUnitDialog"
 import type { ParentSummary } from "@/components/forms/VariantProductForm"
 import type { Product } from "@/lib/types"
@@ -36,6 +42,8 @@ export function ParentProductForm({ onSuccess, initialData, onCreated }: ParentP
   const [categoryId, setCategoryId] = useState<string | null>(initialData?.categoryId ?? null)
   const [baseUnitId, setBaseUnitId] = useState(initialData?.baseUnitId ?? "")
   const [relabelOpen, setRelabelOpen] = useState(false)
+  // La variante sin alícuota propia hereda ésta (D3).
+  const iva = useIvaRateField(initialData?.ivaRate)
 
   // La unidad es de la FAMILIA: si alguna variante tiene stock el selector libre
   // se reemplaza por «Corregir unidad» (D12). Sin historial conocido en el
@@ -68,6 +76,7 @@ export function ParentProductForm({ onSuccess, initialData, onCreated }: ParentP
       isVariant: false,
       parentId: undefined,
       stockControlType: "variant_only" as const,
+      ...(iva.touched ? { ivaRate: iva.rate } : {}),
     }
 
     try {
@@ -112,6 +121,8 @@ export function ParentProductForm({ onSuccess, initialData, onCreated }: ParentP
       <ProductNameField value={name} onChange={setName} />
 
       <ProductCategorySelect value={categoryId} onChange={setCategoryId} />
+
+      <IvaRateField field={iva} />
 
       <ProductUnitField
         label="Unidad de la familia"

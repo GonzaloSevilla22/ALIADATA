@@ -35,6 +35,7 @@ import {
   FormMessage,
 } from "@/components/ui/form"
 import { Input } from "@/components/ui/input"
+import { Label } from "@/components/ui/label"
 import { Button } from "@/components/ui/button"
 import { Badge } from "@/components/ui/badge"
 import {
@@ -58,6 +59,8 @@ import {
 } from "@/hooks/data/use-points-of-sale"
 import { formatPointOfSaleLabel } from "@/lib/fiscal-point-of-sale"
 import { translateFiscalConfigError } from "@/lib/fiscal-config-errors"
+import { formatIvaRate, ivaRateChoices, normalizeIvaRate } from "@/lib/iva"
+import type { FacturaAModalidad } from "@/hooks/data/use-fiscal-profile"
 import { describeMissingIssuerFields, missingIssuerPrintFields } from "@/lib/fiscal-issuer"
 import { argentinaToday } from "@/lib/date-range"
 import type {
@@ -972,6 +975,155 @@ export function PointsOfSaleSection() {
   )
 }
 
+// ── IvaFacturaASection (factura-a-b-responsable-inscripto, D9/D16) ────────────
+
+const FACTURA_A_LABELS: Record<FacturaAModalidad, string> = {
+  sin_leyenda:        "Sin leyenda",
+  pago_cbu_informada: "Con leyenda «Pago en CBU informada»",
+  sujeta_a_retencion: "«Operación sujeta a retención»",
+}
+
+const RECONFIRM_FACTURA_A = "Ya resolví el trámite: volver a emitir Factura A"
+
+/** Qué le impide hoy emitir una Factura A, o null. */
+function facturaABlock(profile: FiscalProfile): string | null {
+  if (!profile.facturaAModalidad)
+    return "Todavía no podés emitir Factura A: indicá cuál te habilitó ARCA. La Factura B sale igual."
+  if (profile.facturaAModalidad !== "sin_leyenda")
+    return "Tenés habilitada una Factura A que la app todavía no emite. La Factura B sale igual."
+  if (profile.facturaAHabilitacionPendiente)
+    return "ARCA indicó que tu habilitación de comprobantes está pendiente y frenamos las Facturas A nuevas. " +
+      `Resolvé primero el trámite en ARCA y después tocá «${RECONFIRM_FACTURA_A}».`
+  return null
+}
+
+export function IvaFacturaASection() {
+  const { profile } = useFiscalProfile()
+  const upsert = useUpsertFiscalProfile()
+  const [rate, setRate] = useState<string | null>(null)
+  const [modalidad, setModalidad] = useState<FacturaAModalidad | null>(null)
+  const [saveError, setSaveError] = useState<string | null>(null)
+  const [saveOk, setSaveOk] = useState(false)
+  const [sending, setSending] = useState<"save" | "reconfirm" | null>(null)
+
+  if (!profile) return null
+
+  const selectedRate = rate ?? normalizeIvaRate(profile.ivaRateDefault)
+  const selectedModalidad = modalidad ?? profile.facturaAModalidad
+  const block = facturaABlock(profile)
+
+  // Sólo la modalidad que el usuario cambió: mandarla renueva la confirmación en
+  // el servidor, y guardar la alícuota no puede levantar el bloqueo por la 10234.
+  const changedModalidad = modalidad && modalidad !== profile.facturaAModalidad ? modalidad : null
+  const habilitationPending =
+    profile.facturaAModalidad === "sin_leyenda" && profile.facturaAHabilitacionPendiente
+
+  async function submit(
+    action: "save" | "reconfirm",
+    changes: { iva_rate_default?: string; factura_a_modalidad?: FacturaAModalidad },
+  ) {
+    if (!profile) return
+    setSaveError(null)
+    setSaveOk(false)
+    setSending(action)
+    try {
+      await upsert.mutateAsync({
+        cuit: profile.cuit,
+        iva_condition: profile.ivaCondition,
+        ambiente: profile.ambiente,
+        ...changes,
+      })
+      setSaveOk(true)
+    } catch (err: unknown) {
+      setSaveError(err instanceof Error ? err.message : "Error al guardar.")
+    } finally {
+      setSending(null)
+    }
+  }
+
+  const busy = sending !== null || upsert.isPending
+
+  return (
+    <div className="flex flex-col gap-4">
+      {block && (
+        <div role="alert" className="rounded-md border border-warning/25 bg-warning/10 p-3 text-sm text-foreground">
+          <p>{block}</p>
+          {habilitationPending && (
+            <Button
+              type="button"
+              variant="outline"
+              size="sm"
+              className="mt-2 h-auto whitespace-normal py-1.5 text-left"
+              disabled={busy}
+              onClick={() => void submit("reconfirm", { factura_a_modalidad: "sin_leyenda" })}
+            >
+              {sending === "reconfirm" ? "Enviando..." : RECONFIRM_FACTURA_A}
+            </Button>
+          )}
+        </div>
+      )}
+
+      <div className="flex flex-col gap-2">
+        <Label htmlFor="iva-rate-default">Alícuota por defecto</Label>
+        <Select value={selectedRate} onValueChange={(v) => { setRate(v); setSaveOk(false) }}>
+          <SelectTrigger id="iva-rate-default">
+            <SelectValue />
+          </SelectTrigger>
+          <SelectContent>
+            {ivaRateChoices(selectedRate).map((v) => (
+              <SelectItem key={v} value={v}>{formatIvaRate(v)}</SelectItem>
+            ))}
+          </SelectContent>
+        </Select>
+        <p className="text-xs text-muted-foreground">
+          La usan los productos sin alícuota propia y las líneas de servicio. Tus precios se toman con el IVA incluido.
+        </p>
+      </div>
+
+      <div className="flex flex-col gap-2">
+        <Label htmlFor="factura-a-modalidad">Factura A habilitada por ARCA</Label>
+        <Select
+          value={selectedModalidad ?? ""}
+          onValueChange={(v) => { setModalidad(v as FacturaAModalidad); setSaveOk(false) }}
+        >
+          <SelectTrigger id="factura-a-modalidad">
+            <SelectValue placeholder="Elegí una opción" />
+          </SelectTrigger>
+          <SelectContent>
+            {(Object.keys(FACTURA_A_LABELS) as FacturaAModalidad[]).map((v) => (
+              <SelectItem key={v} value={v}>{FACTURA_A_LABELS[v]}</SelectItem>
+            ))}
+          </SelectContent>
+        </Select>
+        <p className="text-xs text-muted-foreground">
+          La ves en ARCA, en el trámite de habilitación de comprobantes. Hoy sólo se emite la Factura A sin leyenda.
+        </p>
+      </div>
+
+      {saveError && (
+        <Alert variant="destructive">
+          <AlertDescription>{saveError}</AlertDescription>
+        </Alert>
+      )}
+      {saveOk && <p role="status" className="text-sm text-success">Guardado.</p>}
+
+      <Button
+        type="button"
+        className="self-start"
+        disabled={busy}
+        onClick={() =>
+          void submit("save", {
+            iva_rate_default: selectedRate,
+            ...(changedModalidad ? { factura_a_modalidad: changedModalidad } : {}),
+          })
+        }
+      >
+        {sending === "save" ? "Guardando..." : "Guardar IVA y Factura A"}
+      </Button>
+    </div>
+  )
+}
+
 // ── FiscalSettings (contenido reutilizable) ────────────────────────────────────
 
 export function FiscalSettings() {
@@ -1004,6 +1156,19 @@ export function FiscalSettings() {
           <FiscalProfileForm />
         </CardContent>
       </Card>
+
+      {/* factura-a-b-responsable-inscripto: sólo para Responsables Inscriptos */}
+      {profile?.ivaCondition === "responsable_inscripto" && (
+        <Card>
+          <CardHeader>
+            <CardTitle className="text-base">IVA y Factura A</CardTitle>
+            <CardDescription>Con qué alícuota se factura y qué Factura A podés emitir.</CardDescription>
+          </CardHeader>
+          <CardContent>
+            <IvaFacturaASection />
+          </CardContent>
+        </Card>
+      )}
 
       {/* factura-fiscal-imprimible (D7): datos del emisor para la factura impresa */}
       <Card>

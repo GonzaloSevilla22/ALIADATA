@@ -43,7 +43,7 @@ El sistema SHALL emitir Factura A sólo si el perfil declara `factura_a_modalida
 
 ### Requirement: Sección de IVA y Factura A en la configuración fiscal
 
-`/configuracion/fiscal` SHALL mostrar a los emisores Responsables Inscriptos una sección «IVA y Factura A» con la alícuota por defecto y la modalidad de Factura A, indicando dónde consultarla en ARCA y que hoy sólo se emite la Factura A sin leyenda. Con otra condición NOT SHALL mostrarla. SHALL usar los componentes y tokens del resto de la página y funcionar en desktop y mobile, en tema claro y oscuro.
+`/configuracion/fiscal` SHALL mostrar a los emisores Responsables Inscriptos una sección «IVA y Factura A» con la alícuota por defecto y la modalidad de Factura A, indicando dónde consultarla en ARCA y que hoy sólo se emite la Factura A sin leyenda. Al guardar la sección, la modalidad SHALL enviarse sólo si el usuario la cambió; con una habilitación pendiente, la confirmación de la modalidad vigente SHALL ser una acción propia. Con otra condición NOT SHALL mostrarla. SHALL usar los componentes y tokens del resto de la página y funcionar en desktop y mobile, en tema claro y oscuro.
 
 #### Scenario: Declarar la modalidad
 
@@ -60,4 +60,10 @@ El sistema SHALL emitir Factura A sólo si el perfil declara `factura_a_modalida
 
 - **GIVEN** una cuenta RI bloqueada por la observación 10234
 - **WHEN** el owner abre la página
-- **THEN** la sección explica el bloqueo, indica resolver primero el trámite en ARCA y permite volver a confirmar la modalidad
+- **THEN** la sección explica el bloqueo, indica resolver primero el trámite en ARCA y ofrece una acción propia («Ya resolví el trámite: volver a emitir Factura A») que confirma la modalidad vigente
+
+#### Scenario: Cambiar sólo la alícuota no levanta el bloqueo
+
+- **GIVEN** una cuenta RI bloqueada por la observación 10234
+- **WHEN** el owner cambia la alícuota por defecto y guarda la sección
+- **THEN** se persiste la alícuota sin enviar la modalidad, `factura_a_confirmada_at` no cambia y el bloqueo sigue
