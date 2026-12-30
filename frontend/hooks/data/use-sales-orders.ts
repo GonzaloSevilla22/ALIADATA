@@ -139,7 +139,7 @@ export function translateEmitInvoiceError(message: string): string {
     return "Esta venta se borró: no hay nada que facturar. Actualizá la lista."
   if (message.includes("order_not_confirmed"))
     return "La venta debe estar confirmada para emitir un comprobante."
-  if (message.includes("ri_not_supported") || message.includes("ri_not_supported"))
+  if (message.includes("ri_not_supported") || message.includes("ri_production_not_enabled"))
     return "La facturación A/B para Responsables Inscriptos aún no está disponible."
   if (message.includes("fiscal_profile_not_found"))
     return "No hay perfil fiscal configurado. Configuralo en Ajustes > Fiscal."
