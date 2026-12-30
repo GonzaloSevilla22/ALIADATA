@@ -373,8 +373,8 @@ BEGIN
     ('A a RI',              'h.ri',   'factura_a', 80, '30444444447', 'responsable_inscripto', 'RI Gate SA', 'Calle Gate 123, Mendoza'),
     ('A a monotributista',  'h.mono', 'factura_a', 80, '20555555552', 'monotributista',        'Mono Gate',  'Calle Gate 123, Mendoza'),
     ('B consumidor final',  'h.cf',   'factura_b', 99, '0',           'consumidor_final',      NULL,         NULL),
-    ('B con DNI',           'h.dni',  'factura_b', 96, '30123456',    'consumidor_final',      NULL,         NULL),
-    ('B exento con CUIT',   'h.exe',  'factura_b', 80, '30666666665', 'exento',                NULL,         NULL),
+    ('B con DNI',           'h.dni',  'factura_b', 96, '30123456',    'consumidor_final',      'DNI Gate',   NULL),
+    ('B exento con CUIT',   'h.exe',  'factura_b', 80, '30666666665', 'exento',                'Exe Gate',   NULL),
     ('B cliente sin datos', 'h.nada', 'factura_b', 99, '0',           NULL,                    NULL,         NULL),
     ('B sin cliente',       NULL,     'factura_b', 99, '0',           NULL,                    NULL,         NULL)
   ) AS t(label, client, tipo, doc_tipo, doc_nro, cond, legal, address)
@@ -509,6 +509,9 @@ BEGIN
   v_o := pg_temp.sale('h', NULL, pg_temp.line('h.p21', 0.02));
   PERFORM pg_temp.blocked('(5) IVA redondea a cero', 'h', v_o, ARRAY['iva_rounds_to_zero']);
 
+  -- La base ya impide subtotales negativos (CHECK); se retira dentro de esta
+  -- transacción para ejercitar el control del plan como defensa.
+  ALTER TABLE public.sales_order_items DROP CONSTRAINT sales_order_items_subtotal_check;
   v_o := pg_temp.sale('h', NULL, pg_temp.line('h.p21', 110), pg_temp.line('h.p105', 10));
   UPDATE public.sales_order_items SET subtotal = -10 WHERE sales_order_id = v_o AND product_id = pg_temp.id('h.p105');
   UPDATE public.sales_order_items SET subtotal = 130 WHERE sales_order_id = v_o AND product_id = pg_temp.id('h.p21');
@@ -674,11 +677,14 @@ BEGIN
     'P0409', 'already_invoiced');
 
   -- Avisos.
-  v_plan := public.rpc_preview_sale_invoice(pg_temp.sale('h', NULL, pg_temp.line('h.padre', 10), pg_temp.line(NULL, 10)));
+  -- La orden se arma antes: una función STABLE no ve lo que escribe su propio argumento.
+  v_o := pg_temp.sale('h', NULL, pg_temp.line('h.padre', 10), pg_temp.line(NULL, 10));
+  v_plan := public.rpc_preview_sale_invoice(v_o);
   PERFORM pg_temp.eq('(8) avisos de venta sin cliente',
     (SELECT string_agg(w->>'code', ',' ORDER BY w->>'code') FROM jsonb_array_elements(v_plan->'warnings') w),
     'consumer_final_without_data,default_iva_rate_used');
-  v_plan := public.rpc_preview_sale_invoice(pg_temp.sale('h', 'h.mono', pg_temp.line('h.p21', 121)));
+  v_o := pg_temp.sale('h', 'h.mono', pg_temp.line('h.p21', 121));
+  v_plan := public.rpc_preview_sale_invoice(v_o);
   PERFORM pg_temp.eq('(8) aviso de razón social',
     (SELECT string_agg(w->>'code', ',') FROM jsonb_array_elements(v_plan->'warnings') w), 'legal_name_missing_uses_name');
   RAISE NOTICE 'PASS (8): vista previa igual a lo emitido, sin escrituras, por cuenta, y lo confirmado se comprueba.';

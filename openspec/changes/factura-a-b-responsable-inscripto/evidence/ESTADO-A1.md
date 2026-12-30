@@ -5,9 +5,11 @@ Rama: `opsx/factura-a-b-responsable-inscripto-apply-a1` (desde `origin/main` 371
 ## Hecho
 - 1.1-1.7: proposal actualizado, número de migración libre (`20261098000001`), md5/ACL/COMMENT de prod = local (ver `linea-base.md`), llamadores, conteos, pines de firma, red de seguridad en verde.
 - 1.8 y grupo 2: gate `test_factura_ab_responsable_inscripto.sql` en rojo (`gate-rojo.log`) y fixture `backend/tests/fixtures/factura_c_reference.json`.
+- 3.1-3.10, 3.12: migración `20261098000001` en verde (`gate-verde.log`), `db reset` limpio (345), rollback probado ida y vuelta (md5/ACL/COMMENT y vista iguales a prod).
+- Mensaje del token nuevo en el frontend (test en rojo y en verde).
 
 ## Pendiente
-- Migración, rollback, CI (grupo 3) · mensaje del frontend · PR.
+- Cableado de CI y gates ajustados · mutaciones (3.11) · PR.
 
 ## Próximo paso
-Escribir `supabase/migrations/20261098000001_factura_ab_responsable_inscripto.sql` hasta dejar el gate en verde.
+Cablear en KPI_Validation.yml y ajustar los pines de firma.
