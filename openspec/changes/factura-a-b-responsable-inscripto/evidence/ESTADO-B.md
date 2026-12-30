@@ -9,6 +9,14 @@ Rama: `opsx/factura-a-b-responsable-inscripto-apply-b` (desde `origin/main` 5510
 - 9.1: backend hermético 5007 passed, 1 skipped, 7 fallos preexistentes de `test_invoice_pdf.py`, cobertura 96 % (informe de términos); integración 183 passed; frontend 7887 passed en la corrida completa, con un archivo que no cargaba (`ProductosPage-padre-variantes`), corregido y corrido aparte (9 passed); `tsc` con 8 errores, todos en archivos no tocados; `openspec validate --strict` válido.
 - 9.2: pasos de homologación y primera emisión real en §15 de `docs/pendientes-manuales-po.md`.
 
+## Revisión del PR #718
+- Gate de referencias de `validate-kpis`: `pg_catalog.jsonb_array_elements` en el derivado del perfil (reproducido en rojo y en verde en local).
+- «Guardar IVA y Factura A» manda la modalidad sólo si cambió; con la 10234 la confirmación es un botón propio. Spec `fiscal-profile` actualizada y las 4 capturas de configuración rehechas.
+- Texto «que la app todavía no emite».
+- Test de integración del PDF de A y B con filas reales (pasó a la primera; no vacuo: sin `item_id` la A da 409).
+- Notas de implementación de B en `design.md`; el POS en la spec `fiscal-invoice-preview`.
+- Rojos en `revision-b-rojo.log`.
+
 ## Pendiente
 - 9.3 (CI, merge y verificación del despliegue): no es de esta corrida.
 

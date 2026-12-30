@@ -354,6 +354,14 @@ Otro código se guarda igual y se muestra con el mensaje de ARCA.
 - **Si falla la persistencia de un aprobado observado**, los códigos quedan en el detalle del congelamiento.
 - El listado de ventas y el de órdenes devuelven `fiscal_observaciones` para cualquier tipo; mostrarlas sólo en A y B es de la interfaz.
 
+### Notas de implementación de B
+
+- **Campo derivado `factura_a_habilitacion_pendiente`.** La spec `fiscal-profile` pide que `/configuracion/fiscal` explique el bloqueo por la 10234 y ningún endpoint lo informaba. `GET /fiscal/profile` lo calcula al leer, con el mismo predicado de `_fiscal_invoice_a_block` (interna, sin `EXECUTE` para el backend). Quien bloquea sigue siendo la base; un test de integración compara los dos. La respuesta del upsert trae `false` y la pantalla vuelve a leer el perfil.
+- **`RiInvoiceDialog` es un componente aparte.** La tarea 8.2 nombra `EmitirComprobanteDialog`: ése quedó como el diálogo del monotributista, para no tocar su flujo, y sólo comparte el aviso de delegación (`DelegationNotice`).
+- **409 `invoice_receptor_incomplete` en el PDF.** Una Factura A sin razón social o domicilio congelados no se imprime (RG 1415). Sólo se llega por la llamada directa a la base, el residuo anotado en la tarea 11.0b.
+- **El POS no tiene botón propio.** Enlaza a `/ventas/ordenes`, y desde ahí se facturan sus ventas. El panel «Venta registrada» (`SaleCheckoutSuccess`) lo usan las conversiones de presupuesto y de remito.
+- **Guardar la sección «IVA y Factura A» no confirma la modalidad.** La modalidad viaja sólo si el usuario la cambió. Mandarla siempre renovaba `factura_a_confirmada_at` al cambiar la alícuota y levantaba el bloqueo por la 10234 sin querer. Con la habilitación pendiente, la confirmación es un botón propio. El servidor no cambió: confirma cuando le llega una modalidad.
+
 ## Risks / Trade-offs
 
 | Riesgo | Mitigación |

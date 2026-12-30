@@ -7,3 +7,10 @@
 ⎯⎯⎯⎯⎯⎯⎯ Failed Tests 5 ⎯⎯⎯⎯⎯⎯⎯
  Test Files  1 failed (1)
       Tests  5 failed | 5 passed (10)
+
+# punto 4: el test del PDF con filas reales pasó a la primera (2 passed). Control de que no es vacuo: sin `soi.id AS item_id` en la consulta:
+FAILED test_factura_ab_integration.py::test_the_pdf_of_an_authorized_document_prints_what_the_database_froze[factura_a] - 409 invoice_lines_mismatch: «El desglose por línea no corresponde al detalle»
+1 failed, 1 passed, 19 deselected
+
+# punto 1: el gate check_backend_table_refs.py, con la función sin calificar:
+backend/repositories/fiscal_profile_repository.py:57: referencia a función desconocida: 'jsonb_array_elements'

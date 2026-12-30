@@ -87,7 +87,7 @@ La emisión SHALL aceptar opcionalmente el tipo y el IVA que el usuario vio. Si 
 
 ### Requirement: Confirmación con vista previa en la interfaz para emisores RI
 
-Con un emisor RI, el botón «Facturar» SHALL abrir siempre un diálogo con la letra que se va a emitir y su motivo, el receptor, el neto, el IVA por alícuota, el total, los avisos y el punto de venta, también cuando hay un solo punto de venta. SHALL comportarse igual en `/ventas`, `/ventas/ordenes`, el POS y las conversiones de presupuesto y de remito. Con bloqueos, la acción de emitir SHALL estar deshabilitada y cada bloqueo SHALL ofrecer cómo resolverlo: el formulario del cliente, que al guardar recalcula la vista previa, o el enlace a `/configuracion/fiscal`. El diálogo SHALL tener estados de carga y de error, foco en su título y funcionar en desktop y mobile, en tema claro y oscuro.
+Con un emisor RI, el botón «Facturar» SHALL abrir siempre un diálogo con la letra que se va a emitir y su motivo, el receptor, el neto, el IVA por alícuota, el total, los avisos y el punto de venta, también cuando hay un solo punto de venta. SHALL comportarse igual en `/ventas`, `/ventas/ordenes` y las conversiones de presupuesto y de remito. El POS no tiene un botón de facturar propio: sus ventas se facturan desde `/ventas/ordenes`. Con bloqueos, la acción de emitir SHALL estar deshabilitada y cada bloqueo SHALL ofrecer cómo resolverlo: el formulario del cliente, que al guardar recalcula la vista previa, o el enlace a `/configuracion/fiscal`. El diálogo SHALL tener estados de carga y de error, foco en su título y funcionar en desktop y mobile, en tema claro y oscuro.
 
 Con un emisor que no es RI, el botón SHALL comportarse exactamente como antes de este change y NOT SHALL pedir la vista previa.
 
