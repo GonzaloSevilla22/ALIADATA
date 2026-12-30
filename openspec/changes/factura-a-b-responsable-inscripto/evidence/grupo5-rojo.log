@@ -1,0 +1,66 @@
+# REPRODUCCIÓN POSTERIOR (no es el rojo original): backend/tests/test_factura_ab_api.py, en su versión final,
+# corrido contra el código de origin/main (bf64765a) después de implementar. El rojo original del grupo 5 fue
+# un error de colección y su log quedó vacío.
+FAILED backend\tests\test_factura_ab_api.py::TestInvoicePreview::test_preview_returns_amounts_as_exact_decimals
+FAILED backend\tests\test_factura_ab_api.py::TestInvoicePreview::test_preview_adds_the_check_digit_blocker_to_the_database_ones
+FAILED backend\tests\test_factura_ab_api.py::TestInvoicePreview::test_preview_requires_identification_from_the_threshold[10000000.0-99-0-True]
+FAILED backend\tests\test_factura_ab_api.py::TestInvoicePreview::test_preview_requires_identification_from_the_threshold[9999999.99-99-0-False]
+FAILED backend\tests\test_factura_ab_api.py::TestInvoicePreview::test_preview_requires_identification_from_the_threshold[10000000.0-96-30111222-False]
+FAILED backend\tests\test_factura_ab_api.py::TestInvoicePreview::test_preview_without_letter_is_returned_as_null
+FAILED backend\tests\test_factura_ab_api.py::TestInvoicePreview::test_preview_database_rejections_keep_their_code[P0404-sales_order_not_found: no-404-sales_order_not_found]
+FAILED backend\tests\test_factura_ab_api.py::TestInvoicePreview::test_preview_database_rejections_keep_their_code[P0422-invoice_preview_not_applicable: no-422-invoice_preview_not_applicable]
+FAILED backend\tests\test_factura_ab_api.py::TestInvoicePreview::test_preview_database_rejections_keep_their_code[P0401-ri_production_not_enabled: pronto-403-ri_production_not_enabled]
+FAILED backend\tests\test_factura_ab_api.py::TestInvoicePreview::test_preview_database_rejections_keep_their_code[P0409-already_invoiced: ya-409-already_invoiced]
+FAILED backend\tests\test_factura_ab_api.py::TestInvoicePreview::test_preview_member_returns_403_without_querying
+FAILED backend\tests\test_factura_ab_api.py::TestEmitInvoice::test_expected_plan_travels_to_the_rpc
+FAILED backend\tests\test_factura_ab_api.py::TestEmitInvoice::test_malformed_expected_plan_is_rejected[expected0]
+FAILED backend\tests\test_factura_ab_api.py::TestEmitInvoice::test_malformed_expected_plan_is_rejected[expected1]
+FAILED backend\tests\test_factura_ab_api.py::TestEmitInvoice::test_malformed_expected_plan_is_rejected[expected2]
+FAILED backend\tests\test_factura_ab_api.py::TestEmitInvoice::test_malformed_expected_plan_is_rejected[expected3]
+FAILED backend\tests\test_factura_ab_api.py::TestEmitInvoice::test_invalid_check_digit_blocks_before_the_rpc
+FAILED backend\tests\test_factura_ab_api.py::TestEmitInvoice::test_big_unidentified_sale_blocks_before_the_rpc
+FAILED backend\tests\test_factura_ab_api.py::TestEmitInvoice::test_database_blockers_are_returned_as_a_list
+FAILED backend\tests\test_factura_ab_api.py::TestEmitInvoice::test_plan_changed_is_a_409_with_its_code
+FAILED backend\tests\test_factura_ab_api.py::TestEmitInvoice::test_issuer_profile_is_read_for_the_active_account
+FAILED backend\tests\test_factura_ab_api.py::TestEmitPendingCaeGuard::test_guard_rejection_is_a_4xx_with_a_stable_code[P0422-invalid_comprobante_for_issuer: no-422-invalid_comprobante_for_issuer]
+FAILED backend\tests\test_factura_ab_api.py::TestEmitPendingCaeGuard::test_guard_rejection_is_a_4xx_with_a_stable_code[P0422-iva_breakdown_invalid: falta-422-iva_breakdown_invalid]
+FAILED backend\tests\test_factura_ab_api.py::TestEmitPendingCaeGuard::test_guard_rejection_is_a_4xx_with_a_stable_code[P0422-receptor_invalid_for_type: no-422-receptor_invalid_for_type]
+FAILED backend\tests\test_factura_ab_api.py::TestEmitPendingCaeGuard::test_guard_rejection_is_a_4xx_with_a_stable_code[P0401-ri_production_not_enabled: pronto-403-ri_production_not_enabled]
+FAILED backend\tests\test_factura_ab_api.py::TestProductIvaRate::test_catalog_rate_is_accepted[2.5]
+FAILED backend\tests\test_factura_ab_api.py::TestProductIvaRate::test_catalog_rate_is_accepted[5]
+FAILED backend\tests\test_factura_ab_api.py::TestProductIvaRate::test_catalog_rate_is_accepted[10.5]
+FAILED backend\tests\test_factura_ab_api.py::TestProductIvaRate::test_catalog_rate_is_accepted[21]
+FAILED backend\tests\test_factura_ab_api.py::TestProductIvaRate::test_catalog_rate_is_accepted[27]
+FAILED backend\tests\test_factura_ab_api.py::TestProductIvaRate::test_rate_outside_the_catalog_is_rejected[15-ProductCreate]
+FAILED backend\tests\test_factura_ab_api.py::TestProductIvaRate::test_rate_outside_the_catalog_is_rejected[15-ProductUpdate]
+FAILED backend\tests\test_factura_ab_api.py::TestProductIvaRate::test_rate_outside_the_catalog_is_rejected[0-ProductCreate]
+FAILED backend\tests\test_factura_ab_api.py::TestProductIvaRate::test_rate_outside_the_catalog_is_rejected[0-ProductUpdate]
+FAILED backend\tests\test_factura_ab_api.py::TestProductIvaRate::test_rate_outside_the_catalog_is_rejected[-21-ProductCreate]
+FAILED backend\tests\test_factura_ab_api.py::TestProductIvaRate::test_rate_outside_the_catalog_is_rejected[-21-ProductUpdate]
+FAILED backend\tests\test_factura_ab_api.py::TestProductIvaRate::test_output_exposes_the_rate_and_defaults_to_none
+FAILED backend\tests\test_factura_ab_api.py::TestProductIvaRate::test_create_inserts_the_rate
+FAILED backend\tests\test_factura_ab_api.py::TestProductIvaRate::test_update_is_tri_state[body1-written1]
+FAILED backend\tests\test_factura_ab_api.py::TestProductIvaRate::test_update_is_tri_state[body2-NULL]
+FAILED backend\tests\test_factura_ab_api.py::TestClientFiscalAddress::test_address_of_201_characters_is_rejected
+FAILED backend\tests\test_factura_ab_api.py::TestClientFiscalAddress::test_address_is_trimmed_and_blank_is_null[  Calle 1  -Calle 1]
+FAILED backend\tests\test_factura_ab_api.py::TestClientFiscalAddress::test_address_is_trimmed_and_blank_is_null[   -None]
+FAILED backend\tests\test_factura_ab_api.py::TestClientFiscalAddress::test_output_exposes_the_address
+FAILED backend\tests\test_factura_ab_api.py::TestClientFiscalAddress::test_create_inserts_the_address
+FAILED backend\tests\test_factura_ab_api.py::TestClientFiscalAddress::test_update_is_tri_state[payload1-Calle 2]
+FAILED backend\tests\test_factura_ab_api.py::TestClientFiscalAddress::test_update_is_tri_state[payload2-None]
+FAILED backend\tests\test_factura_ab_api.py::TestClientFiscalAddress::test_activity_list_reads_the_address
+FAILED backend\tests\test_factura_ab_api.py::TestFiscalProfileIvaSettings::test_invalid_values_are_rejected[extra0-iva_rate_default]
+FAILED backend\tests\test_factura_ab_api.py::TestFiscalProfileIvaSettings::test_invalid_values_are_rejected[extra1-iva_rate_default]
+FAILED backend\tests\test_factura_ab_api.py::TestFiscalProfileIvaSettings::test_invalid_values_are_rejected[extra2-factura_a_modalidad]
+FAILED backend\tests\test_factura_ab_api.py::TestFiscalProfileIvaSettings::test_upsert_sends_only_what_arrived[extra1-sent1]
+FAILED backend\tests\test_factura_ab_api.py::TestFiscalProfileIvaSettings::test_upsert_sends_only_what_arrived[extra2-sent2]
+FAILED backend\tests\test_factura_ab_api.py::TestFiscalProfileIvaSettings::test_upsert_sends_only_what_arrived[extra3-sent3]
+FAILED backend\tests\test_factura_ab_api.py::TestFiscalProfileIvaSettings::test_repository_stamps_the_confirmation_on_the_server
+FAILED backend\tests\test_factura_ab_api.py::TestFiscalProfileIvaSettings::test_output_exposes_the_settings
+FAILED backend\tests\test_factura_ab_api.py::TestObservationsInReadModels::test_stored_json_is_returned_as_a_list[SaleItemOut-[{"code": 10234, "message": "pendiente"}]]
+FAILED backend\tests\test_factura_ab_api.py::TestObservationsInReadModels::test_stored_json_is_returned_as_a_list[SaleItemOut-stored1]
+FAILED backend\tests\test_factura_ab_api.py::TestObservationsInReadModels::test_stored_json_is_returned_as_a_list[SalesOrderOut-[{"code": 10234, "message": "pendiente"}]]
+FAILED backend\tests\test_factura_ab_api.py::TestObservationsInReadModels::test_stored_json_is_returned_as_a_list[SalesOrderOut-stored1]
+FAILED backend\tests\test_factura_ab_api.py::TestObservationsInReadModels::test_orders_list_reads_the_observations
+FAILED backend\tests\test_factura_ab_api.py::TestObservationsInReadModels::test_sales_list_reads_the_observations
+62 failed, 6 passed in 7.45s
