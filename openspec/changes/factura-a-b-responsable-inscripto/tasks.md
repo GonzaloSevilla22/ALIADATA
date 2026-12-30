@@ -1,5 +1,7 @@
 > **Governance CRÍTICO.** Ninguna tarea empieza sin la aprobación explícita del PO sobre `proposal.md`. Tres PRs de apply: **A** (grupos 1–6), **B** (7–9), **C** (11). Las tareas `[PO]` no las hace el agente. TDD: cada prueba nueva se ejecuta y se guarda en rojo antes de implementar.
 
+> **El PR A se divide en dos.** **A1** = grupos 1–3 (sólo base de datos, más el mensaje del token nuevo en el frontend). **A2** = grupos 4–6 (backend y API), en otra corrida. Motivo: al mergear, la migración (GitHub Actions) y el backend (Render) se despliegan por separado y sin orden garantizado; con A1 solo en producción primero, el orden queda determinista. Por eso A1 debe convivir con el backend ya desplegado. El grupo 0 se saltea (OQ-8, ver `proposal.md`).
+
 ## 0. Hotfix previo (opcional: sólo si el PO acepta OQ-8)
 
 - [ ] 0.1 [PO] Aprobación explícita del hotfix (CRÍTICO). Sin ella, saltear el grupo
@@ -10,46 +12,46 @@
 
 ## 1. Preparación y línea base (PR A)
 
-- [ ] 1.1 Registrar en `proposal.md` la respuesta del PO a OQ-1…OQ-8 y ajustar design y specs si alguna difiere de la recomendada
-- [ ] 1.2 `git fetch` y listar `supabase/migrations`: confirmar que `20261098000001` está libre; si no, usar el siguiente
-- [ ] 1.3 Leer en prod (sólo `SELECT`) `pg_get_functiondef`, `COMMENT`, permisos y md5 sin CR de las funciones de la tabla de design. Si alguno cambió, partir del cuerpo vivo y actualizar la tabla
-- [ ] 1.4 Listar en prod todo lo que llama a `rpc_emit_pending_cae` y `rpc_fiscal_document_claim_pending`, por `pg_get_functiondef` y en `backend/`; confirmar que no hay un llamador nuevo
-- [ ] 1.5 Repetir los conteos de `proposal.md` (órdenes cuyo total no coincide con sus líneas, comprobantes por tipo). Guardar sólo números en `evidence/`
-- [ ] 1.6 Listar qué fija la firma de las cuatro funciones que se reescriben. Ya visto para `rpc_fiscal_document_authorize`: `test_fiscal_cae_numero_autoritativo`, `test_factura_fiscal_imprimible`, `test_function_acl_gate` y `test_fiscal_emision_segura.py` esperan cinco parámetros. `KPI_Validation.yml` además reaplica `20261064000001`, que recrearía la versión de cinco y dejaría dos vivas; revisar lo mismo para `rpc_emit_pending_cae` con `20261063000001`
-- [ ] 1.7 Red de seguridad: correr los gates `test_facturar_venta_manual`, `test_fiscal_emit_consumidor_final`, `test_factura_fiscal_imprimible`, `test_venta_editable_sin_cae`, `test_punto_venta_predeterminado`, `test_function_acl_gate` y los tests de backend de fiscal; anotar la línea base
-- [ ] 1.8 Capturar la referencia de Factura C: fila completa de `fiscal_documents` y `FECAEDetRequest` de una emisión monotributista (sin cliente, con DNI y con CUIT), como fixture del «no cambia»
+- [x] 1.1 Registrar en `proposal.md` la respuesta del PO a OQ-1…OQ-8 y ajustar design y specs si alguna difiere de la recomendada
+- [x] 1.2 `git fetch` y listar `supabase/migrations`: confirmar que `20261098000001` está libre; si no, usar el siguiente
+- [x] 1.3 Leer en prod (sólo `SELECT`) `pg_get_functiondef`, `COMMENT`, permisos y md5 sin CR de las funciones de la tabla de design. Si alguno cambió, partir del cuerpo vivo y actualizar la tabla
+- [x] 1.4 Listar en prod todo lo que llama a `rpc_emit_pending_cae` y `rpc_fiscal_document_claim_pending`, por `pg_get_functiondef` y en `backend/`; confirmar que no hay un llamador nuevo
+- [x] 1.5 Repetir los conteos de `proposal.md` (órdenes cuyo total no coincide con sus líneas, comprobantes por tipo). Guardar sólo números en `evidence/`
+- [x] 1.6 Listar qué fija la firma de las cuatro funciones que se reescriben. Ya visto para `rpc_fiscal_document_authorize`: `test_fiscal_cae_numero_autoritativo`, `test_factura_fiscal_imprimible`, `test_function_acl_gate` y `test_fiscal_emision_segura.py` esperan cinco parámetros. `KPI_Validation.yml` además reaplica `20261064000001`, que recrearía la versión de cinco y dejaría dos vivas; revisar lo mismo para `rpc_emit_pending_cae` con `20261063000001`
+- [x] 1.7 Red de seguridad: correr los gates `test_facturar_venta_manual`, `test_fiscal_emit_consumidor_final`, `test_factura_fiscal_imprimible`, `test_venta_editable_sin_cae`, `test_punto_venta_predeterminado`, `test_function_acl_gate` y los tests de backend de fiscal; anotar la línea base
+- [x] 1.8 Capturar la referencia de Factura C: fila completa de `fiscal_documents` y `FECAEDetRequest` de una emisión monotributista (sin cliente, con DNI y con CUIT), como fixture del «no cambia»
 
 ## 2. RED: gate SQL (PR A)
 
-- [ ] 2.1 Crear `supabase/tests/test_factura_ab_responsable_inscripto.sql` en transacción con `ROLLBACK`; molde `test_facturar_venta_manual.sql`. Siembra: cuenta RI de homologación, cuenta RI de producción, cuenta monotributista, clientes de cada condición y productos con y sin alícuota
-- [ ] 2.2 **Ejecutar** `rpc_emit_sale_invoice`: A a RI, A a monotributista (DocTipo 80), B a consumidor final, B con DNI (96), B a exento con CUIT, B sin cliente
-- [ ] 2.3 Los dos caminos: orden de `rpc_quick_sale` y venta manual promovida con `rpc_promote_legacy_sale_to_order`
-- [ ] 2.4 Importes: los tres casos de design D5 y una venta con variante que hereda del padre, línea de servicio y alícuota por defecto. Assertar suma exacta de alícuotas, de líneas y del total
-- [ ] 2.5 Cada bloqueo de design D8 y D9 que controla la base, más `lines_total_mismatch` e IVA que redondea a cero: sin fila nueva y sin avance de `document_sequences`
-- [ ] 2.6 Guard directo en `rpc_emit_pending_cae`: RI con C, monotributista con A, B sin desglose, desglose que no suma, alícuota repetida, A con DocTipo 96, B a RI, tipo desconocido
-- [ ] 2.7 RI en `produccion` rechazado con `ri_production_not_enabled` por las dos funciones
-- [ ] 2.8 Vista previa: igual a lo emitido; no escribe; orden de otra cuenta da `P0404`; `p_expected_plan` distinto da `invoice_plan_changed`
-- [ ] 2.9 Re-emisión después de `rejected` y `voided`: recalcula, y el comprobante viejo conserva su desglose
-- [ ] 2.10 Factura C igual a la referencia de 1.8, campo por campo; ninguna línea de venta ni de orden cambia al emitir
-- [ ] 2.11 Observaciones: `rpc_fiscal_document_authorize` guarda la lista junto con el CAE, también en la rama de colisión; sin lista queda NULL. Con 10234 se bloquea la A siguiente por las dos funciones, la B no; confirmar la modalidad desbloquea y una 10234 posterior vuelve a bloquear; una 10234 de otra cuenta o de otro ambiente no bloquea
-- [ ] 2.12 Estructura: una sola versión de cada función; el plan, `claim_pending` y `authorize` sin `EXECUTE` para `anon` ni `authenticated`; `COMMENT` presentes; sin escritura directa en `fiscal_documents` ni `document_sequences`
-- [ ] 2.13 Ejecutar y guardar la salida en rojo
+- [x] 2.1 Crear `supabase/tests/test_factura_ab_responsable_inscripto.sql` en transacción con `ROLLBACK`; molde `test_facturar_venta_manual.sql`. Siembra: cuenta RI de homologación, cuenta RI de producción, cuenta monotributista, clientes de cada condición y productos con y sin alícuota
+- [x] 2.2 **Ejecutar** `rpc_emit_sale_invoice`: A a RI, A a monotributista (DocTipo 80), B a consumidor final, B con DNI (96), B a exento con CUIT, B sin cliente
+- [x] 2.3 Los dos caminos: orden de `rpc_quick_sale` y venta manual promovida con `rpc_promote_legacy_sale_to_order`
+- [x] 2.4 Importes: los tres casos de design D5 y una venta con variante que hereda del padre, línea de servicio y alícuota por defecto. Assertar suma exacta de alícuotas, de líneas y del total
+- [x] 2.5 Cada bloqueo de design D8 y D9 que controla la base, más `lines_total_mismatch` e IVA que redondea a cero: sin fila nueva y sin avance de `document_sequences`
+- [x] 2.6 Guard directo en `rpc_emit_pending_cae`: RI con C, monotributista con A, B sin desglose, desglose que no suma, alícuota repetida, A con DocTipo 96, B a RI, tipo desconocido
+- [x] 2.7 RI en `produccion` rechazado con `ri_production_not_enabled` por las dos funciones
+- [x] 2.8 Vista previa: igual a lo emitido; no escribe; orden de otra cuenta da `P0404`; `p_expected_plan` distinto da `invoice_plan_changed`
+- [x] 2.9 Re-emisión después de `rejected` y `voided`: recalcula, y el comprobante viejo conserva su desglose
+- [x] 2.10 Factura C igual a la referencia de 1.8, campo por campo; ninguna línea de venta ni de orden cambia al emitir
+- [x] 2.11 Observaciones: `rpc_fiscal_document_authorize` guarda la lista junto con el CAE, también en la rama de colisión; sin lista queda NULL. Con 10234 se bloquea la A siguiente por las dos funciones, la B no; confirmar la modalidad desbloquea y una 10234 posterior vuelve a bloquear; una 10234 de otra cuenta o de otro ambiente no bloquea
+- [x] 2.12 Estructura: una sola versión de cada función; el plan, `claim_pending` y `authorize` sin `EXECUTE` para `anon` ni `authenticated`; `COMMENT` presentes; sin escritura directa en `fiscal_documents` ni `document_sequences`
+- [x] 2.13 Ejecutar y guardar la salida en rojo
 
 ## 3. GREEN: migración `20261098000001_factura_ab_responsable_inscripto.sql` (PR A)
 
-- [ ] 3.1 Cabecera con causa, mediciones, md5 de partida y rollback. LF
-- [ ] 3.2 Columnas y CHECK: `products.iva_rate`, `clients.fiscal_address`, `fiscal_profiles.iva_rate_default`, `factura_a_modalidad` y `factura_a_confirmada_at`, `fiscal_documents.iva_breakdown`, `receptor_address`, `arca_observaciones` y `arca_observado_at`. Verificar los permisos por columna de cada tabla
-- [ ] 3.3 `v_products_with_stock`: `iva_rate` como última columna, conservando opciones y permisos vivos
-- [ ] 3.4 Resolución de alícuota y `_fiscal_sale_invoice_plan` (D2, D3, D5, D8), internas
-- [ ] 3.5 `rpc_emit_pending_cae`: `DROP` + `CREATE` con los dos parámetros nuevos al final y `DEFAULT NULL`; guard de D7 y D14 antes de `rpc_next_document_number`; permisos y `COMMENT`
-- [ ] 3.6 `rpc_emit_sale_invoice`: `DROP` + `CREATE` con `p_expected_plan`; rama RI por el plan; rama no RI textual; mismo orden de locks y mismos controles de orden desincronizada y re-emisión
-- [ ] 3.7 `rpc_preview_sale_invoice`: sólo lectura, `authenticated`, con los mismos roles que la emisión
-- [ ] 3.8 `rpc_fiscal_document_claim_pending`: `DROP` + `CREATE` con `iva_breakdown`; re-`REVOKE` y `COMMENT`
-- [ ] 3.9 `rpc_fiscal_document_authorize`: `DROP` + `CREATE` con `p_observaciones` como sexto parámetro y `DEFAULT NULL`; el resto del cuerpo textual; re-`REVOKE` y `COMMENT`. Bloqueo por 10234 en el plan y en `rpc_emit_pending_cae` (D16)
-- [ ] 3.10 Verificación por introspección al final de la migración; `supabase db reset`; gate en verde
-- [ ] 3.11 Mutaciones: quitar por separado cada control de D7, el cálculo por diferencia, el cierre de producción, la escritura de observaciones y el bloqueo por 10234; el gate debe fallar en cada una
-- [ ] 3.12 `rollback_20261098000001_…sql` en `supabase/migrations_bak/`, probado ida y vuelta en local
-- [ ] 3.13 Cablear el gate en `KPI_Validation.yml` con `run_gate_strict.py`; ajustar los gates y los pasos de reaplicación de 1.6; actualizar `MONEY_GATES` si corresponde. Correr los de 1.7 y comparar
+- [x] 3.1 Cabecera con causa, mediciones, md5 de partida y rollback. LF
+- [x] 3.2 Columnas y CHECK: `products.iva_rate`, `clients.fiscal_address`, `fiscal_profiles.iva_rate_default`, `factura_a_modalidad` y `factura_a_confirmada_at`, `fiscal_documents.iva_breakdown`, `receptor_address`, `arca_observaciones` y `arca_observado_at`. Verificar los permisos por columna de cada tabla
+- [x] 3.3 `v_products_with_stock`: `iva_rate` como última columna, conservando opciones y permisos vivos
+- [x] 3.4 Resolución de alícuota y `_fiscal_sale_invoice_plan` (D2, D3, D5, D8), internas
+- [x] 3.5 `rpc_emit_pending_cae`: `DROP` + `CREATE` con los dos parámetros nuevos al final y `DEFAULT NULL`; guard de D7 y D14 antes de `rpc_next_document_number`; permisos y `COMMENT`
+- [x] 3.6 `rpc_emit_sale_invoice`: `DROP` + `CREATE` con `p_expected_plan`; rama RI por el plan; rama no RI textual; mismo orden de locks y mismos controles de orden desincronizada y re-emisión
+- [x] 3.7 `rpc_preview_sale_invoice`: sólo lectura, `authenticated`, con los mismos roles que la emisión
+- [x] 3.8 `rpc_fiscal_document_claim_pending`: `DROP` + `CREATE` con `iva_breakdown`; re-`REVOKE` y `COMMENT`
+- [x] 3.9 `rpc_fiscal_document_authorize`: `DROP` + `CREATE` con `p_observaciones` como sexto parámetro y `DEFAULT NULL`; el resto del cuerpo textual; re-`REVOKE` y `COMMENT`. Bloqueo por 10234 en el plan y en `rpc_emit_pending_cae` (D16)
+- [x] 3.10 Verificación por introspección al final de la migración; `supabase db reset`; gate en verde
+- [x] 3.11 Mutaciones: quitar por separado cada control de D7, el cálculo por diferencia, el cierre de producción, la escritura de observaciones y el bloqueo por 10234; el gate debe fallar en cada una
+- [x] 3.12 `rollback_20261098000001_…sql` en `supabase/migrations_bak/`, probado ida y vuelta en local
+- [x] 3.13 Cablear el gate en `KPI_Validation.yml` con `run_gate_strict.py`; ajustar los gates y los pasos de reaplicación de 1.6; actualizar `MONEY_GATES` si corresponde. Correr los de 1.7 y comparar
 
 ## 4. Backend: dominio y ARCA (PR A)
 

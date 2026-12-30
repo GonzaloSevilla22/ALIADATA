@@ -1,0 +1,162 @@
+{
+  "_origen": "factura-a-b-responsable-inscripto, tarea 1.8: capturado el 2026-12-30 con el código anterior al change. Datos sintéticos. La fila de base la fija el bloque (10) de supabase/tests/test_factura_ab_responsable_inscripto.sql.",
+  "fecha_comprobante": "2026-12-30",
+  "cuit_emisor": "20333333336",
+  "casos": [
+    {
+      "caso": "sin_cliente",
+      "fila": {
+        "comprobante_type": "factura_c",
+        "punto_de_venta": 1,
+        "number": 1,
+        "total": "150.00"
+      },
+      "fe_cae_req": {
+        "FeCabReq": {
+          "CantReg": 1,
+          "PtoVta": 1,
+          "CbteTipo": 11
+        },
+        "FeDetReq": {
+          "FECAEDetRequest": [
+            {
+              "Concepto": 1,
+              "DocTipo": 99,
+              "DocNro": 0,
+              "CbteDesde": 1,
+              "CbteHasta": 1,
+              "CbteFch": "20261230",
+              "ImpTotal": 150.0,
+              "ImpTotConc": 0,
+              "ImpNeto": 150.0,
+              "ImpOpEx": 0,
+              "ImpIVA": 0.0,
+              "ImpTrib": 0,
+              "MonId": "PES",
+              "MonCotiz": 1,
+              "CondicionIVAReceptorId": 5
+            }
+          ]
+        }
+      }
+    },
+    {
+      "caso": "consumidor_final_con_dni",
+      "fila": {
+        "comprobante_type": "factura_c",
+        "punto_de_venta": 1,
+        "number": 1,
+        "total": "150.00",
+        "receptor_iva_condition": "consumidor_final"
+      },
+      "fe_cae_req": {
+        "FeCabReq": {
+          "CantReg": 1,
+          "PtoVta": 1,
+          "CbteTipo": 11
+        },
+        "FeDetReq": {
+          "FECAEDetRequest": [
+            {
+              "Concepto": 1,
+              "DocTipo": 99,
+              "DocNro": 0,
+              "CbteDesde": 1,
+              "CbteHasta": 1,
+              "CbteFch": "20261230",
+              "ImpTotal": 150.0,
+              "ImpTotConc": 0,
+              "ImpNeto": 150.0,
+              "ImpOpEx": 0,
+              "ImpIVA": 0.0,
+              "ImpTrib": 0,
+              "MonId": "PES",
+              "MonCotiz": 1,
+              "CondicionIVAReceptorId": 5
+            }
+          ]
+        }
+      }
+    },
+    {
+      "caso": "monotributista_con_cuit",
+      "fila": {
+        "comprobante_type": "factura_c",
+        "punto_de_venta": 1,
+        "number": 1,
+        "total": "150.00",
+        "receptor_iva_condition": "monotributista",
+        "receptor_doc_tipo": 96,
+        "receptor_doc_nro": "20555555552"
+      },
+      "fe_cae_req": {
+        "FeCabReq": {
+          "CantReg": 1,
+          "PtoVta": 1,
+          "CbteTipo": 11
+        },
+        "FeDetReq": {
+          "FECAEDetRequest": [
+            {
+              "Concepto": 1,
+              "DocTipo": 96,
+              "DocNro": 20555555552,
+              "CbteDesde": 1,
+              "CbteHasta": 1,
+              "CbteFch": "20261230",
+              "ImpTotal": 150.0,
+              "ImpTotConc": 0,
+              "ImpNeto": 150.0,
+              "ImpOpEx": 0,
+              "ImpIVA": 0.0,
+              "ImpTrib": 0,
+              "MonId": "PES",
+              "MonCotiz": 1,
+              "CondicionIVAReceptorId": 6
+            }
+          ]
+        }
+      }
+    },
+    {
+      "caso": "responsable_inscripto_con_cuit",
+      "fila": {
+        "comprobante_type": "factura_c",
+        "punto_de_venta": 1,
+        "number": 1,
+        "total": "150.00",
+        "receptor_iva_condition": "responsable_inscripto",
+        "receptor_doc_tipo": 80,
+        "receptor_doc_nro": "30444444447"
+      },
+      "fe_cae_req": {
+        "FeCabReq": {
+          "CantReg": 1,
+          "PtoVta": 1,
+          "CbteTipo": 11
+        },
+        "FeDetReq": {
+          "FECAEDetRequest": [
+            {
+              "Concepto": 1,
+              "DocTipo": 80,
+              "DocNro": 30444444447,
+              "CbteDesde": 1,
+              "CbteHasta": 1,
+              "CbteFch": "20261230",
+              "ImpTotal": 150.0,
+              "ImpTotConc": 0,
+              "ImpNeto": 150.0,
+              "ImpOpEx": 0,
+              "ImpIVA": 0.0,
+              "ImpTrib": 0,
+              "MonId": "PES",
+              "MonCotiz": 1,
+              "CondicionIVAReceptorId": 1
+            }
+          ]
+        }
+      }
+    }
+  ]
+}

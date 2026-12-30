@@ -134,7 +134,7 @@ BEGIN
   END IF;
 
   SELECT prosrc INTO v_def FROM pg_proc
-  WHERE oid = to_regprocedure('public.rpc_emit_sale_invoice(uuid, uuid)');
+  WHERE oid = to_regprocedure('public.rpc_emit_sale_invoice(uuid, uuid, jsonb)');
   IF v_def IS NULL OR position('NOT IN (''rejected'', ''voided'')' in v_def) = 0 THEN
     v_failures := v_failures || format('(1) rpc_emit_sale_invoice sin la ALLOW-LIST de re-emisión: o no se puede re-facturar, o —peor— el guard pasó a deny-list y un status futuro desconocido habilitaría una SEGUNDA factura real');
   END IF;

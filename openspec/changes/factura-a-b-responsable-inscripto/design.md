@@ -129,6 +129,8 @@ Neto_r = T_r − IVA_r                                  (por diferencia, nunca r
 
 Como el neto sale por diferencia, `Σ Neto + Σ IVA = Total` se cumple siempre.
 
+Entre líneas (lo que imprime la A), el IVA del grupo se reparte por resto mayor: cada línea toma el piso en centavos de su IVA exacto y los centavos que faltan van a las de mayor resto (desempate por `item_id`); ninguna queda negativa ni por encima de su subtotal, y los importes por alícuota no cambian.
+
 | Caso | Neto | IVA | Total |
 |---|---|---|---|
 | 1.210,00 al 21 % | 1.000,00 | 210,00 | 1.210,00 |
@@ -161,7 +163,7 @@ El puerto y el adapter pasan estos importes como `Decimal` y convierten recién 
 ```
 
 - `alicuotas` va a ARCA (`4` = 10,5 %, `5` = 21 %, `6` = 27 %, `8` = 5 %, `9` = 2,5 %).
-- `lineas` va al PDF de la A. El residuo de redondeo cae en la última línea de cada alícuota, así suman igual que el total.
+- `lineas` va al PDF de la A. El residuo de redondeo se reparte por resto mayor (D5), así suman igual que el total.
 - `neto` e `iva_amount` guardan los totales. `iva_alicuota_id` se completa sólo si hay una alícuota.
 - Los importes van como texto para no perder precisión.
 

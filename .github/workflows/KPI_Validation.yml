@@ -81,6 +81,15 @@ jobs:
           eod_b_rollback() {
             psql -v ON_ERROR_STOP=1 "$DSN" -f supabase/migrations_bak/rollback_20261089000001_edicion_operaciones_dinero.sql > /dev/null
           }
+          # factura-a-b-responsable-inscripto (20261098000001): cambia la firma de rpc_emit_sale_invoice, rpc_emit_pending_cae y
+          # rpc_fiscal_document_authorize y suma iva_rate al final de v_products_with_stock. Los reapply de 20261063000001,
+          # 20261064000001 y 20261066000001 recrearían la versión vieja AL LADO de la nueva (42725) o fallarían al quitar la
+          # columna de la vista. Mismo criterio que la tanda B: al arrancar y tras cada `supabase db reset` se vuelve al estado
+          # previo con su rollback (que así queda probado), y se reaplica AL FINAL de la cadena. Es idempotente.
+          fab_rollback() {
+            psql -v ON_ERROR_STOP=1 "$DSN" -f supabase/migrations_bak/rollback_20261098000001_factura_ab_responsable_inscripto.sql > /dev/null
+          }
+          fab_rollback
           eod_b_rollback
           schema_snapshot > /tmp/schema_before_reapply.txt
           BEFORE=$(psql -tA "$DSN" -c "$FINGERPRINT")
@@ -979,6 +988,8 @@ jobs:
           # en verde.
           echo "Reconvergiendo: supabase db reset (reconstruye la DB desde cero con la migration history real, mismo mecanismo que 'supabase start')..."
           supabase db reset
+          schema_snapshot > /tmp/schema_full_history.txt
+          fab_rollback
           schema_snapshot > /tmp/schema_with_eod_b.txt
           eod_b_rollback
           schema_snapshot > /tmp/schema_after_reconverge.txt
@@ -1211,6 +1222,8 @@ jobs:
           # eslabón de remitos (hoy, el de 20261081000001, al final de la cadena).
           echo "Reconvergiendo (remitos-compra): supabase db reset después de los reapply de 20261063000001..20261068000001..."
           supabase db reset
+          schema_snapshot > /tmp/schema_full_history.txt
+          fab_rollback
           schema_snapshot > /tmp/schema_with_eod_b.txt
           eod_b_rollback
           schema_snapshot > /tmp/schema_after_rc_reconverge.txt
@@ -2030,6 +2043,26 @@ jobs:
             exit 1
           fi
           echo "20261097000001 idempotente: schema IDÉNTICO al previo, sin reclasificar y con los cuatro cuerpos nuevos."
+          # factura-a-b-responsable-inscripto (2026-12-30, governance CRÍTICO): reaplicación de 20261098000001 AL FINAL de la cadena,
+          # dos veces. Es OBLIGATORIA: fab_rollback dejó las cuatro funciones y la vista en su estado previo para que corrieran los
+          # reapply viejos. Con esta pasada el schema tiene que quedar IDÉNTICO al de la historia completa tomada tras el último
+          # reset (/tmp/schema_full_history.txt), y las dos pasadas imprimir la introspección.
+          # ⚠️ Toda migración POSTERIOR que redefina alguna de estas funciones o la vista tiene que rebasar este paso en el mismo PR.
+          FAB_OUT1=$(psql -v ON_ERROR_STOP=1 "$DSN" -f supabase/migrations/20261098000001_factura_ab_responsable_inscripto.sql 2>&1) || { echo "$FAB_OUT1"; echo "ERROR: el reapply de 20261098000001 falló (sin tolerancia)."; exit 1; }
+          FAB_OUT2=$(psql -v ON_ERROR_STOP=1 "$DSN" -f supabase/migrations/20261098000001_factura_ab_responsable_inscripto.sql 2>&1) || { echo "$FAB_OUT2"; echo "ERROR: la segunda pasada de 20261098000001 falló (sin tolerancia)."; exit 1; }
+          for FAB_PASS in "$FAB_OUT1" "$FAB_OUT2"; do
+            if ! echo "$FAB_PASS" | grep -qF 'factura-ab-responsable-inscripto (introspecci'; then
+              echo "ERROR: una pasada de 20261098000001 no imprimió el OK de su bloque de introspección."
+              exit 1
+            fi
+          done
+          schema_snapshot > /tmp/schema_after_fab_reapply.txt
+          if ! diff -u /tmp/schema_full_history.txt /tmp/schema_after_fab_reapply.txt > /tmp/schema_diff_fab.txt; then
+            echo "NOT IDEMPOTENT: reaplicar 20261098000001 no dejó el schema de la historia completa (constraints + firmas de función + ACLs):"
+            cat /tmp/schema_diff_fab.txt
+            exit 1
+          fi
+          echo "20261098000001 idempotente: introspección OK y schema IDÉNTICO al de la historia completa."
 
       # -v ON_ERROR_STOP=1 is required: without it psql prints RAISE EXCEPTION
       # errors but still exits 0, so failing assertions show green in CI.
@@ -3518,6 +3551,13 @@ jobs:
       # ninguna (intento real, 42501); (7) residuo cero.
       - name: Run factura fiscal imprimible gate
         run: psql -v ON_ERROR_STOP=1 postgresql://postgres:postgres@127.0.0.1:54322/postgres -f supabase/tests/test_factura_fiscal_imprimible.sql
+
+      # factura-a-b-responsable-inscripto (2026-12-30, governance CRÍTICO, PR A1): EJECUTA la emisión de Factura A y B de un
+      # Responsable Inscripto en homologación por los dos caminos, cada bloqueo y el guard de rpc_emit_pending_cae llamado
+      # directo, la producción cerrada, la vista previa, las observaciones de ARCA y el bloqueo por 10234, la convivencia con
+      # el backend desplegado (aridades viejas) y la Factura C campo por campo. Todo dentro de BEGIN..ROLLBACK.
+      - name: Run Factura A y B Responsable Inscripto gate (strict)
+        run: python3 scripts/ci/run_gate_strict.py supabase/tests/test_factura_ab_responsable_inscripto.sql
 
       # unidades-decisiones-8-9 (2026-09-27, OK del PO): migración de DATOS
       # 20261065000001 (decisiones 8 y 9 del sign-off de

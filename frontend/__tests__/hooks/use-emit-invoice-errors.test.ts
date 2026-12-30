@@ -61,6 +61,17 @@ describe("translateEmitInvoiceError", () => {
     expect(translateEmitInvoiceError("Tu sesión venció. Te llevamos al inicio de sesión."))
       .toBe("Tu sesión venció. Te llevamos al inicio de sesión.")
   })
+
+  // factura-a-b-responsable-inscripto (A1): la base ya no responde
+  // ri_not_supported a un RI en producción sino ri_production_not_enabled.
+  // El token viejo se sigue reconociendo (base anterior a la migración).
+  it.each([
+    "Sin permiso: ri_production_not_enabled: la Factura A y B estará disponible pronto.",
+    "Sin permiso: ri_not_supported: la facturación A/B para Responsables Inscriptos aún no está disponible.",
+  ])("emisor RI todavía cerrado: %s", (raw) => {
+    expect(translateEmitInvoiceError(raw))
+      .toBe("La facturación A/B para Responsables Inscriptos aún no está disponible.")
+  })
 })
 
 describe("useEmitInvoice — refresco del listado de ventas", () => {

@@ -102,13 +102,16 @@ BEGIN
     v_failures := v_failures || format('idx_products_scale_plu_account_unique debía ser (account_id, scale_plu) WHERE scale_plu IS NOT NULL AND deleted_at IS NULL; es %s', v_indexdef);
   END IF;
 
-  -- Vista: scale_plu última columna + security_invoker
+  -- Vista: scale_plu presente y, al final, iva_rate (factura-a-b-responsable-inscripto
+  -- la suma como última columna) + security_invoker
   SELECT column_name INTO v_last_col
   FROM   information_schema.columns
   WHERE  table_schema = 'public' AND table_name = 'v_products_with_stock'
   ORDER  BY ordinal_position DESC LIMIT 1;
-  IF v_last_col IS DISTINCT FROM 'scale_plu' THEN
-    v_failures := v_failures || format('la última columna de v_products_with_stock debía ser scale_plu; es %s', COALESCE(v_last_col, '<ninguna>'));
+  IF v_last_col IS DISTINCT FROM 'iva_rate' OR NOT EXISTS (
+    SELECT 1 FROM information_schema.columns
+    WHERE table_schema = 'public' AND table_name = 'v_products_with_stock' AND column_name = 'scale_plu') THEN
+    v_failures := v_failures || format('v_products_with_stock debía tener scale_plu y terminar en iva_rate; la última es %s', COALESCE(v_last_col, '<ninguna>'));
   END IF;
   IF NOT EXISTS (
     SELECT 1 FROM pg_class

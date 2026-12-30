@@ -133,7 +133,7 @@ BEGIN
   WHERE  n.nspname = 'public' AND p.proname = 'rpc_fiscal_document_authorize'
   LIMIT  1;
 
-  IF v_args IS DISTINCT FROM 'p_doc_id uuid, p_cae text, p_cae_due_date date, p_number bigint, p_fecha_comprobante date' THEN
+  IF v_args IS DISTINCT FROM 'p_doc_id uuid, p_cae text, p_cae_due_date date, p_number bigint, p_fecha_comprobante date, p_observaciones jsonb' THEN
     v_failures := v_failures || format('firma inesperada: (%s)', COALESCE(v_args, '<no existe>'));
   END IF;
   IF v_secdef IS DISTINCT FROM true THEN
@@ -169,7 +169,7 @@ BEGIN
       array_to_string(v_failures, E'\n  ');
   END IF;
 
-  RAISE NOTICE 'PASS (2): rpc_fiscal_document_authorize con firma única de 5 parámetros, SECURITY DEFINER, search_path=public, ACL interna y COMMENT vivo conservado.';
+  RAISE NOTICE 'PASS (2): rpc_fiscal_document_authorize con firma única de 6 parámetros, SECURITY DEFINER, search_path=public, ACL interna y COMMENT vivo conservado.';
 END $$;
 
 
