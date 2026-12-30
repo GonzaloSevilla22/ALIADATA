@@ -38,6 +38,9 @@ interface ProductApiRow {
   // base sin la migración → undefined (se degrada a `null`, igual que
   // `base_unit_id`).
   scale_plu?: number | null
+  // factura-a-b-responsable-inscripto: alícuota como texto decimal; ausente en
+  // una base sin la migración → null.
+  iva_rate?: string | null
 }
 
 function mapProduct(p: ProductApiRow): Product {
@@ -68,6 +71,7 @@ function mapProduct(p: ProductApiRow): Product {
     baseUnitId:       p.base_unit_id ?? undefined,
     // balanza-etiquetas-pos (D2): `null` = sin código de balanza asignado.
     scalePlu:         p.scale_plu ?? null,
+    ivaRate:          p.iva_rate ?? null,
   }
 }
 
@@ -260,10 +264,12 @@ export function useProducts() {
         // balanza-etiquetas-pos (D2): en el alta, omitir la clave y mandar
         // `null` producen lo mismo (sin código de balanza asignado).
         scale_plu:          product.scalePlu ?? null,
+        ...(product.ivaRate != null ? { iva_rate: product.ivaRate } : {}),
       })
     },
     onSuccess: () => {
       queryClient.invalidateQueries({ queryKey: queryKeys.products.all() })
+      queryClient.invalidateQueries({ queryKey: queryKeys.invoicePreview.all() })
     },
   })
 
@@ -310,10 +316,13 @@ export function useProducts() {
         // balanza-etiquetas-pos (D2): tri-estado por ausencia — omitida
         // conserva el PLU vigente; un número lo asigna; `null` lo desasigna.
         ...(product.scalePlu !== undefined ? { scale_plu: product.scalePlu } : {}),
+        // factura-a-b-responsable-inscripto: omitida conserva; null borra.
+        ...(product.ivaRate !== undefined ? { iva_rate: product.ivaRate } : {}),
       })
     },
     onSuccess: () => {
       queryClient.invalidateQueries({ queryKey: queryKeys.products.all() })
+      queryClient.invalidateQueries({ queryKey: queryKeys.invoicePreview.all() })
     },
   })
 

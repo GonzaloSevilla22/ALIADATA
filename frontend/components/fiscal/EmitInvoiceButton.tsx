@@ -9,7 +9,8 @@
  * Comportamiento:
  *   - Visible solo si status='confirmed' y fiscal_document_id es null.
  *   - Deshabilitado mientras la mutación está in-flight.
- *   - Bloqueado con mensaje si el emisor no es monotributista (OQ-1).
+ *   - factura-a-b-responsable-inscripto: con emisor RI abre SIEMPRE la vista
+ *     previa (`RiInvoiceDialog`); con cualquier otro emisor no cambia nada.
  *   - Al éxito: muestra el FiscalDocumentBadge con status 'pending_cae'.
  *
  * punto-venta-seleccion (D4, 2026-09-26): el botón resuelve el punto de venta
@@ -28,7 +29,7 @@
  *     por fila montados a la vez, y lo que eligió una fila tiene que verlo la
  *     siguiente.
  *
- * Design ref: D1 (endpoint dedicado), OQ-1 (bloquear RI), OQ-3 (200 + pending_cae).
+ * Design ref: D1 (endpoint dedicado), OQ-3 (200 + pending_cae).
  *
  * Usage:
  *   <EmitInvoiceButton
@@ -41,13 +42,19 @@
 
 import { useState } from "react"
 import Link from "next/link"
+import { useQueryClient } from "@tanstack/react-query"
 import { Receipt, AlertCircle, Loader2, ExternalLink } from "lucide-react"
 import { toast } from "sonner"
 
 import { Button } from "@/components/ui/button"
 import { FiscalDocumentBadge, type FiscalDocumentStatus } from "@/components/fiscal/FiscalDocumentBadge"
 import { EmitirComprobanteDialog } from "@/components/fiscal/EmitirComprobanteDialog"
-import { useEmitInvoice } from "@/hooks/data/use-sales-orders"
+import { ArcaObservations } from "@/components/fiscal/ArcaObservations"
+import { RiInvoiceDialog } from "@/components/fiscal/RiInvoiceDialog"
+import { useEmitInvoice, type EmitInvoiceInput } from "@/hooks/data/use-sales-orders"
+import { PythonApiError } from "@/lib/api/python-api-error"
+import { queryKeys } from "@/lib/query-keys"
+import type { ArcaObservation } from "@/lib/types"
 import { useFiscalProfile, type IvaCondition } from "@/hooks/data/use-fiscal-profile"
 import { usePointsOfSale } from "@/hooks/data/use-points-of-sale"
 import { readSessionValue, writeSessionValue } from "@/hooks/persistence/use-session-storage"
@@ -101,6 +108,12 @@ export function EmitInvoiceButton({
   )
   const [dialogOpen, setDialogOpen] = useState(false)
   const [preselectedPvId, setPreselectedPvId] = useState<string | null>(null)
+  // Factura A y B: rechazo que se resuelve en el diálogo, y lo que ARCA observó.
+  const [notice, setNotice] = useState<string | null>(null)
+  const [comprobanteType, setComprobanteType] = useState<string | null>(null)
+  const [observations, setObservations] = useState<ArcaObservation[]>([])
+  const queryClient = useQueryClient()
+  const isRi = ivaConditionEmisor === "responsable_inscripto"
 
   const emitInvoice = useEmitInvoice(salesOrderId)
   // TanStack Query cachea las dos listas (5 min) y las dos pantallas ya las
@@ -116,21 +129,15 @@ export function EmitInvoiceButton({
   // Si ya hay comprobante, mostrar solo el badge
   if (fiscalDocumentId && fiscalStatus) {
     return (
-      <FiscalDocumentBadge
-        documentId={fiscalDocumentId}
-        initialStatus={fiscalStatus}
-        verbose
-      />
-    )
-  }
-
-  // OQ-1: bloquear con mensaje si el emisor no es monotributista
-  if (ivaConditionEmisor === "responsable_inscripto") {
-    return (
-      <div className="flex items-center gap-1.5 text-xs text-muted-foreground">
-        <AlertCircle className="h-3.5 w-3.5 shrink-0 text-warning" />
-        <span>Facturación A/B no disponible aún</span>
-      </div>
+      <span className="flex min-w-0 flex-wrap items-center gap-2">
+        <FiscalDocumentBadge
+          documentId={fiscalDocumentId}
+          initialStatus={fiscalStatus}
+          verbose
+          onArcaObservations={setObservations}
+        />
+        <ArcaObservations comprobanteType={comprobanteType} observations={observations} />
+      </span>
     )
   }
 
@@ -175,29 +182,43 @@ export function EmitInvoiceButton({
 
   // ── Handlers ──────────────────────────────────────────────────────────────
 
-  async function emitWith(pointOfSaleId: string) {
+  async function emitWith(pointOfSaleId: string, expected?: EmitInvoiceInput["expected"]) {
+    setNotice(null)
     try {
-      const result = await emitInvoice.mutateAsync({ point_of_sale_id: pointOfSaleId })
+      const result = await emitInvoice.mutateAsync({
+        point_of_sale_id: pointOfSaleId,
+        ...(expected ? { expected } : {}),
+      })
+      setComprobanteType(result.comprobante_type)
       if (storageKey) writeSessionValue(storageKey, pointOfSaleId)
       setDialogOpen(false)
       setFiscalDocumentId(result.fiscal_document_id)
       setFiscalStatus("pending_cae")
       toast.success("Comprobante enviado a ARCA — en trámite")
     } catch (err: unknown) {
-      setDialogOpen(false)
       const msg = err instanceof Error ? err.message : "Error al emitir el comprobante"
+      const code = err instanceof PythonApiError ? err.code : undefined
+      // Lo que se ve dejó de ser lo que saldría: se recalcula sin cerrar.
+      if (isRi && (code === "invoice_plan_changed" || code === "invoice_data_incomplete")) {
+        setNotice(msg)
+        void queryClient.invalidateQueries({ queryKey: queryKeys.invoicePreview.all() })
+        return
+      }
+      setDialogOpen(false)
       toast.error(msg)
       onEmitFailed?.()
     }
   }
 
   function handleClick() {
-    if (activePVs.length === 1) {
+    // Un RI siempre ve la vista previa antes de emitir, con uno o varios PV.
+    if (!isRi && activePVs.length === 1) {
       void emitWith(activePVs[0].id)
       return
     }
     const lastUsedId = storageKey ? readSessionValue<string>(storageKey) : null
     setPreselectedPvId(resolvePreselectedPointOfSale(pointsOfSale, { lastUsedId }))
+    setNotice(null)
     setDialogOpen(true)
   }
 
@@ -226,7 +247,24 @@ export function EmitInvoiceButton({
         )}
       </Button>
 
-      {activePVs.length > 1 && (
+      {isRi && dialogOpen && (
+        <RiInvoiceDialog
+          open
+          onClose={(staleSale) => {
+            setDialogOpen(false)
+            if (staleSale) onEmitFailed?.()
+          }}
+          salesOrderId={salesOrderId}
+          pointsOfSale={pointsOfSale}
+          fiscalProfile={fiscalProfile}
+          preselectedPointOfSaleId={preselectedPvId}
+          onConfirm={(pvId, expected) => void emitWith(pvId, expected)}
+          isSubmitting={emitInvoice.isPending}
+          notice={notice}
+        />
+      )}
+
+      {!isRi && activePVs.length > 1 && (
         <EmitirComprobanteDialog
           open={dialogOpen}
           onOpenChange={(next) => {

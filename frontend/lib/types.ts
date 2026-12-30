@@ -410,6 +410,11 @@ export interface Product {
    */
   stockControlType?: StockControlType
   /**
+   * factura-a-b-responsable-inscripto: alícuota de IVA como texto decimal
+   * ("10.50"). `null` = usa la del padre o la de la cuenta.
+   */
+  ivaRate?: string | null
+  /**
    * balanza-etiquetas-pos (D2): código de PLU de la balanza etiquetadora —
    * un TERCER código del producto, distinto de `sku` y `barcode`. `null`/
    * `undefined` = sin asignar. Único por cuenta entre productos vivos; nunca
@@ -477,6 +482,14 @@ export interface SaleFiscalState {
   caeDueDate?: string | null
   /** factura-fiscal-imprimible: "factura_c", etc. */
   comprobanteType?: string | null
+  /** factura-a-b-responsable-inscripto: observaciones de ARCA (sólo se muestran en A y B). */
+  observations?: ArcaObservation[]
+}
+
+/** Observación de ARCA sobre un comprobante autorizado. */
+export interface ArcaObservation {
+  code: number
+  message: string
 }
 
 export interface Sale {
@@ -963,6 +976,9 @@ export interface Client {
   taxId?: string
   ivaCondition?: IvaCondition
   legalName?: string
+  /** factura-a-b-responsable-inscripto: domicilio fiscal (lo exige la Factura A).
+   * En la escritura: undefined = no viaja (se conserva); null = borrar. */
+  fiscalAddress?: string | null
 }
 
 /** Lo que un formulario o un importador entrega para dar de alta o editar un

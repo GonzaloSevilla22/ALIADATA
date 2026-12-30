@@ -51,6 +51,10 @@ const perfil = (overrides: Partial<FiscalProfile> = {}): FiscalProfile => ({
   domicilioComercial: null,
   iibbNumero: "0712345",
   inicioActividades: null,
+  ivaRateDefault: "21",
+  facturaAModalidad: null,
+  facturaAConfirmadaAt: null,
+  facturaAHabilitacionPendiente: false,
   ...overrides,
 })
 

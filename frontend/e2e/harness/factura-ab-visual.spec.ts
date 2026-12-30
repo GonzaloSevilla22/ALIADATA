@@ -1,0 +1,109 @@
+/**
+ * factura-a-b-responsable-inscripto (8.9 / 8.10) — pasada visual de las
+ * superficies de la Factura A y B en 1280 / 375 × claro / oscuro, con chequeo
+ * de desborde horizontal, foco al título y manejo por teclado.
+ */
+import { test, expect, type Page } from "@playwright/test"
+import path from "node:path"
+
+const DIR = process.env.FACTURA_AB_SHOT_DIR ?? path.join("test-results", "factura-ab")
+const SIZES = [
+  { width: 1280, height: 900 },
+  { width: 375, height: 740 },
+]
+const THEMES = ["claro", "oscuro"] as const
+
+async function open(page: Page, caso: string, theme: (typeof THEMES)[number]) {
+  await page.goto(`/dev-harness/facturar-venta?ri=${caso}&theme=${theme === "oscuro" ? "dark" : "light"}`)
+  await page.getByTestId("harness-title").waitFor()
+}
+
+async function noHorizontalOverflow(page: Page) {
+  const overflow = await page.evaluate(() => {
+    const dialog = document.querySelector('[role="dialog"]')
+    const targets = [document.documentElement, ...(dialog ? [dialog, ...dialog.querySelectorAll("div")] : [])]
+    return targets.filter((el) => el.scrollWidth > el.clientWidth + 1 && getComputedStyle(el).overflowX !== "visible")
+      .map((el) => el.className.toString().slice(0, 60))
+  })
+  expect(overflow).toEqual([])
+}
+
+async function shot(page: Page, name: string, width: number, theme: string, fullPage = false) {
+  await page.waitForTimeout(400)
+  await page.screenshot({ path: path.join(DIR, `${name}-${width}-${theme}.png`), fullPage })
+}
+
+const DIALOGS: Array<[string, string, string]> = [
+  ["a", "dialogo-factura-a", "Factura A"],
+  ["b", "dialogo-factura-b-dos-alicuotas", "Factura B"],
+  ["bloqueada", "dialogo-bloqueada", "Factura A"],
+  ["sin-cliente", "dialogo-sin-cliente", "Factura B"],
+  ["cargando", "dialogo-cargando", "Facturar venta"],
+  ["error", "dialogo-error", "Facturar venta"],
+  ["cerrada", "dialogo-produccion-cerrada", "Facturar venta"],
+]
+
+for (const size of SIZES) {
+  for (const theme of THEMES) {
+    test.describe(`${size.width} ${theme}`, () => {
+      test.use({ viewport: size })
+
+      for (const [caso, name, heading] of DIALOGS) {
+        test(name, async ({ page }) => {
+          await open(page, caso, theme)
+          const button = page.getByRole("button", { name: /Emitir comprobante AFIP/ })
+          await expect(button).toBeEnabled()
+          await button.focus()
+          await page.keyboard.press("Enter")
+          const title = page.getByRole("dialog").getByRole("heading", { level: 2, name: heading })
+          await expect(title).toBeFocused()
+          if (caso === "error") await page.getByRole("button", { name: "Reintentar" }).waitFor()
+          await noHorizontalOverflow(page)
+          // El pie queda a la vista aunque el contenido tenga scroll.
+          await expect(page.getByRole("button", { name: "Cancelar" })).toBeInViewport()
+          await shot(page, name, size.width, theme)
+          if (caso === "b") {
+            await page.getByRole("dialog").getByText("Punto de venta").scrollIntoViewIfNeeded()
+            await shot(page, `${name}-final`, size.width, theme)
+          }
+          await page.keyboard.press("Escape")
+          await expect(page.getByRole("dialog")).toHaveCount(0)
+        })
+      }
+
+      test("completar el cliente desde el bloqueo", async ({ page }) => {
+        await open(page, "bloqueada", theme)
+        await page.getByRole("button", { name: /Emitir comprobante AFIP/ }).click()
+        await page.getByRole("button", { name: "Completar datos del cliente" }).click()
+        await page.getByRole("heading", { name: "Datos del cliente" }).waitFor()
+        await shot(page, "dialogo-datos-del-cliente", size.width, theme)
+      })
+
+      for (const [caso, name, ready] of [
+        ["observaciones", "comprobante-observaciones", "Ir a la configuración fiscal"],
+        ["cliente", "formulario-cliente", "Domicilio fiscal"],
+        ["producto", "formulario-producto", "Alícuota de IVA"],
+        ["config", "configuracion-iva-factura-a", "IVA y Factura A"],
+      ]) {
+        test(name, async ({ page }) => {
+          await open(page, caso, theme)
+          await page.getByText(ready).first().waitFor()
+          await noHorizontalOverflow(page)
+          if (caso === "config") await page.getByText(ready).first().scrollIntoViewIfNeeded()
+          if (caso === "producto") await page.getByText(ready).first().scrollIntoViewIfNeeded()
+          await shot(page, name, size.width, theme, caso === "observaciones" || caso === "cliente")
+        })
+      }
+
+      test("entrada /ventas: Facturar → Emitir comprobante → vista previa", async ({ page }) => {
+        await open(page, "ventas", theme)
+        await page.getByRole("button", { name: /^Facturar/ }).filter({ visible: true }).first().click()
+        const emit = page.getByRole("button", { name: /Emitir comprobante AFIP/ }).filter({ visible: true }).first()
+        await expect(emit).toBeEnabled()
+        await emit.click()
+        await expect(page.getByRole("dialog").getByRole("heading", { level: 2, name: "Factura A" })).toBeVisible()
+        await shot(page, "entrada-ventas", size.width, theme)
+      })
+    })
+  }
+}

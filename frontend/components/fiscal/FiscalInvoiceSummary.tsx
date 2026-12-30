@@ -18,6 +18,7 @@ import { Check, Copy, ExternalLink } from "lucide-react"
 import { toast } from "sonner"
 
 import { Button } from "@/components/ui/button"
+import { ArcaObservations } from "@/components/fiscal/ArcaObservations"
 import { FiscalDocumentBadge } from "@/components/fiscal/FiscalDocumentBadge"
 import {
   ARCA_CONSTATACION_URL,
@@ -25,7 +26,7 @@ import {
   invoiceDisplayName,
 } from "@/lib/fiscal-comprobante"
 import { formatDate } from "@/lib/format"
-import type { FiscalDocumentStatus, SaleFiscalState } from "@/lib/types"
+import type { ArcaObservation, FiscalDocumentStatus, SaleFiscalState } from "@/lib/types"
 
 interface FiscalInvoiceSummaryProps {
   fiscal: SaleFiscalState
@@ -35,6 +36,9 @@ interface FiscalInvoiceSummaryProps {
 
 export function FiscalInvoiceSummary({ fiscal, onStatusChange }: FiscalInvoiceSummaryProps) {
   const [copied, setCopied] = useState(false)
+  // Lo que llega en vivo manda sobre la lectura, sólo para el mismo comprobante.
+  const [live, setLive] = useState<{ documentId: string; observations: ArcaObservation[] } | null>(null)
+  const observations = live?.documentId === fiscal.documentId ? live.observations : fiscal.observations
   const name = invoiceDisplayName(fiscal)
   const cae = hasPrintableInvoice(fiscal) ? fiscal.cae ?? null : null
 
@@ -58,6 +62,7 @@ export function FiscalInvoiceSummary({ fiscal, onStatusChange }: FiscalInvoiceSu
         initialFrozen={fiscal.frozen}
         verbose
         onStatusChange={onStatusChange}
+        onArcaObservations={(next) => setLive({ documentId: fiscal.documentId, observations: next })}
       />
       {name && <span className="text-xs text-muted-foreground tabular-nums">{name}</span>}
       {cae && (
@@ -88,6 +93,7 @@ export function FiscalInvoiceSummary({ fiscal, onStatusChange }: FiscalInvoiceSu
           </a>
         </span>
       )}
+      <ArcaObservations comprobanteType={fiscal.comprobanteType} observations={observations} />
     </span>
   )
 }

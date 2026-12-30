@@ -26,6 +26,9 @@ export type IvaCondition =
 
 export type Ambiente = "homologacion" | "produccion"
 
+/** factura-a-b-responsable-inscripto (D9): qué Factura A habilitó ARCA. */
+export type FacturaAModalidad = "sin_leyenda" | "pago_cbu_informada" | "sujeta_a_retencion"
+
 export interface FiscalProfile {
   id: string
   accountId: string
@@ -45,6 +48,13 @@ export interface FiscalProfile {
   iibbNumero: string | null
   /** "YYYY-MM-DD" */
   inicioActividades: string | null
+  // factura-a-b-responsable-inscripto
+  /** Texto decimal ("21" / "10.50"): alícuota de un producto sin la suya. */
+  ivaRateDefault: string
+  facturaAModalidad: FacturaAModalidad | null
+  facturaAConfirmadaAt: string | null
+  /** ARCA observó la 10234: no salen Facturas A hasta confirmar de nuevo. */
+  facturaAHabilitacionPendiente: boolean
 }
 
 export interface FiscalProfileApiRow {
@@ -66,6 +76,11 @@ export interface FiscalProfileApiRow {
   domicilio_comercial?: string | null
   iibb_numero?: string | null
   inicio_actividades?: string | null
+  // factura-a-b-responsable-inscripto
+  iva_rate_default?: string | null
+  factura_a_modalidad?: FacturaAModalidad | null
+  factura_a_confirmada_at?: string | null
+  factura_a_habilitacion_pendiente?: boolean
 }
 
 export interface FiscalProfileInput {
@@ -83,6 +98,10 @@ export interface FiscalProfileInput {
   domicilio_comercial?: string | null
   iibb_numero?: string | null
   inicio_actividades?: string | null
+  // factura-a-b-responsable-inscripto: ausente = conservar. Mandar la modalidad,
+  // aunque no cambie, renueva `factura_a_confirmada_at` en el servidor.
+  iva_rate_default?: string
+  factura_a_modalidad?: FacturaAModalidad | null
 }
 
 export function mapFiscalProfileRow(r: FiscalProfileApiRow): FiscalProfile {
@@ -104,6 +123,10 @@ export function mapFiscalProfileRow(r: FiscalProfileApiRow): FiscalProfile {
     domicilioComercial:        r.domicilio_comercial ?? null,
     iibbNumero:                r.iibb_numero ?? null,
     inicioActividades:         r.inicio_actividades ?? null,
+    ivaRateDefault:            r.iva_rate_default ?? "21",
+    facturaAModalidad:         r.factura_a_modalidad ?? null,
+    facturaAConfirmadaAt:      r.factura_a_confirmada_at ?? null,
+    facturaAHabilitacionPendiente: r.factura_a_habilitacion_pendiente ?? false,
   }
 }
 
@@ -186,6 +209,7 @@ export function useUpsertFiscalProfile() {
     },
     onSuccess: () => {
       queryClient.invalidateQueries({ queryKey: queryKeys.fiscalProfile.all() })
+      queryClient.invalidateQueries({ queryKey: queryKeys.invoicePreview.all() })
     },
     onError: (err: unknown) => {
       const message = err instanceof Error ? err.message : String(err)

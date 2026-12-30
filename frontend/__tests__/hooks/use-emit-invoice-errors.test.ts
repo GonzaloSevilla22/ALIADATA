@@ -11,6 +11,7 @@ vi.mock("@/lib/api/python-client", () => ({ pythonClient: { get: vi.fn(), post: 
 
 import { pythonClient } from "@/lib/api/python-client"
 import { translateEmitInvoiceError, useEmitInvoice } from "@/hooks/data/use-sales-orders"
+import { PythonApiError } from "@/lib/api/python-api-error"
 
 describe("translateEmitInvoiceError", () => {
   it("sales_order_out_of_sync: la venta cambió — tocar «Facturar» de nuevo la actualiza", () => {
@@ -62,15 +63,16 @@ describe("translateEmitInvoiceError", () => {
       .toBe("Tu sesión venció. Te llevamos al inicio de sesión.")
   })
 
-  // factura-a-b-responsable-inscripto (A1): la base ya no responde
-  // ri_not_supported a un RI en producción sino ri_production_not_enabled.
-  // El token viejo se sigue reconociendo (base anterior a la migración).
+  // factura-a-b-responsable-inscripto: la base responde
+  // ri_production_not_enabled a un RI en producción (design D14). El token
+  // viejo se sigue reconociendo (base anterior a la migración).
   it.each([
-    "Sin permiso: ri_production_not_enabled: la Factura A y B estará disponible pronto.",
-    "Sin permiso: ri_not_supported: la facturación A/B para Responsables Inscriptos aún no está disponible.",
-  ])("emisor RI todavía cerrado: %s", (raw) => {
-    expect(translateEmitInvoiceError(raw))
-      .toBe("La facturación A/B para Responsables Inscriptos aún no está disponible.")
+    ["Sin permiso: ri_production_not_enabled: la Factura A y B estará disponible pronto.",
+      "La Factura A y B estará disponible pronto."],
+    ["Sin permiso: ri_not_supported: la facturación A/B para Responsables Inscriptos aún no está disponible.",
+      "La facturación A/B para Responsables Inscriptos aún no está disponible."],
+  ])("emisor RI todavía cerrado: %s", (raw, expected) => {
+    expect(translateEmitInvoiceError(raw)).toBe(expected)
   })
 })
 
@@ -93,5 +95,40 @@ describe("useEmitInvoice — refresco del listado de ventas", () => {
     const keys = spy.mock.calls.map((c) => (c[0] as { queryKey?: readonly unknown[] })?.queryKey?.[0])
     expect(keys).toContain("sales")
     expect(keys).toContain("salesOrders")
+  })
+})
+
+describe("translateEmitInvoiceError — códigos de Factura A y B", () => {
+  it.each([
+    ["invoice_plan_changed", "La venta cambió desde que la revisaste. Mirá la vista previa y confirmá de nuevo."],
+    ["invoice_data_incomplete", "Faltan datos para emitir la factura."],
+    ["ri_production_not_enabled", "La Factura A y B estará disponible pronto."],
+    ["invoice_a_mode_missing", "Indicá en la configuración fiscal qué Factura A te habilitó ARCA."],
+    ["invoice_a_mode_unsupported", "La app todavía emite sólo la Factura A sin leyenda."],
+    ["invoice_a_habilitation_pending", "ARCA indicó que tu habilitación para emitir Factura A está pendiente. Resolvé el trámite y volvé a confirmar la modalidad en la configuración fiscal."],
+    ["invalid_comprobante_for_issuer", "Ese tipo de comprobante no corresponde a tu condición frente al IVA."],
+    ["receptor_invalid_for_type", "El cliente no corresponde a ese tipo de factura. Revisá sus datos."],
+    ["iva_breakdown_invalid", "No pudimos calcular el IVA de esta venta. Revisá sus líneas y probá de nuevo."],
+  ])("%s", (code, expected) => {
+    expect(translateEmitInvoiceError(`Conflicto: ${code}: detalle técnico`)).toBe(expected)
+    expect(translateEmitInvoiceError("detalle sin token", code)).toBe(expected)
+  })
+
+  it("el error de la mutación conserva el code", async () => {
+    vi.mocked(pythonClient.post).mockRejectedValueOnce(
+      new PythonApiError("Conflicto: x", 409, { code: "invoice_plan_changed" }),
+    )
+    const client = new QueryClient({ defaultOptions: { mutations: { retry: false } } })
+    const { result } = renderHook(() => useEmitInvoice("so-1"), {
+      wrapper: ({ children }: { children: React.ReactNode }) =>
+        React.createElement(QueryClientProvider, { client }, children),
+    })
+
+    await act(async () => {
+      await expect(result.current.mutateAsync({})).rejects.toMatchObject({
+        code: "invoice_plan_changed",
+        message: "La venta cambió desde que la revisaste. Mirá la vista previa y confirmá de nuevo.",
+      })
+    })
   })
 })

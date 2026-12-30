@@ -15,11 +15,13 @@ import {
   CostPriceFields,
   InheritedCategoryField,
   InheritedUnitField,
+  IvaRateField,
   ProductNameField,
   ScalePluField,
   SkuField,
   StockFields,
   useCostPriceFields,
+  useIvaRateField,
 } from "@/components/forms/ProductFormFields"
 import type { Product } from "@/lib/types"
 
@@ -61,6 +63,7 @@ export function VariantProductForm({ parent, onSuccess, initialData, heading }: 
 
   const [name, setName] = useState(initialData?.name || "")
   const money = useCostPriceFields({ cost: initialData?.cost ?? null, price: initialData?.price || 0 })
+  const iva = useIvaRateField(initialData?.ivaRate)
   const [stock, setStock] = useState(initialData?.stock || 0)
   const [minStock, setMinStock] = useState(initialData?.minStock ?? 10)
   const [barcode, setBarcode] = useState(initialData?.barcode || "")
@@ -90,6 +93,7 @@ export function VariantProductForm({ parent, onSuccess, initialData, heading }: 
       ...(!initialData || money.costTouched ? { cost: money.cost } : {}),
       price: money.price,
       margin: money.margin,
+      ...(iva.touched ? { ivaRate: iva.rate } : {}),
       minStock,
       barcode,
       sku: sku.trim() || undefined,
@@ -148,6 +152,8 @@ export function VariantProductForm({ parent, onSuccess, initialData, heading }: 
         />
 
         <CostPriceFields fields={money} />
+
+        <IvaRateField field={iva} variant />
 
         <StockFields
           isEdit={!!initialData}

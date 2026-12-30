@@ -18,6 +18,7 @@ interface ClientApiRow {
   iva_condition?: IvaCondition | null
   legal_name?: string | null
   payment_terms_days?: number | null
+  fiscal_address?: string | null
   created_at: string
 }
 
@@ -35,6 +36,7 @@ function mapClient(c: ClientApiRow): Client {
     taxId:        c.tax_id       || undefined,
     ivaCondition: c.iva_condition || undefined,
     legalName:    c.legal_name   || undefined,
+    fiscalAddress: c.fiscal_address || undefined,
     // cobranzas-vencimientos: null explicito = "usa el plazo de la cuenta" —
     // se PRESERVA (nunca degrada a 0 ni a undefined: el form necesita saber
     // el valor vigente para no pisarlo, D14).
@@ -93,11 +95,13 @@ export function useClients() {
         ...(client.paymentTermsDays !== undefined
           ? { payment_terms_days: client.paymentTermsDays }
           : {}),
+        ...(client.fiscalAddress !== undefined ? { fiscal_address: client.fiscalAddress } : {}),
       })
       return mapClient(row)
     },
     onSuccess: () => {
       queryClient.invalidateQueries({ queryKey: queryKeys.clients.all() })
+      queryClient.invalidateQueries({ queryKey: queryKeys.invoicePreview.all() })
     },
   })
 
@@ -116,10 +120,13 @@ export function useClients() {
         ...(client.paymentTermsDays !== undefined
           ? { payment_terms_days: client.paymentTermsDays }
           : {}),
+        // factura-a-b-responsable-inscripto: mismo tri-estado (null borra).
+        ...(client.fiscalAddress !== undefined ? { fiscal_address: client.fiscalAddress } : {}),
       })
     },
     onSuccess: () => {
       queryClient.invalidateQueries({ queryKey: queryKeys.clients.all() })
+      queryClient.invalidateQueries({ queryKey: queryKeys.invoicePreview.all() })
     },
   })
 

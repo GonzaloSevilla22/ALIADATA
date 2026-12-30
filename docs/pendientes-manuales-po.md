@@ -171,7 +171,45 @@ Sin esto, una cuenta en `homologacion` no puede pedir CAE desde la app: el compr
 - [ ] Guardá con **redeploy** y esperá a que el deploy termine en verde.
 - [ ] Comprobación: con la cuenta de prueba en `homologacion`, abrí **Configuración → Fiscal**. **Qué esperar**: el CUIT del representante que muestra es el de homologación. Si no aparece ninguno, falta `AFIP_PLATFORM_CUIT_HOMO`.
 - [ ] ⚠️ **No cambies el ambiente de un perfil fiscal que tenga comprobantes pendientes**: el comprobante saldría por el ambiente nuevo.
-- [ ] La prueba completa es la primera emisión de homologación (grupo 10 de las tareas, después de las pantallas): tiene que terminar con CAE. Si queda pendiente con un aviso de variables sin configurar, falta alguna de las tres.
+- [ ] La prueba completa es la primera emisión de homologación (grupo 10 de las tareas, abajo): tiene que terminar con CAE. Si queda pendiente con un aviso de variables sin configurar, falta alguna de las tres.
+
+### 15.b Prueba en homologación desde la app (antes de abrir producción)
+
+Hacelo cuando las pantallas de Factura A y B estén desplegadas. Todo es de prueba: no sale ningún comprobante con validez fiscal.
+
+**La cuenta de prueba** (una sola vez):
+
+- [ ] En la app, con una cuenta **distinta de tu negocio y de la de la primera cuenta Responsable Inscripto**, abrí **Configuración → Fiscal** y cargá: condición «Responsable Inscripto», ambiente **Homologación**, el CUIT de la plataforma y un punto de venta que ninguna otra cuenta con ese CUIT tenga activo.
+- [ ] En la sección **«IVA y Factura A»**: dejá la alícuota en 21 % y en «Factura A habilitada por ARCA» elegí **Sin leyenda**.
+
+**Tres clientes** (en Clientes, con «Datos fiscales»):
+
+- [ ] Un **Responsable Inscripto** con CUIT real y activo (ARCA lo controla: uno inventado no sirve), razón social y **domicilio fiscal**.
+- [ ] Un **monotributista** con CUIT real y activo, razón social y domicilio fiscal.
+- [ ] Un **consumidor final** con DNI.
+
+**Las cinco emisiones.** En cada una: cargá la venta, tocá **«Facturar»**, mirá la vista previa y confirmá.
+
+- [ ] 1. **Factura B a consumidor final**: venta sin cliente.
+- [ ] 2. **Factura B con DNI**: venta al consumidor final con DNI.
+- [ ] 3. **Factura A a Responsable Inscripto**.
+- [ ] 4. **Factura A a monotributista**: el PDF tiene que traer la leyenda sobre el crédito fiscal.
+- [ ] 5. **Una con dos alícuotas**: dos productos, uno con «Alícuota de IVA» 10,5 % y otro 21 %.
+
+**Qué esperar en cada una:** pasa de «En trámite» a «Autorizado por AFIP» con su CAE; el PDF abre, dice «(HOMOLOGACION)» y la marca de prueba; el QR se puede leer; el total es exactamente lo cobrado.
+
+- [ ] Si en el comprobante aparece una **alerta o un aviso de ARCA**, sacale captura y mandámela (sin datos de terceros). Si la alerta dice que tu habilitación está pendiente, no sigas con las Facturas A.
+- [ ] Si ARCA rechaza porque el emisor no es Responsable Inscripto, pará y avisame: hay que decidir cómo probar (proposal, punto 4).
+
+### 15.c Primera emisión real (recién después de que se abra producción)
+
+Producción sigue cerrada para Responsables Inscriptos hasta que lo apruebes por escrito. Antes de ese visto bueno hacen falta las cinco pruebas de arriba, las respuestas de la primera cuenta Responsable Inscripto y las del contador sobre los textos de la factura.
+
+- [ ] Acordá un momento con la primera cuenta y acompañá la emisión.
+- [ ] Primero **una Factura B** chica y real. Verificá el CAE con «Verificar en ARCA» y escaneá el QR.
+- [ ] Después **una Factura A** a un cliente Responsable Inscripto conocido. Mismas verificaciones.
+- [ ] Avisale que las ventas viejas sin facturar salen con la fecha del día en que se emiten.
+- [ ] Recordale que la app **todavía no hace notas de crédito**: una factura mal hecha se anula en ARCA, «Comprobantes en línea».
 
 ## Registro de la corrida autónoma del 2026-11-04 (lo que hizo el agente)
 

@@ -23,6 +23,9 @@ import { isProductoPorUnidades } from "@/lib/unit-utils"
 import { formatStock } from "@/lib/format-unit"
 import { CAN_CONFIGURE, hasCapability } from "@/lib/rbac-capabilities"
 import { nextPriceOnCostChange, SUGGESTED_MARKUP_FACTOR } from "@/lib/product-pricing"
+import { formatIvaRate, ivaRateChoices, normalizeIvaRate } from "@/lib/iva"
+import { useFiscalProfile } from "@/hooks/data/use-fiscal-profile"
+import { Select, SelectContent, SelectItem, SelectTrigger, SelectValue } from "@/components/ui/select"
 import { cn } from "@/lib/utils"
 import { NO_BASE_UNIT, UnitSelect } from "@/components/forms/UnitSelect"
 import { toast } from "sonner"
@@ -168,6 +171,62 @@ export function ScalePluField({ value, onChange, error, baseUnitId }: ScalePluFi
       </p>
       {digitsWarning && <p className="text-[11px] text-warning">{digitsWarning}</p>}
       {error && <p className="text-[11px] text-destructive">{error}</p>}
+    </div>
+  )
+}
+
+// ── Alícuota de IVA ──────────────────────────────────────────────────────────
+
+const ACCOUNT_RATE = "account"
+
+/**
+ * factura-a-b-responsable-inscripto (D3): estado de la alícuota. `null` = la de
+ * la cuenta (o la del padre). `touched` es el tri-estado de la edición: sin
+ * tocar, no viaja y el servidor la conserva.
+ */
+export function useIvaRateField(initial: string | null | undefined) {
+  const [rate, setRate] = useState<string | null>(initial ? normalizeIvaRate(initial) : null)
+  const [touched, setTouched] = useState(false)
+  const onChange = useCallback((value: string | null) => {
+    setRate(value)
+    setTouched(true)
+  }, [])
+  return { rate, touched, onChange }
+}
+
+/** Sólo existe para un Responsable Inscripto: cualquier otro no ve nada nuevo. */
+export function IvaRateField({
+  field,
+  variant = false,
+}: {
+  field: ReturnType<typeof useIvaRateField>
+  variant?: boolean
+}) {
+  const { profile } = useFiscalProfile()
+  if (profile?.ivaCondition !== "responsable_inscripto") return null
+
+  return (
+    <div className="flex flex-col gap-2">
+      <Label htmlFor="product-iva-rate" className="text-foreground">Alícuota de IVA</Label>
+      <Select
+        value={field.rate ?? ACCOUNT_RATE}
+        onValueChange={(v) => field.onChange(v === ACCOUNT_RATE ? null : v)}
+      >
+        <SelectTrigger id="product-iva-rate" className="bg-background border-border text-foreground">
+          <SelectValue />
+        </SelectTrigger>
+        <SelectContent className="bg-popover border-border">
+          <SelectItem value={ACCOUNT_RATE}>
+            {variant ? "Hereda la del producto padre" : "Usar la de la cuenta"}
+          </SelectItem>
+          {ivaRateChoices(field.rate).map((rate) => (
+            <SelectItem key={rate} value={rate}>{formatIvaRate(rate)}</SelectItem>
+          ))}
+        </SelectContent>
+      </Select>
+      <p className="text-[11px] text-muted-foreground">
+        El precio ya incluye el IVA. Sólo alícuotas gravadas: no hay exentos.
+      </p>
     </div>
   )
 }

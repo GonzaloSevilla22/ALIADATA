@@ -44,6 +44,7 @@ function toFormInitialData(c: ClientActivity): Client {
     taxId:        c.taxId,
     ivaCondition: c.ivaCondition as IvaCondition | undefined,
     legalName:    c.legalName,
+    fiscalAddress: c.fiscalAddress,
   }
 }
 
