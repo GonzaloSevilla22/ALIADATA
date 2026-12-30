@@ -64,7 +64,8 @@ class FiscalDocumentRepository(BaseRepository):
         """
         rows = await self.fetch(
             """
-            SELECT COALESCE(NULLIF(btrim(soi.name_snapshot), ''), p.name) AS name_snapshot,
+            SELECT soi.id AS item_id,
+                   COALESCE(NULLIF(btrim(soi.name_snapshot), ''), p.name) AS name_snapshot,
                    COALESCE(NULLIF(btrim(soi.sku_snapshot), ''), NULLIF(btrim(p.sku), '')) AS sku_snapshot,
                    soi.quantity,
                    soi.price,

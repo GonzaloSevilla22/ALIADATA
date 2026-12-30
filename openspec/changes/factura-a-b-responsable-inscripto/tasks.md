@@ -87,12 +87,12 @@
 
 ## 7. PDF (PR B)
 
-- [ ] 7.1 Red de seguridad: tests de Factura C en verde y sin editar en todo el grupo
-- [ ] 7.2 RED/GREEN `build_invoice_view` para A: netos por línea, IVA por alícuota, receptor completo, leyenda por condición del receptor y por observación 10217, 409 si el desglose no suma
-- [ ] 7.3 RED/GREEN `build_invoice_view` para B: precios finales, bloque de Transparencia Fiscal, «A CONSUMIDOR FINAL»
-- [ ] 7.4 Textos legales como constantes con la norma citada
-- [ ] 7.5 Render y golden nuevos de A y B: una página, 60 líneas, dos alícuotas, A con la leyenda disparada por 10217, con y sin marca, homologación con marca de agua. Mirar las páginas renderizadas
-- [ ] 7.6 QR con `tipoCmp` 1 y 6
+- [x] 7.1 Red de seguridad: tests de Factura C en verde y sin editar en todo el grupo
+- [x] 7.2 RED/GREEN `build_invoice_view` para A: netos por línea, IVA por alícuota, receptor completo, leyenda por condición del receptor y por observación 10217, 409 si el desglose no suma
+- [x] 7.3 RED/GREEN `build_invoice_view` para B: precios finales, bloque de Transparencia Fiscal, «A CONSUMIDOR FINAL»
+- [x] 7.4 Textos legales como constantes con la norma citada
+- [x] 7.5 Render y golden nuevos de A y B: una página, 60 líneas, dos alícuotas, A con la leyenda disparada por 10217, con y sin marca, homologación con marca de agua. Mirar las páginas renderizadas
+- [x] 7.6 QR con `tipoCmp` 1 y 6
 
 ## 8. Pantallas (PR B)
 

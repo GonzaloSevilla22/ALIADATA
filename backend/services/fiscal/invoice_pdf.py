@@ -1,5 +1,6 @@
 """
-factura-fiscal-imprimible — representación impresa de la Factura C autorizada.
+factura-fiscal-imprimible — representación impresa de la factura autorizada
+(Factura C; Factura A y B desde factura-a-b-responsable-inscripto).
 
 Tres piezas separadas a propósito (D2):
 
@@ -83,10 +84,30 @@ QR_BASE_URL = "https://www.afip.gob.ar/fe/qr/"
 # Constatación pública de comprobantes con CAE.
 CONSTATACION_URL = "https://servicioscf.afip.gob.ar/publico/comprobantes/cae.aspx"
 
-# Hoy sólo se emite Factura C en pesos. A/B quedan preparadas en las tablas
-# pero se rechazan hasta que exista un emisor RI (falta el desglose por
-# alícuota y la leyenda del Régimen de Transparencia Fiscal al Consumidor).
-PRINTABLE_TYPES = frozenset({"factura_c"})
+# Sólo facturas en pesos. Las notas de crédito y débito se rechazan.
+PRINTABLE_TYPES = frozenset({"factura_a", "factura_b", "factura_c"})
+
+# ── Textos legales de A y B (design D10). Los confirma el contador antes de abrir
+# producción al Responsable Inscripto (PR C). ─────────────────────────────────
+
+# RG 1415/2003, art. 15 inc. a), texto según RG 5003/2021, art. 20: Factura A
+# emitida a un sujeto adherido al monotributo. (El mensaje de la observación
+# 10217 de WSFEv1 usa otra redacción; se imprime la de la norma.)
+MONOTRIBUTO_CREDIT_LEGEND = (
+    "El crédito fiscal discriminado en el presente comprobante, sólo podrá ser computado a "
+    "efectos del Régimen de Sostenimiento e Inclusión Fiscal para Pequeños Contribuyentes de "
+    "la Ley Nº 27.618"
+)
+# RG 5614/2024, Régimen de Transparencia Fiscal al Consumidor (Ley 27.743): la
+# Factura B informa el IVA contenido y los demás impuestos nacionales indirectos.
+TRANSPARENCY_TITLE = "Régimen de Transparencia Fiscal al Consumidor (Ley 27.743)"
+TRANSPARENCY_VAT_LABEL = "IVA Contenido:"
+TRANSPARENCY_OTHER_LABEL = "Otros Impuestos Nacionales Indirectos:"
+# RG 1415/2003, Anexo II: comprador sin identificar en un comprobante B.
+UNIDENTIFIED_B_RECEPTOR = "A CONSUMIDOR FINAL"
+
+# Observación de WSFEv1: el receptor está activo en el monotributo.
+_OBS_RECEPTOR_MONOTRIBUTO = 10217
 
 _COPY_LABELS = {"original": "ORIGINAL", "duplicado": "DUPLICADO"}
 
@@ -153,6 +174,8 @@ class InvoiceLineView:
     subtotal: str
     # Código del producto (snapshot de la línea); va en su propia columna, delante de la descripción.
     code: str | None = None
+    # Sólo Factura A (IVA discriminado): con ella, `unit_price` y `subtotal` son netos.
+    iva_rate: str | None = None
 
 
 @dataclass(frozen=True)
@@ -182,6 +205,12 @@ class InvoiceView:
     cae_due_date: str
     qr_url: str
     filename: str
+    # Factura A: renglones (rótulo, importe) antes del total (neto gravado e IVA por alícuota).
+    total_rows: tuple[tuple[str, str], ...] = ()
+    # Factura A a un monotributista: la leyenda sobre el crédito fiscal.
+    legend: str | None = None
+    # Factura B: el bloque de Transparencia Fiscal, (rótulo, importe).
+    transparency: tuple[tuple[str, str], ...] | None = None
 
 
 # ── Helpers de formato ────────────────────────────────────────────────────────
@@ -298,6 +327,119 @@ def _receptor_lines(doc: Mapping, doc_tipo: int, doc_nro: int) -> tuple[str, ...
     return tuple(lines)
 
 
+# ── Factura A y B ─────────────────────────────────────────────────────────────
+
+def _json_value(value: object) -> object:
+    """jsonb tal como llega (asyncpg sin codec lo entrega como texto); ilegible → None."""
+    if not isinstance(value, str):
+        return value
+    try:
+        return json.loads(value)
+    except ValueError:
+        return None
+
+
+def _mismatch(detail: str) -> InvoiceNotPrintable:
+    return InvoiceNotPrintable(
+        "invoice_lines_mismatch", f"{detail}: no se imprime una factura que no coincide con ARCA."
+    )
+
+
+def _close(a: Decimal, b: Decimal) -> bool:
+    return abs(a - b) <= _LINES_TOLERANCE
+
+
+def _declared_vat(doc: Mapping, total: Decimal) -> tuple[Decimal | None, Decimal]:
+    """(neto, IVA) persistidos al emitir. El IVA es obligatorio; el neto, si está, cierra el total."""
+    if doc.get("iva_amount") is None:
+        raise _mismatch("El comprobante no tiene guardado su IVA")
+    iva = Decimal(str(doc["iva_amount"]))
+    neto = None if doc.get("neto") is None else Decimal(str(doc["neto"]))
+    if neto is not None and not _close(neto + iva, total):
+        raise _mismatch(f"Neto {neto} más IVA {iva} no da el total autorizado {total}")
+    return neto, iva
+
+
+def _rate_label(rate: object) -> str:
+    return f"{format(Decimal(str(rate)).normalize(), 'f').replace('.', ',')}%"
+
+
+@dataclass(frozen=True)
+class _Discriminated:
+    """El desglose congelado de una A, ya verificado contra el comprobante y su detalle."""
+
+    lines: tuple[tuple[Decimal, str], ...]      # (neto, alícuota) por línea, en el orden del detalle
+    total_rows: tuple[tuple[str, str], ...]
+
+
+def _discriminated(doc: Mapping, lines: Sequence[Mapping], total: Decimal) -> _Discriminated:
+    """Factura A: todo sale de `iva_breakdown` (nunca se recalcula el IVA)."""
+    neto, iva = _declared_vat(doc, total)
+    breakdown = _json_value(doc.get("iva_breakdown"))
+    if neto is None or not isinstance(breakdown, Mapping):
+        raise _mismatch("El comprobante no tiene guardado su desglose de IVA")
+    try:
+        rates = [(str(r["rate"]), Decimal(str(r["base"])), Decimal(str(r["amount"])))
+                 for r in breakdown["alicuotas"]]
+        by_item = {str(entry["item_id"]): (Decimal(str(entry["net"])), Decimal(str(entry["iva"])),
+                                           str(entry["rate"]))
+                   for entry in breakdown["lineas"]}
+    except (KeyError, TypeError, ArithmeticError) as exc:
+        raise _mismatch("El desglose de IVA del comprobante está incompleto") from exc
+
+    zero = Decimal("0")
+    if not (_close(sum((base for _, base, _ in rates), zero), neto)
+            and _close(sum((amount for _, _, amount in rates), zero), iva)):
+        raise _mismatch("Las alícuotas guardadas no suman el neto y el IVA del comprobante")
+    if len(by_item) != len(lines):
+        raise _mismatch("El desglose por línea no corresponde al detalle")
+
+    out: list[tuple[Decimal, str]] = []
+    for line in lines:
+        entry = by_item.get(str(line.get("item_id")))
+        if entry is None or not _close(entry[0] + entry[1], Decimal(str(line.get("subtotal") or 0))):
+            raise _mismatch("El desglose por línea no corresponde al detalle")
+        out.append((entry[0], _rate_label(entry[2])))
+
+    rows = [("Importe Neto Gravado:", _format_amount(neto, "ARS"))]
+    rows.extend((f"IVA {_rate_label(rate)}:", _format_amount(amount, "ARS")) for rate, _, amount in rates)
+    return _Discriminated(lines=tuple(out), total_rows=tuple(rows))
+
+
+def _observed_codes(doc: Mapping) -> set[int]:
+    """Los códigos de `arca_observaciones`; una lista ilegible no aporta ninguno."""
+    raw = _json_value(doc.get("arca_observaciones"))
+    codes: set[int] = set()
+    for item in raw if isinstance(raw, list) else []:
+        try:
+            codes.add(int(item["code"]))
+        except (KeyError, TypeError, ValueError):
+            continue
+    return codes
+
+
+def _ri_receptor_lines(doc: Mapping, letter: str, doc_tipo: int, doc_nro: int) -> tuple[str, ...]:
+    """Receptor de una A o B: lo congelado al emitir. La A exige razón social y domicilio."""
+    legal_name = str(doc.get("receptor_legal_name") or "").strip()
+    address = str(doc.get("receptor_address") or "").strip()
+    if letter == "A" and not (legal_name and address):
+        raise InvoiceNotPrintable(
+            "invoice_receptor_incomplete",
+            "El comprobante no tiene guardada la razón social o el domicilio del receptor, "
+            "que la Factura A tiene que mostrar.",
+        )
+    if letter == "B" and doc_tipo == DOC_TIPO_SIN_IDENTIFICAR:
+        return (UNIDENTIFIED_B_RECEPTOR,)
+    identification = f"CUIT: {format_cuit(doc_nro)}" if doc_tipo == DOC_TIPO_CUIT else (
+        f"DNI: {_format_thousands(str(doc_nro))}"
+    )
+    condition = _RECEPTOR_IVA_LABEL.get(doc.get("receptor_iva_condition") or "consumidor_final",
+                                        "Consumidor Final")
+    lines = [legal_name, f"Domicilio: {address}" if address else "", identification,
+             f"Condición frente al IVA: {condition}"]
+    return tuple(line for line in lines if line)
+
+
 # ── 1. Modelo de vista ────────────────────────────────────────────────────────
 
 def build_invoice_view(
@@ -362,6 +504,18 @@ def build_invoice_view(
         )
 
     letter = COMPROBANTE_LETTER[comprobante_type]
+    discriminated = _discriminated(doc, lines, total) if letter == "A" else None
+    transparency = None
+    if letter == "B":
+        _, contained_vat = _declared_vat(doc, total)
+        transparency = (
+            (TRANSPARENCY_VAT_LABEL, _format_amount(contained_vat, "ARS")),
+            (TRANSPARENCY_OTHER_LABEL, _format_amount(Decimal("0"), "ARS")),
+        )
+    legend = None
+    if letter == "A" and (doc.get("receptor_iva_condition") == "monotributista"
+                          or _OBS_RECEPTOR_MONOTRIBUTO in _observed_codes(doc)):
+        legend = MONOTRIBUTO_CREDIT_LEGEND
     tipo_cmp = COMPROBANTE_AFIP_CODE[comprobante_type]
     punto_de_venta = int(doc["punto_de_venta"])
     numero = int(doc["number"])
@@ -407,17 +561,14 @@ def build_invoice_view(
         numero=numero_text,
         comprobante_number=f"{pv_text}-{numero_text}",
         issue_date=_format_date(fecha),
-        receptor_lines=_receptor_lines(doc, doc_tipo, doc_nro),
+        receptor_lines=(
+            _receptor_lines(doc, doc_tipo, doc_nro) if letter == "C"
+            else _ri_receptor_lines(doc, letter, doc_tipo, doc_nro)
+        ),
         sale_condition="Cuenta Corriente" if sale_condition_kind == "credit" else "Contado",
         lines=tuple(
-            InvoiceLineView(
-                description=str(line.get("name_snapshot") or "").strip() or "Sin descripción",
-                quantity=_format_quantity(line.get("quantity") or 0, line.get("unit_symbol")),
-                unit_price=_format_unit_price(Decimal(str(line.get("price") or 0)), "ARS"),
-                subtotal=_format_amount(Decimal(str(line.get("subtotal") or 0)), "ARS"),
-                code=str(line.get("sku_snapshot") or "").strip() or None,
-            )
-            for line in lines
+            _line_view(line, None if discriminated is None else discriminated.lines[index])
+            for index, line in enumerate(lines)
         ),
         subtotal=_format_amount(total, "ARS"),
         total=_format_amount(total, "ARS"),
@@ -425,6 +576,29 @@ def build_invoice_view(
         cae_due_date=_format_date(cae_due),
         qr_url=qr_url,
         filename=f"factura-{letter}-{pv_text}-{numero_text}.pdf",
+        total_rows=() if discriminated is None else discriminated.total_rows,
+        legend=legend,
+        transparency=transparency,
+    )
+
+
+def _line_view(line: Mapping, net_and_rate: tuple[Decimal, str] | None) -> InvoiceLineView:
+    """Una línea del detalle. Sin `net_and_rate` (B y C), precio y subtotal finales;
+    con él (A), netos: el unitario sale de dividir el neto de la línea por la cantidad."""
+    quantity = Decimal(str(line.get("quantity") or 0))
+    price = Decimal(str(line.get("price") or 0))
+    subtotal = Decimal(str(line.get("subtotal") or 0))
+    iva_rate = None
+    if net_and_rate is not None:
+        subtotal, iva_rate = net_and_rate
+        price = subtotal / quantity if quantity else subtotal
+    return InvoiceLineView(
+        description=str(line.get("name_snapshot") or "").strip() or "Sin descripción",
+        quantity=_format_quantity(quantity, line.get("unit_symbol")),
+        unit_price=_format_unit_price(price, "ARS"),
+        subtotal=_format_amount(subtotal, "ARS"),
+        code=str(line.get("sku_snapshot") or "").strip() or None,
+        iva_rate=iva_rate,
     )
 
 
@@ -478,6 +652,9 @@ _QR_QUIET = 4           # módulos de zona de silencio
 _COLUMNS = (("Descripción", 96.0, "L"), ("Cantidad", 24.0, "R"),
             ("Precio unitario", 33.0, "R"), ("Subtotal", 33.0, "R"))
 _CODE_COLUMN = ("Código", 26.0, "L")
+# Factura A: se suma la alícuota y la descripción cede su ancho.
+_A_COLUMNS = (("Descripción", 84.0, "L"), ("Cantidad", 22.0, "R"), ("Precio unitario", 33.0, "R"),
+              ("Alíc.", 14.0, "R"), ("Subtotal", 33.0, "R"))
 _ROW_LINE = 4.6
 _HEAD_H = 7.0           # alto de la banda de la cabecera de la tabla
 # Alto de los totales + el bloque del CAE y el QR: van JUNTOS en la última
@@ -648,9 +825,22 @@ def _draw_header(pdf: _InvoicePDF, view: InvoiceView) -> None:
     pdf.set_y(box_top + box_h + 3)
 
 
+def _wrapped_receptor(pdf: _InvoicePDF, view: InvoiceView) -> tuple[str, ...]:
+    """A y B muestran el domicilio (hasta 200 caracteres): lo que no entra, sigue abajo.
+    La Factura C se dibuja como siempre."""
+    if view.letter == "C":
+        return view.receptor_lines
+    pdf.set_font("Helvetica", "", 8.5)
+    return tuple(
+        part
+        for line in view.receptor_lines
+        for part in pdf.multi_cell(_WIDTH - 4, 4.5, _latin1(line), dry_run=True, output="LINES")
+    )
+
+
 def _draw_receptor(pdf: _InvoicePDF, view: InvoiceView) -> None:
     top = pdf.get_y()
-    lines = view.receptor_lines
+    lines = _wrapped_receptor(pdf, view)
     height = 7 + 4.5 * (len(lines) + 1)
     pdf.rect(_MARGIN, top, _WIDTH, height)
     pdf.set_xy(_MARGIN + 2, top + 1.5)
@@ -694,15 +884,17 @@ def _has_codes(view: InvoiceView) -> bool:
 def _table_columns(view: InvoiceView) -> tuple[tuple[str, float, str], ...]:
     """Las columnas del detalle. La del código sólo existe si alguna línea lo tiene (una factura sin
     códigos conserva la tabla de siempre); su ancho sale del de la descripción."""
+    columns = _A_COLUMNS if view.total_rows else _COLUMNS
     if not _has_codes(view):
-        return _COLUMNS
-    label, width, align = _COLUMNS[0]
-    return (_CODE_COLUMN, (label, width - _CODE_COLUMN[1], align), *_COLUMNS[1:])
+        return columns
+    label, width, align = columns[0]
+    return (_CODE_COLUMN, (label, width - _CODE_COLUMN[1], align), *columns[1:])
 
 
 def _draw_line(pdf: _InvoicePDF, line: InvoiceLineView) -> None:
     code_w = _CODE_COLUMN[1] if _has_codes(pdf.view) else 0.0
-    desc_w = _COLUMNS[0][1] - code_w
+    columns = _table_columns(pdf.view)[1 if code_w else 0:]
+    desc_w = columns[0][1]
     pdf.set_font("Helvetica", "", 8.5)
     description = _latin1(line.description)
     code = _latin1(line.code or "")
@@ -721,30 +913,78 @@ def _draw_line(pdf: _InvoicePDF, line: InvoiceLineView) -> None:
     pdf.set_xy(_MARGIN + code_w + 1, top + 1)
     pdf.multi_cell(desc_w - 2, _ROW_LINE, description)
     pdf.set_xy(_MARGIN + code_w + desc_w, top)
-    for text, (_, width, align) in zip(
-        (line.quantity, line.unit_price, line.subtotal), _COLUMNS[1:]
-    ):
+    values = (line.quantity, line.unit_price, *((line.iva_rate,) if line.iva_rate else ()), line.subtotal)
+    for text, (_, width, align) in zip(values, columns[1:]):
         pdf.cell(width, _ROW_LINE + 2, _latin1(text), align=align)
     pdf.set_draw_color(*_RULE)
     pdf.line(_MARGIN, top + height, _MARGIN + _WIDTH, top + height)
     pdf.set_y(top + height)
 
 
+_LEGEND_LINE = 4.0
+_TRANSPARENCY_H = 18.0
+
+
+def _totals_height(pdf: _InvoicePDF, view: InvoiceView) -> float:
+    """Alto de los totales y de lo que va con ellos (leyenda de la A, bloque de la B)."""
+    if view.transparency is not None:
+        return 2 + 8 + _TRANSPARENCY_H + 2
+    if not view.total_rows:
+        return _TOTALS_H
+    height = 2 + 6 * len(view.total_rows) + 8
+    if view.legend:
+        pdf.set_font("Helvetica", "B", 8)
+        lines = pdf.multi_cell(_WIDTH - 4, _LEGEND_LINE, _latin1(view.legend), dry_run=True, output="LINES")
+        height += 2 + _LEGEND_LINE * len(lines) + 3
+    return height
+
+
 def _draw_totals(pdf: _InvoicePDF, view: InvoiceView) -> None:
-    if pdf.get_y() + _TOTALS_H + _AUTH_H > pdf.page_break_trigger:
+    if pdf.get_y() + _totals_height(pdf, view) + _AUTH_H > pdf.page_break_trigger:
         pdf.add_page()
     pdf.ln(2)
     label_w = 40.0
     value_w = 40.0
     x = _MARGIN + _WIDTH - label_w - value_w
-    pdf.set_x(x)
-    pdf.set_font("Helvetica", "", 9)
-    pdf.cell(label_w, 6, "Subtotal:", align="R")
-    pdf.cell(value_w, 6, _latin1(view.subtotal), align="R", new_x="LMARGIN", new_y="NEXT")
+    rows = view.total_rows
+    if not rows and view.transparency is None:
+        rows = (("Subtotal:", view.subtotal),)
+    for label, value in rows:
+        pdf.set_x(x)
+        pdf.set_font("Helvetica", "", 9)
+        pdf.cell(label_w, 6, _latin1(label), align="R")
+        pdf.cell(value_w, 6, _latin1(value), align="R", new_x="LMARGIN", new_y="NEXT")
     pdf.set_x(x)
     pdf.set_font("Helvetica", "B", 11)
     pdf.cell(label_w, 8, "Importe Total:", align="R")
     pdf.cell(value_w, 8, _latin1(view.total), align="R", new_x="LMARGIN", new_y="NEXT")
+    if view.transparency is not None:
+        _draw_transparency(pdf, view.transparency)
+    if view.legend:
+        _draw_legend(pdf, view.legend)
+
+
+def _draw_transparency(pdf: _InvoicePDF, rows: tuple[tuple[str, str], ...]) -> None:
+    top = pdf.get_y() + 2
+    pdf.set_draw_color(*_RULE)
+    pdf.rect(_MARGIN, top, _WIDTH, _TRANSPARENCY_H - 2)
+    pdf.set_xy(_MARGIN + 2, top + 1.5)
+    pdf.set_font("Helvetica", "B", 8.5)
+    pdf.cell(_WIDTH - 4, 4.5, _latin1(TRANSPARENCY_TITLE), new_x="LMARGIN", new_y="NEXT")
+    pdf.set_font("Helvetica", "", 8.5)
+    for label, value in rows:
+        pdf.set_x(_MARGIN + 2)
+        pdf.cell(70, 4.5, _latin1(label))
+        pdf.cell(30, 4.5, _latin1(value), align="R", new_x="LMARGIN", new_y="NEXT")
+    pdf.set_y(top + _TRANSPARENCY_H - 2)
+
+
+def _draw_legend(pdf: _InvoicePDF, legend: str) -> None:
+    pdf.ln(2)
+    pdf.set_x(_MARGIN)
+    pdf.set_font("Helvetica", "B", 8)
+    pdf.multi_cell(_WIDTH, _LEGEND_LINE, _latin1(legend), border=1, align="C", padding=(1, 2),
+                   new_x="LMARGIN", new_y="NEXT")
 
 
 def _draw_qr(pdf: _InvoicePDF, url: str, x: float, y: float) -> None:

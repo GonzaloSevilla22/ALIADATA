@@ -403,8 +403,8 @@ class TestNoSeImprimeConDatosAdivinados:
         ])
         assert v.total == "$ 32.500,00"
 
-    def test_factura_b_todavia_no(self):
-        exc = self._code(doc=sumar_doc(comprobante_type="factura_b"))
+    def test_una_nota_de_credito_todavia_no(self):
+        exc = self._code(doc=sumar_doc(comprobante_type="nota_credito_b"))
         assert exc.code == "invoice_type_not_printable"
 
     @pytest.mark.parametrize("status", ["pending_cae", "rejected", "voided"])
@@ -1176,3 +1176,376 @@ class TestCodigoDelProductoEnElDetalle:
         text, _ = _pdf_text(render_invoice_pdf(_view(lines=lines)))
 
         assert "$ 32.500,00" in text
+
+
+# ═══════════════════════════════════════════════════════════════════════════
+# factura-a-b-responsable-inscripto (grupo 7, design D10) — Factura A y B.
+#
+# Strict TDD: escritos antes de sumar A y B a `PRINTABLE_TYPES`. Todos los
+# datos son inventados. Los golden de Factura C de arriba NO se tocan.
+# ═══════════════════════════════════════════════════════════════════════════
+
+RI_SNAPSHOT = {**SNAPSHOT, "iva_condition": "responsable_inscripto", "nombre_fantasia": "Sumar"}
+
+LEYENDA_A_MONOTRIBUTO = (
+    "El crédito fiscal discriminado en el presente comprobante, sólo podrá ser computado a "
+    "efectos del Régimen de Sostenimiento e Inclusión Fiscal para Pequeños Contribuyentes de "
+    "la Ley Nº 27.618"
+)
+
+
+def _item(item_id: str, name: str, quantity: str, price: str, subtotal: str, **extra) -> dict:
+    return {
+        "item_id": item_id, "name_snapshot": name, "quantity": Decimal(quantity),
+        "price": Decimal(price), "subtotal": Decimal(subtotal), "unit_symbol": None, **extra,
+    }
+
+
+# Design D5: 999,99 al 21 % + 333,33 al 10,5 %.
+DOS_LINEAS = (
+    _item("11111111-0000-0000-0000-000000000001", "Campera de abrigo", "3.000", "333.33", "999.99"),
+    _item("11111111-0000-0000-0000-000000000002", "Libro de cocina", "1.000", "333.33", "333.33"),
+)
+DOS_ALICUOTAS = {
+    "alicuotas": [
+        {"id": 5, "rate": "21", "base": "826.44", "amount": "173.55"},
+        {"id": 4, "rate": "10.5", "base": "301.66", "amount": "31.67"},
+    ],
+    "lineas": [
+        {"item_id": DOS_LINEAS[0]["item_id"], "rate": "21", "net": "826.44", "iva": "173.55"},
+        {"item_id": DOS_LINEAS[1]["item_id"], "rate": "10.5", "net": "301.66", "iva": "31.67"},
+    ],
+}
+
+UNA_LINEA_100 = (_item("11111111-0000-0000-0000-000000000003", "Cuaderno", "1.000", "100.00", "100.00"),)
+UNA_ALICUOTA_100 = {
+    "alicuotas": [{"id": 5, "rate": "21", "base": "82.64", "amount": "17.36"}],
+    "lineas": [{"item_id": UNA_LINEA_100[0]["item_id"], "rate": "21", "net": "82.64", "iva": "17.36"}],
+}
+
+
+def doc_a(**overrides) -> dict:
+    base = sumar_doc(
+        comprobante_type="factura_a", number=7, total=Decimal("1333.32"),
+        neto=Decimal("1128.10"), iva_amount=Decimal("205.22"),
+        # asyncpg entrega jsonb como texto.
+        iva_breakdown=json.dumps(DOS_ALICUOTAS),
+        receptor_doc_tipo=80, receptor_doc_nro="30712345678",
+        receptor_legal_name="Distribuidora Inventada SA",
+        receptor_iva_condition="responsable_inscripto",
+        receptor_address="Calle Falsa 123, Mendoza",
+        arca_observaciones=None,
+        emisor_snapshot=dict(RI_SNAPSHOT),
+    )
+    base.update(overrides)
+    return base
+
+
+def doc_b(**overrides) -> dict:
+    base = sumar_doc(
+        comprobante_type="factura_b", number=12, total=Decimal("100.00"),
+        neto=Decimal("82.64"), iva_amount=Decimal("17.36"),
+        iva_breakdown=json.dumps(UNA_ALICUOTA_100),
+        receptor_doc_tipo=99, receptor_doc_nro=None, receptor_legal_name=None,
+        receptor_iva_condition=None, receptor_address=None, arca_observaciones=None,
+        emisor_snapshot=dict(RI_SNAPSHOT),
+    )
+    base.update(overrides)
+    return base
+
+
+def _view_a(**overrides):
+    return _view(doc_a(**overrides), lines=DOS_LINEAS)
+
+
+def _view_b(**overrides):
+    return _view(doc_b(**overrides), lines=UNA_LINEA_100)
+
+
+def _not_printable(doc, lines):
+    from backend.services.fiscal.invoice_pdf import InvoiceNotPrintable
+
+    with pytest.raises(InvoiceNotPrintable) as exc_info:
+        _view(doc, lines=lines)
+    return exc_info.value
+
+
+def _flat(text: str) -> str:
+    """El texto extraído sin saltos de renglón (las leyendas largas se parten)."""
+    return " ".join(text.split())
+
+
+class TestVistaFacturaA:
+
+    def test_letra_codigo_y_emisor_responsable_inscripto(self):
+        v = _view_a()
+
+        assert (v.letter, v.code, v.title) == ("A", "001", "FACTURA")
+        assert v.issuer_iva_legend == "IVA RESPONSABLE INSCRIPTO"
+        assert v.filename == "factura-A-0003-00000007.pdf"
+
+    def test_las_lineas_van_netas_y_con_su_alicuota(self):
+        primera, segunda = _view_a().lines
+
+        assert (primera.quantity, primera.unit_price, primera.iva_rate, primera.subtotal) == (
+            "3", "$ 275,48", "21%", "$ 826,44")
+        assert (segunda.unit_price, segunda.iva_rate, segunda.subtotal) == ("$ 301,66", "10,5%", "$ 301,66")
+
+    def test_un_neto_unitario_que_no_divide_no_se_corta_en_dos_decimales(self):
+        lines = (_item("11111111-0000-0000-0000-000000000004", "Tornillo", "3.000", "40.3333", "121.00"),)
+        breakdown = {
+            "alicuotas": [{"id": 5, "rate": "21", "base": "100.00", "amount": "21.00"}],
+            "lineas": [{"item_id": lines[0]["item_id"], "rate": "21", "net": "100.00", "iva": "21.00"}],
+        }
+        v = _view(doc_a(total=Decimal("121.00"), neto=Decimal("100.00"), iva_amount=Decimal("21.00"),
+                        iva_breakdown=breakdown), lines=lines)
+
+        assert v.lines[0].unit_price == "$ 33,33333"
+
+    def test_totales_neto_iva_por_alicuota_y_total(self):
+        v = _view_a()
+
+        assert v.total_rows == (
+            ("Importe Neto Gravado:", "$ 1.128,10"),
+            ("IVA 21%:", "$ 173,55"),
+            ("IVA 10,5%:", "$ 31,67"),
+        )
+        assert v.total == "$ 1.333,32"
+        assert v.transparency is None
+
+    def test_receptor_completo(self):
+        assert _view_a().receptor_lines == (
+            "Distribuidora Inventada SA",
+            "Domicilio: Calle Falsa 123, Mendoza",
+            "CUIT: 30-71234567-8",
+            "Condición frente al IVA: IVA Responsable Inscripto",
+        )
+
+    def test_a_un_responsable_inscripto_sin_observacion_no_lleva_leyenda(self):
+        assert _view_a().legend is None
+
+    def test_a_un_monotributista_lleva_la_leyenda(self):
+        v = _view_a(receptor_iva_condition="monotributista")
+
+        assert v.legend == LEYENDA_A_MONOTRIBUTO
+        assert v.receptor_lines[-1] == "Condición frente al IVA: Responsable Monotributo"
+
+    @pytest.mark.parametrize("observaciones", [
+        [{"code": 10217, "message": "receptor en monotributo"}],
+        json.dumps([{"code": 10217, "message": "receptor en monotributo"}]),
+    ])
+    def test_la_observacion_10217_manda_sobre_el_cliente_cargado(self, observaciones):
+        v = _view_a(arca_observaciones=observaciones)
+
+        assert v.legend == LEYENDA_A_MONOTRIBUTO
+        assert v.receptor_lines[-1] == "Condición frente al IVA: IVA Responsable Inscripto"
+
+    @pytest.mark.parametrize("observaciones", [[{"code": 10063, "message": "x"}], "no es json", [None]])
+    def test_otra_observacion_o_una_ilegible_no_agregan_la_leyenda(self, observaciones):
+        assert _view_a(arca_observaciones=observaciones).legend is None
+
+    @pytest.mark.parametrize("overrides", [
+        {"iva_breakdown": None},
+        {"iva_breakdown": "{roto"},
+        {"neto": None},
+        {"iva_amount": None},
+        {"iva_amount": Decimal("205.00")},                 # neto + IVA no da el total
+        {"neto": Decimal("1128.00")},                      # las bases no suman el neto
+        {"total": Decimal("1400.00")},
+    ])
+    def test_un_desglose_que_falta_o_no_suma_no_se_imprime(self, overrides):
+        assert _not_printable(doc_a(**overrides), DOS_LINEAS).code == "invoice_lines_mismatch"
+
+    def test_una_linea_sin_su_desglose_no_se_imprime(self):
+        breakdown = {**DOS_ALICUOTAS, "lineas": DOS_ALICUOTAS["lineas"][:1]}
+
+        assert _not_printable(doc_a(iva_breakdown=breakdown), DOS_LINEAS).code == "invoice_lines_mismatch"
+
+    def test_una_linea_que_cambio_de_importe_no_se_imprime(self):
+        lines = (DOS_LINEAS[0], {**DOS_LINEAS[1], "subtotal": Decimal("300.00")})
+
+        assert _not_printable(doc_a(), lines).code == "invoice_lines_mismatch"
+
+    @pytest.mark.parametrize("campo", ["receptor_legal_name", "receptor_address"])
+    def test_sin_razon_social_o_domicilio_del_receptor_no_se_imprime(self, campo):
+        exc = _not_printable(doc_a(**{campo: "  "}), DOS_LINEAS)
+
+        assert exc.code == "invoice_receptor_incomplete"
+
+    def test_el_qr_lleva_tipo_1(self):
+        payload, _ = _qr_json(_view_a().qr_url)
+
+        assert (payload["tipoCmp"], payload["tipoDocRec"], payload["nroDocRec"]) == (1, 80, 30712345678)
+
+
+class TestVistaFacturaB:
+
+    def test_letra_codigo_y_precios_finales(self):
+        v = _view_b()
+
+        assert (v.letter, v.code) == ("B", "006")
+        (linea,) = v.lines
+        assert (linea.unit_price, linea.subtotal, linea.iva_rate) == ("$ 100,00", "$ 100,00", None)
+        assert v.total_rows == ()
+        assert v.total == "$ 100,00"
+        assert v.legend is None
+
+    def test_transparencia_fiscal_con_el_iva_contenido(self):
+        assert _view_b().transparency == (
+            ("IVA Contenido:", "$ 17,36"),
+            ("Otros Impuestos Nacionales Indirectos:", "$ 0,00"),
+        )
+
+    def test_sin_identificar_es_a_consumidor_final(self):
+        assert _view_b().receptor_lines == ("A CONSUMIDOR FINAL",)
+
+    def test_un_consumidor_final_con_dni_muestra_sus_datos(self):
+        v = _view_b(receptor_doc_tipo=96, receptor_doc_nro="12345678",
+                    receptor_legal_name="Persona Inventada", receptor_iva_condition="consumidor_final",
+                    receptor_address="Pasaje Imaginario 9")
+
+        assert v.receptor_lines == (
+            "Persona Inventada",
+            "Domicilio: Pasaje Imaginario 9",
+            "DNI: 12.345.678",
+            "Condición frente al IVA: Consumidor Final",
+        )
+
+    @pytest.mark.parametrize("overrides", [
+        {"iva_amount": None},
+        {"neto": Decimal("80.00")},                        # neto + IVA no da el total
+        {"total": Decimal("90.00"), "neto": Decimal("72.64")},
+    ])
+    def test_un_desglose_que_falta_o_no_suma_no_se_imprime(self, overrides):
+        assert _not_printable(doc_b(**overrides), UNA_LINEA_100).code == "invoice_lines_mismatch"
+
+    def test_el_qr_a_consumidor_final(self):
+        payload, _ = _qr_json(_view_b().qr_url)
+
+        assert (payload["tipoCmp"], payload["tipoDocRec"], payload["nroDocRec"]) == (6, 99, 0)
+
+
+class TestLaFacturaCNoSumaCampos:
+
+    def test_la_vista_de_c_no_lleva_nada_de_a_ni_de_b(self):
+        v = _view()
+
+        assert (v.total_rows, v.legend, v.transparency) == ((), None, None)
+        assert [line.iva_rate for line in v.lines] == [None]
+
+
+def _ab_views():
+    """Las variantes que se congelan como golden (y que se miraron renderizadas)."""
+    largas = tuple(
+        _item(f"22222222-0000-0000-0000-{i:012d}", f"Producto {i:02d}", "1.000", "121.00", "121.00")
+        for i in range(60)
+    )
+    desglose_largas = {
+        "alicuotas": [{"id": 5, "rate": "21", "base": "6000.00", "amount": "1260.00"}],
+        "lineas": [{"item_id": li["item_id"], "rate": "21", "net": "100.00", "iva": "21.00"} for li in largas],
+    }
+    largo = {"total": Decimal("7260.00"), "neto": Decimal("6000.00"), "iva_amount": Decimal("1260.00"),
+             "iva_breakdown": desglose_largas}
+    return {
+        "a_dos_alicuotas": _view_a(),
+        "a_leyenda_por_10217": _view_a(arca_observaciones=[{"code": 10217, "message": "monotributo"}]),
+        "a_homologacion": _view_a(emisor_snapshot={**RI_SNAPSHOT, "ambiente": "homologacion"}),
+        "a_60_lineas": _view(doc_a(**largo, receptor_iva_condition="monotributista"), lines=largas),
+        "b_consumidor_final": _view_b(),
+        "b_60_lineas_duplicado": _view(doc_b(**largo), lines=largas, copy="duplicado"),
+    }
+
+
+class TestRenderAyB:
+
+    @pytest.mark.parametrize("name,pages", [
+        ("a_dos_alicuotas", 1), ("a_leyenda_por_10217", 1), ("a_homologacion", 1), ("b_consumidor_final", 1),
+    ])
+    def test_una_factura_corta_entra_en_una_pagina(self, name, pages):
+        assert _pdf_text(_render(_ab_views()[name]))[1] == pages
+
+    def test_texto_de_la_factura_a(self):
+        text, _ = _pdf_text(_render(_view_a()))
+        flat = _flat(text)
+
+        for esperado in (
+            "ORIGINAL", "A", "COD. 001", "IVA RESPONSABLE INSCRIPTO", "Distribuidora Inventada SA",
+            "Domicilio: Calle Falsa 123, Mendoza", "CUIT: 30-71234567-8", "Importe Neto Gravado:",
+            "$ 1.128,10", "IVA 21%:", "$ 173,55", "IVA 10,5%:", "$ 31,67", "Importe Total:", "$ 1.333,32",
+            "Alíc.", CAE, "Comprobante Autorizado",
+        ):
+            assert esperado in flat, esperado
+        assert "Régimen de Transparencia" not in flat
+        assert "crédito fiscal" not in flat
+        assert "SIN VALIDEZ FISCAL" not in flat
+
+    def test_la_leyenda_al_monotributista_se_imprime(self):
+        flat = _flat(_pdf_text(_render(_view_a(receptor_iva_condition="monotributista")))[0])
+
+        assert LEYENDA_A_MONOTRIBUTO in flat
+
+    def test_texto_de_la_factura_b(self):
+        flat = _flat(_pdf_text(_render(_view_b()))[0])
+
+        for esperado in (
+            "B", "COD. 006", "A CONSUMIDOR FINAL", "Importe Total:", "$ 100,00",
+            "Régimen de Transparencia Fiscal al Consumidor (Ley 27.743)", "IVA Contenido:", "$ 17,36",
+            "Otros Impuestos Nacionales Indirectos:", "$ 0,00",
+        ):
+            assert esperado in flat, esperado
+        for prohibido in ("Neto Gravado", "IVA 21%", "Alíc.", "Subtotal:", "$ 82,64"):
+            assert prohibido not in flat, prohibido
+
+    def test_homologacion_lleva_la_marca_de_agua(self):
+        flat = _flat(_pdf_text(_render(_ab_views()["a_homologacion"]))[0])
+
+        assert "SIN VALIDEZ FISCAL" in flat
+
+    @pytest.mark.parametrize("name", ["a_60_lineas", "b_60_lineas_duplicado"])
+    def test_60_lineas_totales_y_cae_juntos_en_la_ultima_pagina(self, name):
+        pdf = _render(_ab_views()[name])
+        reader = _pypdf().PdfReader(io.BytesIO(pdf))
+        ultima = _flat(reader.pages[-1].extract_text())
+
+        assert len(reader.pages) >= 2
+        assert "Producto 59" in _flat(_pdf_text(pdf)[0])
+        assert "Importe Total:" in ultima and "Comprobante Autorizado" in ultima
+        marca = "Ley 27.618" if name.startswith("a_") else "IVA Contenido:"
+        assert marca in ultima.replace("Ley Nº 27.618", "Ley 27.618")
+
+    def test_con_la_marca_de_la_cuenta(self):
+        pdf = _render(_view_a(), _brand(preset="azul", logo=_logo(), **FULL_CONTACT))
+        text, pages = _pdf_text(pdf)
+
+        assert pages == 1 and _images(pdf) == 1
+        assert "ventas@negocio.com.ar" in text
+        assert any(e[0] == "rect" and e[3] == BLUE for e in _events(pdf)[0])
+
+
+# Golden de A y B. El renglón del pie ("… Página 1/1") usa el alias `{nb}` de
+# fpdf2, cuyo corrimiento en `x` depende de la versión instalada (es la causa de
+# los fallos locales conocidos de los golden de C). En estos golden esa línea se
+# fija por texto, `y` y cuerpo, sin la `x`; todo lo demás, al punto.
+_GOLDEN_AB_PATH = pathlib.Path(__file__).parent / "fixtures" / "invoice_pdf_ab_layout.json"
+
+
+def _is_footer(item: list) -> bool:
+    return "Página " in item[0]
+
+
+def _without_footer_x(layout: list[list[list]]) -> list[list[list]]:
+    return [[[t, 0.0 if _is_footer([t]) else x, y, s] for t, x, y, s in page] for page in layout]
+
+
+class TestGoldenAyB:
+
+    @pytest.mark.parametrize("name", [
+        "a_dos_alicuotas", "a_leyenda_por_10217", "a_homologacion", "a_60_lineas",
+        "b_consumidor_final", "b_60_lineas_duplicado",
+    ])
+    def test_el_render_conserva_texto_y_posiciones(self, name):
+        golden = json.loads(_GOLDEN_AB_PATH.read_text(encoding="utf-8"))
+        actual = _layout(_render(_ab_views()[name]))
+
+        assert _same_layout(_without_footer_x(actual), _without_footer_x(golden[name]))
+        assert any(_is_footer(item) for item in actual[-1])

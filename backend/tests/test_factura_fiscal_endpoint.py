@@ -300,6 +300,9 @@ class TestRepositorio:
         assert "ORDER BY soi.id" in normalized
         for col in ("soi.quantity", "soi.price", "soi.subtotal"):
             assert col in normalized
+        # factura-a-b-responsable-inscripto: el desglose de IVA de una A se cruza
+        # con su línea por id (`iva_breakdown.lineas[].item_id`).
+        assert "soi.id AS item_id" in normalized
         # Sin snapshot del nombre (231 líneas en prod, medido 2026-09-26: órdenes
         # viejas y ventas promovidas), la descripción es el nombre del producto
         # — nunca "Sin descripción" en una factura.
