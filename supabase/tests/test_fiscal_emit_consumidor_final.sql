@@ -71,7 +71,9 @@ BEGIN
   FROM   pg_proc p JOIN pg_namespace n ON n.oid = p.pronamespace
   WHERE  n.nspname = 'public' AND p.proname = 'rpc_emit_pending_cae';
 
-  IF v_args <> 'p_comprobante_type text, p_total numeric, p_client_id uuid, p_point_of_sale_id uuid, p_receptor_doc_tipo integer, p_receptor_doc_nro text, p_neto numeric, p_iva_amount numeric, p_iva_alicuota_id integer' THEN
+  -- factura-a-b-responsable-inscripto (20261098000001): + p_iva_breakdown y
+  -- p_receptor_address con DEFAULT NULL (DROP + CREATE, sin overload).
+  IF v_args <> 'p_comprobante_type text, p_total numeric, p_client_id uuid, p_point_of_sale_id uuid, p_receptor_doc_tipo integer, p_receptor_doc_nro text, p_neto numeric, p_iva_amount numeric, p_iva_alicuota_id integer, p_iva_breakdown jsonb, p_receptor_address text' THEN
     RAISE EXCEPTION 'GATE FISCAL-EMIT-CF (1) FAILED: firma inesperada de rpc_emit_pending_cae: (%)', v_args;
   END IF;
 
@@ -79,7 +81,7 @@ BEGIN
     RAISE EXCEPTION 'GATE FISCAL-EMIT-CF (1) FAILED: rpc_emit_pending_cae dejó de ser SECURITY DEFINER (fiscal_documents no tiene policy de INSERT: sin DEFINER nadie puede emitir un comprobante).';
   END IF;
 
-  RAISE NOTICE 'PASS (1): rpc_emit_pending_cae con firma única (9 parámetros) y SECURITY DEFINER.';
+  RAISE NOTICE 'PASS (1): rpc_emit_pending_cae con firma única (11 parámetros) y SECURITY DEFINER.';
 END $$;
 
 
@@ -87,7 +89,7 @@ END $$;
 DO $$
 DECLARE
   v_sig CONSTANT text :=
-    'public.rpc_emit_pending_cae(text, numeric, uuid, uuid, integer, text, numeric, numeric, integer)';
+    'public.rpc_emit_pending_cae(text, numeric, uuid, uuid, integer, text, numeric, numeric, integer, jsonb, text)';
   v_oid oid;
   v_offenders text[] := '{}';
 BEGIN

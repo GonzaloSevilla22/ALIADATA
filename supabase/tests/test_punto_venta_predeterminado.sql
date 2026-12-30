@@ -61,7 +61,7 @@ DO $$
 DECLARE
   v_failures text[] := '{}';
   v_sig CONSTANT text :=
-    'public.rpc_emit_pending_cae(text, numeric, uuid, uuid, integer, text, numeric, numeric, integer)';
+    'public.rpc_emit_pending_cae(text, numeric, uuid, uuid, integer, text, numeric, numeric, integer, jsonb, text)';
   v_sub_sig CONSTANT text :=
     'public.rpc_emit_subscription_payment_cae(text, uuid, integer, text)';
   -- md5 de pg_get_functiondef VIVO de prod (sin \r), medido 2026-09-26 antes

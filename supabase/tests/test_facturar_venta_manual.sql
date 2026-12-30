@@ -786,7 +786,8 @@ BEGIN
   FOR r IN
     SELECT * FROM (VALUES
       ('public.rpc_promote_legacy_sale_to_order(uuid)', 'ce7de587bb7b83e33d50436f383fcbfd'),
-      ('public.rpc_emit_sale_invoice(uuid, uuid)', '9472c9d93a85a73370a10e71fbb7beb4'),
+      -- factura-a-b-responsable-inscripto (20261098000001): suma p_expected_plan y agrega al final del COMMENT vivo la nota de A/B (antes 9472c9d93a85a73370a10e71fbb7beb4).
+      ('public.rpc_emit_sale_invoice(uuid, uuid, jsonb)', '6f677b792987774ad687a1fef0b1763f'),
       -- ventas-sucursal-por-defecto (20261075000001, D5): re-declara el COMMENT vivo de
       -- la edición (el de 1675d3824b79fccd3efba3b256adf89e, que dejó 20261070000001) y le
       -- suma al final la excepción «un branch_id nulo, vigente o informado, se resuelve a
@@ -867,7 +868,7 @@ BEGIN
   -- re-emisión de venta-editable-sin-cae intacta.
   SELECT lower(regexp_replace(regexp_replace(prosrc, '--[^' || chr(10) || ']*', '', 'g'), '\s+', ' ', 'g'))
   INTO   v_def
-  FROM   pg_proc WHERE oid = to_regprocedure('public.rpc_emit_sale_invoice(uuid, uuid)');
+  FROM   pg_proc WHERE oid = to_regprocedure('public.rpc_emit_sale_invoice(uuid, uuid, jsonb)');
   v_def := COALESCE(v_def, '');
   IF v_def ~ '(from|join) (public\.)?sales\M[^;]*for (update|share|no key update|key share)' THEN
     v_failures := v_failures || format('(0L-d) la emisión toma locks sobre sales: invierte el orden global de locks y abre un deadlock contra la edición (mutante n13)');

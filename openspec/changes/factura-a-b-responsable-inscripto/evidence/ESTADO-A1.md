@@ -7,9 +7,10 @@ Rama: `opsx/factura-a-b-responsable-inscripto-apply-a1` (desde `origin/main` 371
 - 1.8 y grupo 2: gate `test_factura_ab_responsable_inscripto.sql` en rojo (`gate-rojo.log`) y fixture `backend/tests/fixtures/factura_c_reference.json`.
 - 3.1-3.10, 3.12: migración `20261098000001` en verde (`gate-verde.log`), `db reset` limpio (345), rollback probado ida y vuelta (md5/ACL/COMMENT y vista iguales a prod).
 - Mensaje del token nuevo en el frontend (test en rojo y en verde).
+- 3.13: pines de firma ajustados (8 gates + balanza), gate propio en `KPI_Validation.yml`, `fab_rollback` en la cadena y reaplicación al final; `MONEY_GATES` 38 → 39.
 
 ## Pendiente
-- Cableado de CI y gates ajustados · mutaciones (3.11) · PR.
+- Verificación local del paso de reaplicación de CI, gates, mutaciones (3.11) · PR.
 
 ## Próximo paso
-Cablear en KPI_Validation.yml y ajustar los pines de firma.
+Terminar la verificación local, correr las mutaciones y abrir el PR.

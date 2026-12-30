@@ -208,8 +208,8 @@ $f$;
 -- ── Fixtures ─────────────────────────────────────────────────────────────────
 DO $$
 BEGIN
-  PERFORM pg_temp.account('h', 'responsable_inscripto', 'homologacion', '30111111118');
-  PERFORM pg_temp.account('p', 'responsable_inscripto', 'produccion',   '30222222229');
+  PERFORM pg_temp.account('h', 'responsable_inscripto', 'homologacion', '30000000007');
+  PERFORM pg_temp.account('p', 'responsable_inscripto', 'produccion',   '30712345671');
   PERFORM pg_temp.account('m', 'monotributista',        'homologacion', '20333333336');
 
   PERFORM pg_temp.client('h.ri',   'h', 'RI Gate',   '30-44444444-7', 'responsable_inscripto', 'RI Gate SA');
@@ -485,7 +485,7 @@ BEGIN
   PERFORM pg_temp.blocked('(5) documento corto', 'h', v_o, ARRAY['client_document_invalid']);
   UPDATE public.clients SET tax_id = 'ABC30444444447' WHERE id = v_ri;
   PERFORM pg_temp.blocked('(5) documento con letras', 'h', v_o, ARRAY['client_document_invalid']);
-  UPDATE public.clients SET tax_id = '30-11111111-8' WHERE id = v_ri;
+  UPDATE public.clients SET tax_id = '30-00000000-7' WHERE id = v_ri;
   PERFORM pg_temp.blocked('(5) CUIT del emisor', 'h', v_o, ARRAY['client_is_issuer']);
   UPDATE public.clients SET tax_id = '30444444447', fiscal_address = '  ' WHERE id = v_ri;
   PERFORM pg_temp.blocked('(5) A sin domicilio', 'h', v_o, ARRAY['client_address_missing']);

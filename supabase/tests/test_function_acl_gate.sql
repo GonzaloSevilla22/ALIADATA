@@ -186,7 +186,7 @@ DECLARE
     -- factura-fiscal-imprimible (20261064000001): authorize gana
     -- p_fecha_comprobante (5 parámetros) — firma actualizada acá y en el
     -- bloque (3) de test_fiscal_cae_numero_autoritativo.sql en el mismo PR.
-    'public.rpc_fiscal_document_authorize(uuid, text, date, bigint, date)',
+    'public.rpc_fiscal_document_authorize(uuid, text, date, bigint, date, jsonb)',
     'public.rpc_fiscal_document_claim_pending(uuid, integer)',
     'public.rpc_fiscal_document_retry(uuid, integer, timestamp with time zone, text)',
     'public.rpc_fiscal_document_reject(uuid, text)',
@@ -207,6 +207,14 @@ DECLARE
     -- impresa y al QR). NUNCA re-otorgar. Candado de firma: bloque (3) de
     -- supabase/tests/test_factura_fiscal_imprimible.sql.
     'public.rpc_fiscal_document_set_fecha_comprobante(uuid, date)',
+    -- factura-a-b-responsable-inscripto (20261098000001): helpers internos del
+    -- plan de facturación. Reciben el account_id o el perfil POR PARÁMETRO y no
+    -- validan tenencia: con EXECUTE para `authenticated` expondrían clientes,
+    -- importes y configuración fiscal de otra cuenta.
+    'public._fiscal_sale_invoice_plan(uuid, uuid)',
+    'public._fiscal_line_iva_rate(uuid, uuid, numeric)',
+    'public._fiscal_invoice_a_block(uuid)',
+    'public._fiscal_iva_breakdown_error(jsonb, numeric, numeric, numeric, integer)',
     -- venta-editable-sin-cae (20261060000001): el helper que ANULA (voided) el
     -- comprobante pendiente de una sales_order cuando el pedido no salió hacia
     -- ARCA. SECURITY DEFINER, recibe el account_id POR PARÁMETRO y no valida
