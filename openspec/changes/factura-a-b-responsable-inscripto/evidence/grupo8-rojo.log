@@ -1,0 +1,2 @@
+# rojo del campo derivado factura_a_habilitacion_pendiente (integración)
+FAILED tests/test_factura_ab_integration.py::test_profile_reports_the_10234_block_until_the_mode_is_confirmed_again - KeyError: 'factura_a_habilitacion_pendiente'

@@ -489,3 +489,41 @@ async def test_relay_authorizes_what_the_database_froze(condition, tax_id, cbte_
         assert orders[0]["fiscal_observaciones"] == [{"code": 10217, "message": "monotributo"}]
         assert sales["items"][0]["fiscal_observaciones"] == [
             {"code": 10217, "message": "monotributo"}]
+
+
+# ── Grupo 8 — el perfil avisa que la Factura A quedó bloqueada (D16) ─────────
+
+async def test_profile_reports_the_10234_block_until_the_mode_is_confirmed_again():
+    """`/configuracion/fiscal` explica el bloqueo: el dato derivado del perfil
+    tiene que coincidir con lo que bloquea la base."""
+    async with _issuers("responsable_inscripto") as (issuer,):
+        client_id = await issuer.client("responsable_inscripto", CLIENT_CUIT)
+        product = await issuer.product("21")
+        order = await issuer.sale(client_id, (product, "121"))
+        next_order = await issuer.sale(client_id, (product, "121"))
+        headers = _headers(issuer.user_id, issuer.account_id)
+        async with _app() as http:
+            before = (await http.get("/fiscal/profile", headers=headers)).json()
+            emitted = await http.post(_emit_path(order), headers=headers)
+        assert before["factura_a_habilitacion_pendiente"] is False
+        adapter = WSFEAdapter(platform_provider=MagicMock())
+        with patch.object(adapter, "_get_wsaa_token", new=AsyncMock(return_value=("t", "s"))), \
+                patch.object(wsfe_module, "_build_zeep_client",
+                             return_value=_fake_arca([], [(10234, "habilitación pendiente")])):
+            await CAERelayProcessor(
+                adapter=adapter, repo=FiscalDocumentRepository(issuer.conn),
+            ).process_document_by_id(emitted.json()["fiscal_document_id"])
+
+        async with _app() as http:
+            blocked = (await http.get("/fiscal/profile", headers=headers)).json()
+            preview = (await http.get(_preview_path(next_order), headers=headers)).json()
+            confirmed = await http.post("/fiscal/profile", headers=headers, json={
+                "cuit": before["cuit"], "iva_condition": "responsable_inscripto",
+                "ambiente": "homologacion", "factura_a_modalidad": "sin_leyenda",
+            })
+            after = (await http.get("/fiscal/profile", headers=headers)).json()
+
+        assert blocked["factura_a_habilitacion_pendiente"] is True
+        assert "invoice_a_habilitation_pending" in [b["code"] for b in preview["blockers"]]
+        assert confirmed.status_code == 200, confirmed.text
+        assert after["factura_a_habilitacion_pendiente"] is False

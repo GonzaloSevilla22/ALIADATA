@@ -33,9 +33,33 @@ class FiscalProfileRepository(BaseRepository):
     """Repository para operaciones de lectura/escritura de fiscal_profiles."""
 
     async def get_by_account_id(self, account_id: str) -> dict | None:
-        """Lee el perfil fiscal de la cuenta. Retorna None si no existe."""
+        """Lee el perfil fiscal de la cuenta. Retorna None si no existe.
+
+        `factura_a_habilitacion_pendiente` es un derivado de SÓLO LECTURA para
+        que `/configuracion/fiscal` explique el bloqueo por la observación 10234
+        (factura-a-b-responsable-inscripto, D16). Repite el predicado de
+        `_fiscal_invoice_a_block` (interna, sin EXECUTE para el backend); quien
+        bloquea es la base, y un test de integración compara los dos.
+        """
         row = await self.fetchrow(
-            "SELECT * FROM public.fiscal_profiles WHERE account_id = $1",
+            """
+            SELECT fp.*,
+                   EXISTS (
+                     SELECT 1 FROM public.fiscal_documents fd
+                     WHERE fd.account_id = fp.account_id
+                       AND fd.fiscal_profile_id = fp.id
+                       AND fd.arca_observaciones IS NOT NULL
+                       AND fd.comprobante_type = 'factura_a'
+                       AND fd.cae IS NOT NULL
+                       AND COALESCE(fd.emisor_snapshot->>'ambiente', fp.ambiente) = fp.ambiente
+                       AND fd.arca_observado_at
+                           > COALESCE(fp.factura_a_confirmada_at, '-infinity'::timestamptz)
+                       AND EXISTS (SELECT 1 FROM jsonb_array_elements(fd.arca_observaciones) o
+                                   WHERE o->>'code' = '10234')
+                   ) AS factura_a_habilitacion_pendiente
+            FROM public.fiscal_profiles fp
+            WHERE fp.account_id = $1
+            """,
             account_id,
         )
         return dict(row) if row else None

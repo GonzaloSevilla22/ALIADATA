@@ -164,6 +164,10 @@ class FiscalProfileOut(BaseModel):
     iva_rate_default: Decimal = Decimal("21")
     factura_a_modalidad: str | None = None
     factura_a_confirmada_at: datetime.datetime | None = None
+    # Derivado de sólo lectura (D16): ARCA marcó con la 10234 una A posterior a
+    # la última confirmación; las nuevas A están bloqueadas. Sólo lo calcula la
+    # lectura del perfil (la respuesta del upsert trae False).
+    factura_a_habilitacion_pendiente: bool = False
 
 
 # ── PointOfSale schemas ──────────────────────────────────────────────────────
