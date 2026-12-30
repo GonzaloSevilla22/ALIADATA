@@ -4910,3 +4910,14 @@ El pedido literal (RPC con rol y motivo + quitar `GRANT` y policies) es correcto
 ## Change `presupuesto-a-remito` — APPLY (propose PR #705; apply en la rama `opsx/presupuesto-a-remito-apply`; migración `20261096000001_presupuesto_a_remito.sql`; governance **MEDIO** con tramo ALTO en el stock)
 
 Un presupuesto de sólo productos pasa a remito desde su detalle (`Presupuesto → Remito → Venta → Factura`, un solo descuento de stock). Estado nuevo `delivered` («Con remito»), `delivery_notes.source_quote_id`, RPC `rpc_convert_quote_to_delivery_note`, endpoint `POST /quotes/{id}/delivery-note`, diálogo «Pasar a remito», «Remito generado» en el detalle y «Desde presupuesto» en el remito. Anular el remito reabre el presupuesto. OQs resueltas por la recomendada (PO 2026-12-29): servicios no pasan a remito; anular reabre; el depósito no convierte; sin entregas parciales. Rollback en `supabase/migrations_bak/`. Pendiente: PR, merge, verificación en prod y humo del PO (§14 de `docs/pendientes-manuales-po.md`).
+
+---
+
+## Change `factura-a-b-responsable-inscripto` — PROPOSE 2026-12-30 (sólo artefactos; governance **CRÍTICO**: sin código hasta la aprobación del PO)
+
+**Pedido.** Que los emisores Responsables Inscriptos puedan facturar A y B. Hoy la emisión los rechaza (`ri_not_supported`) y sólo existe Factura C.
+**Hallazgos.** (1) `resolve_invoice_type` y su spec mandan B a un monotributista; ARCA exige A (10243). (2) `products` no tiene alícuota de IVA y `iva_rate_snapshot` está en NULL en todas las líneas. (3) El desglose persistido admite una sola alícuota. (4) `rpc_emit_pending_cae` acepta el tipo que le pasen y es ejecutable por `authenticated`: el guard va ahí. (5) Los dos caminos de emisión (POS y venta manual) ya convergen en `rpc_emit_sale_invoice`.
+**Decisión.** Un solo plan para la vista previa y la emisión; precios finales con IVA incluido y neto por diferencia; alícuota por producto con respaldo en el padre y en la cuenta, congelada en el comprobante; datos faltantes del cliente bloqueados antes de reservar número; PDF de A y B; producción se abre en un PR aparte, después de homologación. Las observaciones de ARCA en un comprobante autorizado, que hoy se descartan, se guardan y se muestran; la 10234 (habilitación pendiente) bloquea nuevas A.
+**Fuera.** Notas de crédito A/B (van en `nc-real-emision`, junto con C), Factura A con leyenda, exentos, percepciones, IVA débito en asientos y KPIs, `Concepto` de servicios.
+**Superficie.** Sin pantalla nueva: «Facturar» muestra una vista previa a las cuentas RI; campos nuevos en producto, cliente y `/configuracion/fiscal`. El monotributista emite igual que hoy.
+**Espera del PO.** Las ocho OQs y la lista «Qué necesito del PO» de `proposal.md`. La OQ-8 propone un hotfix previo que cierra la emisión directa de A/B por `rpc_emit_pending_cae`. Migración prevista desde `20261098000001`.
