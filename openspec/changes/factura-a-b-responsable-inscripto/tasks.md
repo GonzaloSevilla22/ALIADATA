@@ -67,6 +67,7 @@
 - [x] 4.10 (D17) RED/GREEN adapter y factory: falta del juego antes de la marca y sin red; cache del ticket separada; real si hay algún juego. Las cuatro combinaciones por los dos ambientes
 - [x] 4.11 (D17) RED/GREEN CUIT del representante según el ambiente del perfil; revisar el resto de los llamadores (tabla en design)
 - [x] 4.12 (D17) Delta spec `afip-platform-credential` y pasos del PO en `docs/pendientes-manuales-po.md` §15
+- [x] 4.13 (D18) RED/GREEN guard del relay: una A o B nunca se envía ni se reconcilia contra ARCA producción mientras esté cerrada
 
 ## 5. Backend: API (PR A)
 
@@ -123,7 +124,8 @@
 
 ## 11. Apertura de producción (PR C)
 
-- [ ] 11.0 Revisión previa a la apertura: decidir con el PO si se cierran en la migración de apertura o se aceptan los dos residuos del camino directo por PostgREST que dejó A1, que sólo alcanzan a la propia cuenta: (a) `rpc_emit_pending_cae` no exige domicilio en la Factura A ni coteja el documento del receptor con el del cliente; (b) `factura_a_confirmada_at` es escribible por el dueño de la cuenta vía PostgREST. Revisar también el riesgo del cambio de ambiente con comprobantes pendientes (design, riesgos)
+- [ ] 11.0a **Bloqueante para abrir producción.** Fijar el ambiente del comprobante al emitir: columna en `fiscal_documents` escrita por `rpc_emit_pending_cae`, `claim_pending` devuelve la del comprobante y el relay envía y reconcilia siempre en ese ambiente. Recién entonces quitar el guard de D18
+- [ ] 11.0b Decidir con el PO si se cierran en la migración de apertura o se aceptan los dos residuos del camino directo por PostgREST que dejó A1, que sólo alcanzan a la propia cuenta: (a) `rpc_emit_pending_cae` no exige domicilio en la Factura A ni coteja el documento del receptor con el del cliente; (b) `factura_a_confirmada_at` es escribible por el dueño de la cuenta vía PostgREST
 - [ ] 11.1 [PO] Visto bueno escrito para abrir producción, con 10.4 y 10.6 completos
 - [ ] 11.2 RED: el gate pasa a exigir que un RI en `produccion` emita
 - [ ] 11.3 GREEN: migración que quita la condición de D14, desde el cuerpo vivo, y su rollback de una línea

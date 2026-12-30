@@ -20,6 +20,7 @@ from backend.repositories.fiscal_document_repository import FiscalDocumentReposi
 from backend.services.fiscal import cae_relay_processor as relay_module
 from backend.services.fiscal import wsfe_adapter as wsfe_module
 from backend.services.fiscal.cae_relay_processor import CAERelayProcessor
+from backend.services.fiscal.fiscal_document_port import CAERequest, CAEResponse, ReconcileResponse
 from backend.services.fiscal.wsfe_adapter import WSFEAdapter
 from backend.services.fiscal.wsfe_stub_adapter import WSFEStubAdapter
 
@@ -394,12 +395,103 @@ class TestApprovedObservations:
 class TestStubStillRefusesProduction:
     @pytest.mark.parametrize("comprobante_type", ["factura_a", "factura_b"])
     async def test_stub_gives_no_cae_to_a_production_document(self, comprobante_type):
-        repo = _repo()
-
-        await CAERelayProcessor(adapter=WSFEStubAdapter(), repo=repo).process_document(
-            _doc(comprobante_type=comprobante_type, ambiente="produccion"),
+        request = CAERequest(
+            account_id="a", fiscal_document_id="d", comprobante_type=comprobante_type,
+            punto_de_venta=1, number=1, total=Decimal("100.00"), cuit_emisor="20333333336",
+            ambiente="produccion",
         )
 
+        response = await WSFEStubAdapter().request_cae(request)
+
+        assert response.cae is None
+        assert response.error_code == "STUB_FORBIDDEN_IN_PRODUCTION"
+
+
+# ── 4.13 (D18) — Producción cerrada también en el envío ──────────────────────
+
+RI_CODE = "RI_PRODUCTION_NOT_ENABLED"
+ADAPTERS = [pytest.param(WSFEAdapter, id="real"), pytest.param(WSFEStubAdapter, id="stub")]
+
+
+def _spy_adapter(kind):
+    """Adapter espiado: pasa el isinstance del guard G2 cuando es el real."""
+    adapter = MagicMock(spec=kind)
+    adapter.request_cae = AsyncMock(return_value=CAEResponse(
+        cae="86250464989491", cae_due_date=datetime.date(2027, 1, 1), is_approved=True, number=1,
+    ))
+    adapter.reconcile_submitted = AsyncMock(return_value=ReconcileResponse(outcome="unknown"))
+    return adapter
+
+
+async def _process(kind, **overrides):
+    adapter, repo = _spy_adapter(kind), _repo()
+    await CAERelayProcessor(adapter=adapter, repo=repo).process_document(_doc(**overrides))
+    return adapter, repo
+
+
+MARKED = {"cae_submit_started_at": datetime.datetime(2026, 12, 30), "arca_requested_number": 7}
+
+
+@pytest.mark.parametrize("kind", ADAPTERS)
+@pytest.mark.parametrize("comprobante_type", ["factura_a", "factura_b"])
+class TestRiProductionClosedAtSubmit:
+    async def test_unmarked_document_is_retried_without_touching_the_adapter(
+        self, comprobante_type, kind, caplog,
+    ):
+        with caplog.at_level(logging.CRITICAL):
+            adapter, repo = await _process(
+                kind, comprobante_type=comprobante_type, ambiente="produccion")
+
+        adapter.request_cae.assert_not_awaited()
+        adapter.reconcile_submitted.assert_not_awaited()
+        assert RI_CODE in repo.update_retry.await_args.kwargs["last_error"]
         repo.update_authorized.assert_not_awaited()
         repo.mark_submit_started.assert_not_awaited()
-        assert "STUB_FORBIDDEN_IN_PRODUCTION" in repo.update_retry.await_args.kwargs["last_error"]
+        (record,) = [r for r in caplog.records if r.levelno == logging.CRITICAL]
+        assert comprobante_type in record.getMessage()
+        assert "20333333336" not in record.getMessage()
+
+    async def test_unmarked_document_is_rejected_at_the_attempts_limit(
+        self, comprobante_type, kind,
+    ):
+        adapter, repo = await _process(
+            kind, comprobante_type=comprobante_type, ambiente="produccion", attempts=9)
+
+        adapter.request_cae.assert_not_awaited()
+        assert RI_CODE in repo.update_rejected.await_args.kwargs["last_error"]
+
+    async def test_marked_document_is_retried_without_reconciling(self, comprobante_type, kind):
+        adapter, repo = await _process(
+            kind, comprobante_type=comprobante_type, ambiente="produccion", **MARKED)
+
+        adapter.request_cae.assert_not_awaited()
+        adapter.reconcile_submitted.assert_not_awaited()
+        assert RI_CODE in repo.update_retry.await_args.kwargs["last_error"]
+        repo.clear_submit_mark.assert_not_awaited()
+
+    async def test_marked_document_is_frozen_and_never_rejected_at_the_limit(
+        self, comprobante_type, kind,
+    ):
+        adapter, repo = await _process(
+            kind, comprobante_type=comprobante_type, ambiente="produccion", attempts=9, **MARKED)
+
+        adapter.reconcile_submitted.assert_not_awaited()
+        assert repo.freeze_unconfirmed.await_args.kwargs["arca_requested_number"] == 7
+        assert RI_CODE in repo.freeze_unconfirmed.await_args.kwargs["detail"]
+        repo.update_rejected.assert_not_awaited()
+
+
+class TestDocumentsStillReachTheAdapter:
+    @pytest.mark.parametrize(
+        ("comprobante_type", "ambiente"),
+        [("factura_c", "produccion"), ("factura_a", "homologacion"),
+         ("factura_b", "homologacion")],
+    )
+    async def test_submit_and_reconcile_are_still_called(self, comprobante_type, ambiente):
+        submitted, _ = await _process(
+            WSFEAdapter, comprobante_type=comprobante_type, ambiente=ambiente)
+        reconciled, _ = await _process(
+            WSFEAdapter, comprobante_type=comprobante_type, ambiente=ambiente, **MARKED)
+
+        submitted.request_cae.assert_awaited_once()
+        reconciled.reconcile_submitted.assert_awaited_once()

@@ -338,6 +338,14 @@ Otro código se guarda igual y se muestra con el mensaje de ARCA.
 
 *Alternativas descartadas:* reusar el certificado de producción (ARCA no lo reconoce en homologación); certificado por cuenta en el bucket (deprecado desde la delegación, y suma secretos por cuenta).
 
+### D18 — Producción cerrada también en el envío
+
+**Hueco.** D14 sólo se controla al emitir. `rpc_fiscal_document_claim_pending` devuelve el ambiente **actual** del perfil (`emisor_snapshot` se escribe recién al autorizar). Un RI podía pasar el perfil a `homologacion`, emitir una A o B que queda `pending_cae`, volver a `produccion`, y el relay la mandaba a ARCA producción: una factura real antes del PR C.
+
+**Guard.** `CAERelayProcessor.process_document`, único lugar del backend que envía o reconcilia: con `ambiente = 'produccion'` y tipo `factura_a` o `factura_b` no se llama al adapter, ni `request_cae` ni `reconcile_submitted`, sea el real o el stub. Se evalúa antes que el guard del stub (G2) y que la reconciliación, sin delegar en ellos. Sin marca: `RI_PRODUCTION_NOT_ENABLED`, reintento con backoff y `rejected` en el tope. Con marca: reintento y, en el tope, congelado; nunca `rejected`. La Factura C no cambia.
+
+**Regla para el PR C.** NO puede quitar este guard ni la condición de D14 hasta que el ambiente del comprobante quede fijado al emitir (tarea 11.0a).
+
 ### Notas de implementación de A2
 
 - **Emisión y vista previa responden distinto ante el mismo `P0422`.** La emisión conserva su contrato (`P0422` → 409) y devuelve `code = invoice_data_incomplete` con la lista en `blockers`; `invoice_plan_changed` lleva su `code`. La vista previa usa el mapeo estándar (`invoice_preview_not_applicable` → 422) y devuelve los bloqueos en el cuerpo, con 200.
@@ -360,7 +368,7 @@ Otro código se guarda igual y se muestra con el mensaje de ARCA.
 | Las ventas y KPIs de una cuenta RI incluyen IVA: la «ganancia» queda sobreestimada | Declarado. Candidato `iva-debito-kpis-asientos` |
 | El umbral de $ 10.000.000 cambia por norma | Ya es configuración |
 | La primera cuenta RI factura de golpe las ventas viejas | Salen con fecha del día de emisión, como en C. Avisarle |
-| `fiscal_documents` no guarda el ambiente en el que se emitió: el relay usa el ambiente **actual** del perfil. Si el perfil cambia de ambiente con un comprobante `pending_cae`, sale (o se reconcilia) en el otro. Con D17 el ambiente de homologación pasa a responder, así que el cambio deja de fallar solo | Abierto. No cambiar el ambiente de un perfil con comprobantes pendientes; se decide en 11.0 antes de abrir producción |
+| `fiscal_documents` no guarda el ambiente en el que se emitió: el relay usa el ambiente **actual** del perfil | A y B hacia producción: cerrado por D18. Siguen abiertos, y son previos a este change: el sentido inverso (un comprobante de producción que se envía o reconcilia en homologación) y la Factura C en los dos sentidos. No cambiar el ambiente de un perfil con comprobantes pendientes; se corrige en 11.0a |
 
 ## Migration Plan
 

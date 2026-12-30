@@ -244,3 +244,27 @@ Cuando un perfil fiscal tiene, en su ambiente actual, una Factura A autorizada c
 - **GIVEN** la misma cuenta bloqueada para A
 - **WHEN** el owner vuelve a guardar «Sin leyenda» en `/configuracion/fiscal`
 - **THEN** puede emitir Factura A
+
+---
+
+### Requirement: Un comprobante A o B no llega a ARCA producción mientras producción esté cerrada
+
+El sistema SHALL NOT enviar ni reconciliar contra ARCA producción un comprobante `factura_a` o `factura_b` mientras la emisión del Responsable Inscripto en producción esté cerrada, aunque el perfil fiscal haya cambiado de ambiente después de emitirlo. El relay SHALL controlarlo por sí mismo, antes de llamar al adapter y sin depender de otro guard, para el adapter real y para el stub. Sin marca previa, el comprobante SHALL seguir el reintento de un error previo al envío con el código `RI_PRODUCTION_NOT_ENABLED`; con marca previa SHALL reintentarse y, en el tope, congelarse, y NOT SHALL quedar `rejected`. La Factura C NOT SHALL verse afectada. Este control NOT SHALL retirarse hasta que el ambiente del comprobante quede fijado al emitir.
+
+#### Scenario: El perfil pasa a producción antes del envío
+
+- **GIVEN** una Factura B `pending_cae` emitida con el perfil en `homologacion`
+- **WHEN** el perfil pasa a `produccion` y el relay la reclama
+- **THEN** no se llama a ARCA y queda en reintento con `RI_PRODUCTION_NOT_ENABLED`
+
+#### Scenario: Comprobante marcado
+
+- **GIVEN** una Factura A con marca previa y el perfil en `produccion`
+- **WHEN** se agotan los intentos
+- **THEN** queda congelada, sin consultar a ARCA y sin pasar a `rejected`
+
+#### Scenario: La Factura C y la homologación siguen igual
+
+- **WHEN** el relay procesa una Factura C en `produccion`, o una A o B en `homologacion`
+- **THEN** llama al adapter como antes
+
