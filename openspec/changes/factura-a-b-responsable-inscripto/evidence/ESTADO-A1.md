@@ -8,9 +8,11 @@ Rama: `opsx/factura-a-b-responsable-inscripto-apply-a1` (desde `origin/main` 371
 - 3.1-3.10, 3.12: migración `20261098000001` en verde (`gate-verde.log`), `db reset` limpio (345), rollback probado ida y vuelta (md5/ACL/COMMENT y vista iguales a prod).
 - Mensaje del token nuevo en el frontend (test en rojo y en verde).
 - 3.13: pines de firma ajustados (8 gates + balanza), gate propio en `KPI_Validation.yml`, `fab_rollback` en la cadena y reaplicación al final; `MONEY_GATES` 38 → 39.
+- 3.11: 26 mutaciones, 0 sobreviven (`mutaciones.md`). Residuo entre líneas por resto mayor.
+- Verificación local final: `db reset`, paso de reaplicación, gates SQL y 14 carreras del workflow, integración 164 passed, backend 4784 passed (7 fallos locales preexistentes de `test_invoice_pdf.py`).
 
 ## Pendiente
-- Verificación local del paso de reaplicación de CI, gates, mutaciones (3.11) · PR.
+- Nada de A1: queda la revisión, el CI, el merge y la verificación en producción (`verificacion-post-merge.sql`).
 
 ## Próximo paso
-Terminar la verificación local, correr las mutaciones y abrir el PR.
+Revisar el PR; después del merge, verificar prod y arrancar A2 (grupos 4-6).
