@@ -56,7 +56,7 @@
 ## 4. Backend: dominio y ARCA (PR A)
 
 - [x] 4.1 RED/GREEN `invoice_type_resolver`: monotributista → A, exento emisor → C. Corregir los tests que fijan la regla vieja
-- [ ] 4.2 RED/GREEN paridad: test de integración que compara el resolver con la base en todas las combinaciones
+- [x] 4.2 RED/GREEN paridad: test de integración que compara el resolver con la base en todas las combinaciones
 - [x] 4.3 RED/GREEN `CAERequest` con desglose por alícuota e importes `Decimal`; el relay lo construye desde la fila
 - [x] 4.4 RED/GREEN `WSFEAdapter`: `AlicIva` multialícuota, controles de D5 antes de enviar, sin tipo ni alícuota por defecto (los dos `.get(…, 6)`). Leer con context7 la documentación de `zeep` si hace falta tocar el armado
 - [x] 4.5 Pedido de Factura C idéntico a la referencia de 1.8
@@ -76,7 +76,7 @@
 - [x] 5.4 RED/GREEN `iva_rate` en productos (alta, edición tri-estado, lectura) y `fiscal_address` en clientes
 - [x] 5.5 RED/GREEN alícuota por defecto y modalidad en el perfil fiscal, tri-estado; `factura_a_confirmada_at` la pone el servidor al recibir la modalidad
 - [x] 5.6 RED/GREEN observaciones en las lecturas que alimentan el detalle del comprobante (ventas y órdenes)
-- [ ] 5.7 Integración real (`pytest -m "integration and not arca"`): vista previa y emisión A y B por HTTP, con otra cuenta y con cada rol; relay con cliente SOAP falso que aplica 10018, 10022, 10023, 10048, 10051 y 10061
+- [x] 5.7 Integración real (`pytest -m "integration and not arca"`): vista previa y emisión A y B por HTTP, con otra cuenta y con cada rol; relay con cliente SOAP falso que aplica 10018, 10022, 10023, 10048, 10051 y 10061
 
 ## 6. Cierre del PR A
 
