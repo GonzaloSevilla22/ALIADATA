@@ -1,0 +1,180 @@
+## MODIFIED Requirements
+
+### Requirement: Resolucion del tipo de comprobante (A/B/C) como funcion pura
+
+El sistema SHALL determinar el tipo de comprobante mediante un Domain Service puro `resolve_invoice_type(emisor_iva_condition, receptor_iva_condition) -> DocumentType`, sin I/O: emisor RI + receptor RI o monotributista → comprobante A; emisor RI + receptor consumidor final, exento o sin condición → comprobante B; emisor monotributista o exento → comprobante C. La base de datos SHALL aplicar la misma regla, y un test SHALL comparar las dos implementaciones para todas las combinaciones.
+
+Un tipo de comprobante sin código de ARCA conocido SHALL fallar antes de enviar la solicitud. El sistema NOT SHALL sustituirlo por otro tipo.
+
+#### Scenario: RI a RI emite factura A
+
+- **WHEN** emisor `'responsable_inscripto'` factura a receptor `'responsable_inscripto'`
+- **THEN** el resolvedor devuelve tipo A
+
+#### Scenario: RI a monotributista emite factura A
+
+- **WHEN** emisor `'responsable_inscripto'` factura a receptor `'monotributista'`
+- **THEN** el resolvedor devuelve tipo A (en clase B, ARCA rechaza con 10243)
+
+#### Scenario: RI a consumidor final emite factura B
+
+- **WHEN** emisor `'responsable_inscripto'` factura a receptor `'consumidor_final'`
+- **THEN** el resolvedor devuelve tipo B
+
+#### Scenario: RI a exento o sin condición emite factura B
+
+- **WHEN** emisor `'responsable_inscripto'` factura a receptor `'exento'` o sin condición
+- **THEN** el resolvedor devuelve tipo B
+
+#### Scenario: Monotributista emite factura C
+
+- **WHEN** emisor `'monotributista'` factura a cualquier receptor
+- **THEN** el resolvedor devuelve tipo C
+
+#### Scenario: Un tipo desconocido no se envía
+
+- **GIVEN** un `CAERequest` con un tipo que no está en el catálogo
+- **WHEN** el `WSFEAdapter` arma la solicitud
+- **THEN** falla sin llamar a `FECAESolicitar`
+
+---
+
+### Requirement: Array Iva real para Factura A/B desde el desglose persistido
+
+Para comprobantes con IVA discriminado (tipo A/B), el `WSFEAdapter` SHALL construir el array `Iva` (`AlicIva {Id, BaseImp, Importe}`) con una entrada por alícuota, desde el desglose persistido en el comprobante. Un comprobante con una sola alícuota y sin desglose por alícuota SHALL armarse desde `neto`, `iva_amount` e `iva_alicuota_id`. El adapter SHALL verificar antes de enviar que ningún `Id` se repite, que la suma de `BaseImp` es `ImpNeto`, que la suma de `Importe` es `ImpIVA` y que `ImpNeto + ImpIVA = ImpTotal`, con aritmética decimal exacta; si algo no cierra SHALL fallar sin enviar. El adapter NOT SHALL asumir `ImpIVA = 0` ni una alícuota por defecto cuando falta el desglose. Para comprobante tipo C se mantiene la omisión del array `Iva` (`ImpIVA = 0`, `ImpNeto = ImpTotal`), sin cambios.
+
+#### Scenario: Factura B con IVA discriminado desde el desglose
+
+- **GIVEN** un comprobante tipo B con `neto`, `iva_amount` (21%) e `iva_alicuota_id = 5` persistidos
+- **WHEN** el `WSFEAdapter` arma el `FECAEDetRequest`
+- **THEN** incluye el array `Iva` con `AlicIva {Id: 5, BaseImp: neto, Importe: iva_amount}` y `ImpNeto + ImpIVA = ImpTotal`
+
+#### Scenario: Factura A/B sin desglose no se emite con IVA en cero silenciosamente
+
+- **GIVEN** un comprobante tipo A/B sin desglose de IVA disponible
+- **WHEN** el sistema intenta solicitar el CAE
+- **THEN** el comprobante NO se emite con `ImpIVA = 0` de forma silenciosa: el desglose es requerido para tipo A/B (falla explícita o se completa antes de emitir)
+
+#### Scenario: Factura C mantiene la omisión del array Iva
+
+- **GIVEN** un comprobante tipo C (emisor monotributista)
+- **WHEN** el `WSFEAdapter` arma el `FECAEDetRequest`
+- **THEN** NO incluye el array `Iva`, con `ImpIVA = 0` e `ImpNeto = ImpTotal` (sin cambios)
+
+#### Scenario: Comprobante con dos alícuotas
+
+- **GIVEN** un comprobante de total 1.333,32 con bases 826,44 al 21 % (IVA 173,55) y 301,66 al 10,5 % (IVA 31,67)
+- **WHEN** el `WSFEAdapter` arma el `FECAEDetRequest`
+- **THEN** el array `Iva` tiene las entradas `Id 5` y `Id 4` con esos importes, `ImpNeto = 1128,10`, `ImpIVA = 205,22` e `ImpTotal = 1333,32`
+
+#### Scenario: Un desglose que no cierra no se envía
+
+- **GIVEN** un comprobante A o B cuyo desglose suma un centavo menos que el total
+- **WHEN** el adapter arma la solicitud
+- **THEN** falla sin llamar a `FECAESolicitar`
+
+## ADDED Requirements
+
+### Requirement: Cálculo del IVA contenido en el precio final
+
+Para un emisor RI, el sistema SHALL tratar los importes de la venta como finales con IVA incluido, y el total del comprobante SHALL ser igual al total de la venta. SHALL agrupar los subtotales por alícuota, calcular el IVA de cada grupo como `redondear(total_grupo × alícuota ÷ (100 + alícuota), 2)` y obtener el neto por diferencia, de modo que neto más IVA dé el total exacto. SHALL bloquear la emisión cuando la suma de líneas no coincide con el total de la orden (`lines_total_mismatch`), cuando el total no es positivo, cuando un grupo es negativo o cuando el IVA de un grupo redondea a cero.
+
+#### Scenario: Una alícuota
+
+- **WHEN** se factura una venta de 100,00 al 21 %
+- **THEN** el neto es 82,64, el IVA 17,36 y el total 100,00
+
+#### Scenario: Dos alícuotas
+
+- **WHEN** se factura una venta con 999,99 al 21 % y 333,33 al 10,5 %
+- **THEN** el neto es 1.128,10, el IVA 205,22 y el total 1.333,32
+
+#### Scenario: La orden no suma sus líneas
+
+- **GIVEN** una orden cuyas líneas suman un centavo menos que su total
+- **WHEN** se intenta emitir desde una cuenta RI
+- **THEN** se bloquea con `lines_total_mismatch` y no se reparte la diferencia
+
+---
+
+### Requirement: Desglose de IVA congelado en el comprobante
+
+El sistema SHALL persistir al emitir una Factura A o B el desglose completo en `fiscal_documents.iva_breakdown JSONB`: por alícuota (id de ARCA, porcentaje, base, importe) y por línea (alícuota, neto, IVA), junto con los totales en `neto` e `iva_amount`. `iva_alicuota_id` SHALL completarse sólo si hay una única alícuota. Los netos y los IVA de las líneas SHALL sumar los de su alícuota. El desglose NOT SHALL modificarse después de emitir. La cola del relay SHALL devolverlo y el `CAERequest` SHALL llevarlo hasta el adapter. SHALL congelarse también el domicilio fiscal del receptor en `receptor_address`. En una Factura C, `iva_breakdown`, `neto` e `iva_amount` SHALL quedar en NULL, como hoy.
+
+#### Scenario: Cambiar la alícuota después de emitir
+
+- **GIVEN** una Factura B emitida con una línea al 21 %
+- **WHEN** el producto pasa a 10,5 %
+- **THEN** el comprobante conserva su desglose al 21 %
+
+#### Scenario: Volver a facturar después de una anulación
+
+- **GIVEN** un comprobante `voided` de una venta que después se editó
+- **WHEN** se vuelve a facturar
+- **THEN** el comprobante nuevo calcula su desglose desde la venta actual y el anulado conserva el suyo
+
+---
+
+### Requirement: La emisión valida tipo, emisor y desglose en el punto de paso
+
+`rpc_emit_pending_cae` SHALL validar por sí misma, sin depender de quien la llama y antes de reservar número: que un emisor RI sólo emita `factura_a` o `factura_b`; que un emisor que no es RI no emita comprobantes A ni B; que A y B traigan un desglose válido y consistente con el total; que A lleve DocTipo 80 y receptor RI o monotributista; y que B no lleve un receptor RI ni monotributista. El rechazo SHALL usar un código de negocio. Para un emisor que no es RI y emite Factura C, el comportamiento SHALL ser idéntico al anterior a este change.
+
+#### Scenario: Un RI no puede emitir Factura C
+
+- **GIVEN** una cuenta RI
+- **WHEN** se llama a `rpc_emit_pending_cae` directamente con `factura_c`
+- **THEN** se rechaza y no se crea comprobante ni avanza la secuencia
+
+#### Scenario: Un monotributista no puede emitir Factura A
+
+- **GIVEN** una cuenta monotributista
+- **WHEN** se llama a `POST /fiscal/documents/emit` con `factura_a`
+- **THEN** se rechaza y no se crea comprobante
+
+#### Scenario: Factura B sin desglose
+
+- **GIVEN** una cuenta RI
+- **WHEN** se llama a la RPC con `factura_b` y sin desglose
+- **THEN** se rechaza antes de reservar número
+
+#### Scenario: La Factura C no cambia
+
+- **GIVEN** una cuenta monotributista y una venta confirmada
+- **WHEN** se factura
+- **THEN** la fila de `fiscal_documents` y la solicitud a ARCA son iguales, campo por campo, a las de antes de este change
+
+---
+
+### Requirement: Receptor de los comprobantes de un emisor RI
+
+Para un emisor RI, el sistema SHALL derivar el documento del receptor por su cantidad de dígitos: 11 → DocTipo 80; 7 u 8 → DocTipo 96; sin documento → DocTipo 99 y número 0. La condición de IVA del cliente NOT SHALL cambiar el tipo de documento.
+
+#### Scenario: Monotributista con CUIT
+
+- **GIVEN** un cliente monotributista con CUIT de 11 dígitos
+- **WHEN** una cuenta RI le factura
+- **THEN** el comprobante es Factura A con DocTipo 80
+
+#### Scenario: Consumidor final con DNI
+
+- **GIVEN** un cliente consumidor final con DNI de 8 dígitos
+- **WHEN** una cuenta RI le factura
+- **THEN** el comprobante es Factura B con DocTipo 96
+
+---
+
+### Requirement: Apertura gradual de la emisión RI por ambiente
+
+El sistema SHALL habilitar la emisión A y B primero sólo para perfiles con `ambiente = 'homologacion'`. Mientras producción no esté abierta, SHALL rechazar en la base la emisión de un RI en `produccion` con `P0401 ri_production_not_enabled`, por cualquier camino, y la interfaz SHALL explicarlo. La apertura de producción SHALL ser una migración separada, posterior a la validación en homologación y a la aprobación explícita del PO.
+
+#### Scenario: Producción todavía cerrada
+
+- **GIVEN** una cuenta RI con `ambiente = 'produccion'` y la apertura sin aplicar
+- **WHEN** intenta facturar, desde la app o llamando a la RPC
+- **THEN** se rechaza con `ri_production_not_enabled` y no se crea comprobante
+
+#### Scenario: Producción abierta
+
+- **GIVEN** la migración de apertura aplicada
+- **WHEN** una cuenta RI en `produccion` factura una venta sin bloqueos
+- **THEN** se crea el comprobante A o B en `pending_cae`

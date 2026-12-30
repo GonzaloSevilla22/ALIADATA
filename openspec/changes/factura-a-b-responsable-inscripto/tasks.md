@@ -1,0 +1,120 @@
+> **Governance CRÍTICO.** Ninguna tarea empieza sin la aprobación explícita del PO sobre `proposal.md`. Tres PRs de apply: **A** (grupos 1–6), **B** (7–9), **C** (11). Las tareas `[PO]` no las hace el agente. TDD: cada prueba nueva se ejecuta y se guarda en rojo antes de implementar.
+
+## 1. Preparación y línea base (PR A)
+
+- [ ] 1.1 Registrar en `proposal.md` la respuesta del PO a OQ-1…OQ-7 y ajustar design y specs si alguna difiere de la recomendada
+- [ ] 1.2 `git fetch` y listar `supabase/migrations`: confirmar que `20261098000001` está libre; si no, usar el siguiente
+- [ ] 1.3 Leer en prod (sólo `SELECT`) `pg_get_functiondef`, `COMMENT`, permisos y md5 sin CR de las funciones de la tabla de design. Si alguno cambió, partir del cuerpo vivo y actualizar la tabla
+- [ ] 1.4 Listar en prod todo lo que llama a `rpc_emit_pending_cae` y `rpc_fiscal_document_claim_pending`, por `pg_get_functiondef` y en `backend/`; confirmar que no hay un llamador nuevo
+- [ ] 1.5 Repetir los conteos de `proposal.md` (órdenes cuyo total no coincide con sus líneas, comprobantes por tipo). Guardar sólo números en `evidence/`
+- [ ] 1.6 Confirmar en el workflow qué gates fijan el md5 o la firma de las tres funciones que se reescriben
+- [ ] 1.7 Red de seguridad: correr los gates `test_facturar_venta_manual`, `test_fiscal_emit_consumidor_final`, `test_factura_fiscal_imprimible`, `test_venta_editable_sin_cae`, `test_punto_venta_predeterminado`, `test_function_acl_gate` y los tests de backend de fiscal; anotar la línea base
+- [ ] 1.8 Capturar la referencia de Factura C: fila completa de `fiscal_documents` y `FECAEDetRequest` de una emisión monotributista (sin cliente, con DNI y con CUIT), como fixture del «no cambia»
+
+## 2. RED: gate SQL (PR A)
+
+- [ ] 2.1 Crear `supabase/tests/test_factura_ab_responsable_inscripto.sql` en transacción con `ROLLBACK`; molde `test_facturar_venta_manual.sql`. Siembra: cuenta RI de homologación, cuenta RI de producción, cuenta monotributista, clientes de cada condición y productos con y sin alícuota
+- [ ] 2.2 **Ejecutar** `rpc_emit_sale_invoice`: A a RI, A a monotributista (DocTipo 80), B a consumidor final, B con DNI (96), B a exento con CUIT, B sin cliente
+- [ ] 2.3 Los dos caminos: orden de `rpc_quick_sale` y venta manual promovida con `rpc_promote_legacy_sale_to_order`
+- [ ] 2.4 Importes: los tres casos de design D5 y una venta con variante que hereda del padre, línea de servicio y alícuota por defecto. Assertar suma exacta de alícuotas, de líneas y del total
+- [ ] 2.5 Cada bloqueo de design D8 y D9 que controla la base, más `lines_total_mismatch` e IVA que redondea a cero: sin fila nueva y sin avance de `document_sequences`
+- [ ] 2.6 Guard directo en `rpc_emit_pending_cae`: RI con C, monotributista con A, B sin desglose, desglose que no suma, alícuota repetida, A con DocTipo 96, B a RI, tipo desconocido
+- [ ] 2.7 RI en `produccion` rechazado con `ri_production_not_enabled` por las dos funciones
+- [ ] 2.8 Vista previa: igual a lo emitido; no escribe; orden de otra cuenta da `P0404`; `p_expected_plan` distinto da `invoice_plan_changed`
+- [ ] 2.9 Re-emisión después de `rejected` y `voided`: recalcula, y el comprobante viejo conserva su desglose
+- [ ] 2.10 Factura C igual a la referencia de 1.8, campo por campo; ninguna línea de venta ni de orden cambia al emitir
+- [ ] 2.11 Estructura: una sola versión de cada función; el plan y `claim_pending` sin `EXECUTE` para `anon` ni `authenticated`; `COMMENT` presentes; sin escritura directa en `fiscal_documents` ni `document_sequences`
+- [ ] 2.12 Ejecutar y guardar la salida en rojo
+
+## 3. GREEN: migración `20261098000001_factura_ab_responsable_inscripto.sql` (PR A)
+
+- [ ] 3.1 Cabecera con causa, mediciones, md5 de partida y rollback. LF
+- [ ] 3.2 Columnas y CHECK: `products.iva_rate`, `clients.fiscal_address`, `fiscal_profiles.iva_rate_default` y `factura_a_modalidad`, `fiscal_documents.iva_breakdown` y `receptor_address`. Verificar los permisos por columna de cada tabla
+- [ ] 3.3 `v_products_with_stock`: `iva_rate` como última columna, conservando opciones y permisos vivos
+- [ ] 3.4 Resolución de alícuota y `_fiscal_sale_invoice_plan` (D2, D3, D5, D8), internas
+- [ ] 3.5 `rpc_emit_pending_cae`: `DROP` + `CREATE` con los dos parámetros nuevos al final y `DEFAULT NULL`; guard de D7 y D14 antes de `rpc_next_document_number`; permisos y `COMMENT`
+- [ ] 3.6 `rpc_emit_sale_invoice`: `DROP` + `CREATE` con `p_expected_plan`; rama RI por el plan; rama no RI textual; mismo orden de locks y mismos controles de orden desincronizada y re-emisión
+- [ ] 3.7 `rpc_preview_sale_invoice`: sólo lectura, `authenticated`, con los mismos roles que la emisión
+- [ ] 3.8 `rpc_fiscal_document_claim_pending`: `DROP` + `CREATE` con `iva_breakdown`; re-`REVOKE` y `COMMENT`
+- [ ] 3.9 Verificación por introspección al final de la migración; `supabase db reset`; gate en verde
+- [ ] 3.10 Mutaciones: quitar por separado cada control de D7, el cálculo por diferencia y el cierre de producción; el gate debe fallar en cada una
+- [ ] 3.11 `rollback_20261098000001_…sql` en `supabase/migrations_bak/`, probado ida y vuelta en local
+- [ ] 3.12 Cablear el gate en `KPI_Validation.yml` con `run_gate_strict.py`; actualizar `MONEY_GATES` si corresponde. Correr los de 1.7 y comparar
+
+## 4. Backend: dominio y ARCA (PR A)
+
+- [ ] 4.1 RED/GREEN `invoice_type_resolver`: monotributista → A, exento emisor → C. Corregir los tests que fijan la regla vieja
+- [ ] 4.2 RED/GREEN paridad: test de integración que compara el resolver con la base en todas las combinaciones
+- [ ] 4.3 RED/GREEN `CAERequest` con desglose por alícuota e importes `Decimal`; el relay lo construye desde la fila
+- [ ] 4.4 RED/GREEN `WSFEAdapter`: `AlicIva` multialícuota, controles de D5 antes de enviar, sin tipo ni alícuota por defecto (los dos `.get(…, 6)`). Leer con context7 la documentación de `zeep` si hace falta tocar el armado
+- [ ] 4.5 Pedido de Factura C idéntico a la referencia de 1.8
+- [ ] 4.6 Marca previa, reconciliación y congelamiento con comprobantes A y B: envío sin respuesta, `FECompConsultar` que lo encuentra y que no lo encuentra
+- [ ] 4.7 Aprobado con observaciones (10217, 10188): queda `authorized` con su CAE y la observación registrada
+- [ ] 4.8 El stub sigue negándose en `produccion` con A y B
+
+## 5. Backend: API (PR A)
+
+- [ ] 5.1 RED/GREEN `GET /sales-orders/{id}/invoice-preview`: router → service → repository, schema de salida con importes decimales, bloqueos y avisos
+- [ ] 5.2 RED/GREEN `POST /sales-orders/{id}/emit-invoice`: `expected` opcional; dígito verificador y umbral antes de llamar a la RPC, sólo para emisor RI; errores RFC 7807 con la lista de bloqueos
+- [ ] 5.3 RED/GREEN `POST /fiscal/documents/emit`: los rechazos del guard se traducen a 4xx
+- [ ] 5.4 RED/GREEN `iva_rate` en productos (alta, edición tri-estado, lectura) y `fiscal_address` en clientes
+- [ ] 5.5 RED/GREEN alícuota por defecto y modalidad en el perfil fiscal, tri-estado
+- [ ] 5.6 Integración real (`pytest -m "integration and not arca"`): vista previa y emisión A y B por HTTP, con otra cuenta y con cada rol; relay con cliente SOAP falso que aplica 10018, 10022, 10023, 10048, 10051 y 10061
+
+## 6. Cierre del PR A
+
+- [ ] 6.1 Suite de backend con cobertura ≥ 87 % y todos los gates SQL
+- [ ] 6.2 PR, CI en verde, merge. Verificar en prod: migración, md5, permisos, `COMMENT` y que una cuenta monotributista siguió facturando C con CAE real
+- [ ] 6.3 Confirmar que un RI en `produccion` sigue cerrado (sólo lectura del cuerpo vivo; no intentar emitir)
+
+## 7. PDF (PR B)
+
+- [ ] 7.1 Red de seguridad: tests de Factura C en verde y sin editar en todo el grupo
+- [ ] 7.2 RED/GREEN `build_invoice_view` para A: netos por línea, IVA por alícuota, receptor completo, leyenda a monotributista, 409 si el desglose no suma
+- [ ] 7.3 RED/GREEN `build_invoice_view` para B: precios finales, bloque de Transparencia Fiscal, «A CONSUMIDOR FINAL»
+- [ ] 7.4 Textos legales como constantes con la norma citada
+- [ ] 7.5 Render y golden nuevos de A y B: una página, 60 líneas, dos alícuotas, con y sin marca, homologación con marca de agua. Mirar las páginas renderizadas
+- [ ] 7.6 QR con `tipoCmp` 1 y 6
+
+## 8. Pantallas (PR B)
+
+- [ ] 8.1 RED/GREEN hook `useInvoicePreview`: sólo se habilita con emisor RI y diálogo abierto; se invalida al guardar cliente, producto o perfil
+- [ ] 8.2 RED/GREEN `EmitirComprobanteDialog`: letra y motivo, receptor, importes, avisos, bloqueos con su acción, carga, error, `invoice_plan_changed`
+- [ ] 8.3 RED/GREEN `EmitInvoiceButton`: RI abre siempre el diálogo; monotributista igual que hoy, con test de que no pide la vista previa
+- [ ] 8.4 RED/GREEN formulario de cliente desde el bloqueo, con vuelta a la vista previa recalculada
+- [ ] 8.5 RED/GREEN «Domicilio fiscal» en el cliente; «Alícuota de IVA» en producto simple, padre y variante, sólo RI
+- [ ] 8.6 RED/GREEN sección «IVA y Factura A» en `/configuracion/fiscal`, sólo RI
+- [ ] 8.7 Mensajes de `translateEmitInvoiceError` para los códigos nuevos; retirar «Facturación A/B no disponible aún» y mostrar el cierre de producción mientras dure
+- [ ] 8.8 Verificación visual con el arnés `facturar-venta` y Playwright: desktop 1280 y mobile 375, claro y oscuro, para A, B, bloqueada, dos alícuotas, cargando y error; más los tres formularios. Teclado, foco y contraste AA
+- [ ] 8.9 Recorrer las cinco entradas: `/ventas`, `/ventas/ordenes`, POS, presupuesto → venta, remito → venta
+
+## 9. Cierre del PR B
+
+- [ ] 9.1 Suites completas, `tsc` sin errores nuevos, `openspec validate --strict`
+- [ ] 9.2 `docs/pendientes-manuales-po.md`: sección nueva con los pasos de homologación (grupo 10) y la primera emisión real
+- [ ] 9.3 PR, CI en verde, merge y verificación del despliegue
+
+## 10. Homologación
+
+- [ ] 10.1 [PO] Confirmar o regenerar el certificado de homologación y crear la cuenta de prueba y sus tres clientes (proposal, puntos 1 a 3)
+- [ ] 10.2 Consultar `FEParamGetTiposIva` y `FEParamGetCondicionIvaReceptor` en homologación y comparar con los catálogos del código
+- [ ] 10.3 [PO] Emitir desde la app: B a consumidor final, B con DNI, A a RI, A a monotributista y una con dos alícuotas
+- [ ] 10.4 Verificar cada una: CAE, número siguiente al último de ARCA, `FECompConsultar` igual a lo enviado, QR y PDF. Evidencia sin CUIT ni nombres
+- [ ] 10.5 Si ARCA rechaza al emisor con 10000 por no ser RI: detenerse y volver al PO con las opciones del punto 4 del proposal
+- [ ] 10.6 [PO] Conseguir las respuestas de la primera cuenta RI (proposal, puntos 5 a 9) y del contador (punto 10)
+
+## 11. Apertura de producción (PR C)
+
+- [ ] 11.1 [PO] Visto bueno escrito para abrir producción, con 10.4 y 10.6 completos
+- [ ] 11.2 RED: el gate pasa a exigir que un RI en `produccion` emita
+- [ ] 11.3 GREEN: migración que quita la condición de D14, desde el cuerpo vivo, y su rollback de una línea
+- [ ] 11.4 Retirar el mensaje de «disponible pronto»
+- [ ] 11.5 PR, merge y verificación en prod
+- [ ] 11.6 [PO] Primera emisión real acompañada: una B, después una A. Comprobar en ARCA y con el lector de QR
+- [ ] 11.7 Verificar por SQL de sólo lectura que las dos quedaron `authorized`, sin envíos sin confirmar
+
+## 12. Documentación y cierre
+
+- [ ] 12.1 KB: `04`, `05` (regla de tipo, precios finales, redondeo) y `09`; `CLAUDE.md` + `check_docs_sync.py --fix`
+- [ ] 12.2 `CHANGES.md`: estado y candidatos `nc-real-emision`, `iva-debito-kpis-asientos`, `factura-a-con-leyenda`, `receptor-cuit-doctipo-factura-c`, `iva-exento-no-gravado`
+- [ ] 12.3 Archive
