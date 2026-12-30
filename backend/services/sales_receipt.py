@@ -62,7 +62,9 @@ async def build_sale_receipt(repo, account_id: str, payload: SalesReceiptPdfIn) 
         receipt_number=payload.receipt_number,
         date_label=payload.date_label,
         items=[
-            SalesReceiptItem(name=i.name, quantity=i.quantity, unit_price=i.unit_price, subtotal=i.subtotal)
+            SalesReceiptItem(
+                name=i.name, quantity=i.quantity, unit_price=i.unit_price, subtotal=i.subtotal, code=i.code
+            )
             for i in payload.items
         ],
         total=payload.total,

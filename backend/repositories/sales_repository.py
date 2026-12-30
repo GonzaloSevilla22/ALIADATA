@@ -94,6 +94,10 @@ class SalesRepository(CommercialIssuerMixin, BaseRepository):
                    -- `sales_order_items.name_snapshot` de la MISMA orden (ver el
                    -- LATERAL `svc`). Con producto manda el nombre del maestro.
                    COALESCE(pr.name, svc.name_snapshot) AS product_name,
+                   -- Código del producto de la línea, para la columna «Código» del
+                   -- comprobante de venta: el congelado al vender y, si la línea no
+                   -- lo tiene (venta legacy sin `sale_items`), el del maestro.
+                   COALESCE(NULLIF(btrim(si.sku_snapshot), ''), NULLIF(btrim(pr.sku), '')) AS product_sku,
                    cl.name AS client_name,
                    -- edicion-preserva-contexto (D11): expuestos para
                    -- prefillear el form de edición. branch_id/canal son del

@@ -405,3 +405,86 @@ class TestSalesReceiptPdfEndpoint:
             second = await async_client.post(
                 "/sales/receipt-pdf", json={**PAYLOAD, "business_name": "Vendedor B"}, headers=_auth())
         assert _text(first.content) == _text(second.content)
+
+
+# ══════════════════════════════════════════════════════════════════════════════
+# Código del producto en el comprobante de venta: columna «Código» delante de la
+# descripción (misma regla que presupuesto, remito y factura).
+#
+
+def _coded_item(name: str, code: str | None, amount: str = "100") -> SalesReceiptItem:
+    return SalesReceiptItem(name=name, quantity="1", unit_price=Decimal(amount), subtotal=Decimal(amount), code=code)
+
+
+class TestSalesReceiptCodeColumn:
+    def test_the_code_column_goes_before_the_description(self):
+        sample = _sale_sample(items=[
+            _coded_item("MARCO PF/ABRIR", "2216-03"),
+            _coded_item("MARCO PF/ABRIR", "2216-05"),
+            _coded_item("Flete", None),
+        ], total=Decimal("300"))
+        text = " ".join(_text(build_sales_receipt_pdf(sample)).split())
+        assert text.index("Código") < text.index("Descripcion")
+        assert text.index("2216-03") < text.index("2216-05") < text.index("Flete")
+        assert "2216-03 MARCO PF/ABRIR" in text
+        assert "2216-05 MARCO PF/ABRIR" in text
+
+    def test_without_any_code_there_is_no_code_column(self):
+        for blank in (None, "", "   "):
+            sample = _sale_sample(items=[_coded_item("Calza", blank)], total=Decimal("100"))
+            assert "Código" not in _text(build_sales_receipt_pdf(sample))
+
+    def test_a_long_code_does_not_overrun_the_description(self):
+        sample = _sale_sample(items=[_coded_item("MARCO", "ABCDEFGHIJ-0123456789-XYZ")], total=Decimal("100"))
+        text = _text(build_sales_receipt_pdf(sample))
+        assert "MARCO" in text
+        assert "ABCDEFGHIJ-0123456789-XYZ" not in text  # se recorta a su columna
+
+    async def test_the_endpoint_accepts_the_code_of_each_line(self, async_client, receipt_repo):
+        repo, (pool, conn) = receipt_repo
+        token = make_token({"role": "user"})
+        payload = {
+            "receipt_number": "25D8135F",
+            "date_label": "Sabado, 13 de junio de 2026",
+            "items": [
+                {"name": "MARCO PF/ABRIR", "code": "2216-03", "quantity": "1", "unit_price": "100", "subtotal": "100"},
+                {"name": "Flete", "quantity": "1", "unit_price": "50", "subtotal": "50"},
+            ],
+            "total": "150",
+        }
+        with patch("backend.core.database.pool", pool):
+            resp = await async_client.post(
+                "/sales/receipt-pdf", json=payload, headers={"Authorization": f"Bearer {token}"}
+            )
+        assert resp.status_code == 200
+        text = " ".join(_text(resp.content).split())
+        assert "2216-03 MARCO PF/ABRIR" in text
+
+
+class _CapturingConn:
+    def __init__(self):
+        self.queries: list[str] = []
+
+    async def fetchval(self, query, *args):
+        self.queries.append(query)
+        return 0
+
+    async def fetch(self, query, *args):
+        self.queries.append(query)
+        return []
+
+
+async def test_the_sales_list_exposes_the_frozen_code_of_each_line():
+    """El listado de ventas trae el código de la línea (snapshot; si falta, el del maestro)."""
+    from backend.repositories.sales_repository import SalesRepository
+
+    conn = _CapturingConn()
+    await SalesRepository(conn).list_paginated_by_operation("00000000-0000-0000-0000-000000000001", 0, 25)
+    sql = " ".join(conn.queries[-1].split())
+    assert "COALESCE(NULLIF(btrim(si.sku_snapshot), ''), NULLIF(btrim(pr.sku), '')) AS product_sku" in sql
+
+
+def test_sale_item_out_carries_the_product_sku():
+    from backend.schemas.sales import SaleItemOut
+
+    assert "product_sku" in SaleItemOut.model_fields

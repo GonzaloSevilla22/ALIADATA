@@ -82,6 +82,11 @@ function sanitizeScriptNonce(nonce: string | undefined): string | undefined {
   return nonce
 }
 
+/** Código del producto del renglón, sin espacios; `null` si no tiene o está en blanco. */
+function itemCode(item: { productSku?: string | null }): string | null {
+  return item.productSku?.trim() || null
+}
+
 function receiptNumber(op: SaleOperation): string {
   const raw = (op.operationId ?? op.key).replace(/-/g, "")
   return raw.slice(-8).toUpperCase()
@@ -294,6 +299,11 @@ const CSS = `
     font-weight: 600;
   }
 
+  .items-table td.product-code {
+    white-space: nowrap;
+    font-variant-numeric: tabular-nums;
+  }
+
   .items-table td.subtotal {
     font-weight: 700;
     color: var(--ink);
@@ -495,10 +505,13 @@ export function generateReceiptHTML(
   const footerNoteHTML = brand.footerNote ? `<div class="footer-note">${esc(brand.footerNote)}</div>` : ""
 
   // ── Items rows ──────────────────────────────────────────────────────────
+  // La columna «Código» sólo existe si algún renglón lo tiene (misma regla que el PDF).
+  const withCodes = op.items.some((item) => itemCode(item) !== null)
   const itemsHTML = op.items
     .map(
       (item) => `
-      <tr>
+      <tr>${withCodes ? `
+        <td class="product-code">${esc(itemCode(item))}</td>` : ""}
         <td class="product-name">${esc(item.productName)}</td>
         <td class="center">${esc(formatQuantity(item.quantity, opts.unitSymbolFor?.(item.unitId)))}</td>
         <td class="right">${esc(formatUnitPrice(item.unitPrice, op.currency as Currency))}</td>
@@ -579,7 +592,8 @@ export function generateReceiptHTML(
   <div class="items-section">
     <table class="items-table">
       <thead>
-        <tr>
+        <tr>${withCodes ? `
+          <th>Código</th>` : ""}
           <th>Descripción</th>
           <th class="center">Cant.</th>
           <th class="right">Precio unit.</th>
@@ -678,7 +692,8 @@ export function generateReceiptText(
   for (const item of op.items) {
     const sub = formatMoney(item.total, op.currency as Currency)
     const qty = formatQuantity(item.quantity, opts.unitSymbolFor?.(item.unitId))
-    lines.push(`  • ${item.productName} x${qty} → ${sub}`)
+    const code = itemCode(item)
+    lines.push(`  • ${code ? `${code} · ` : ""}${item.productName} x${qty} → ${sub}`)
   }
 
   // ── Total ─────────────────────────────────────────────────────────────────
@@ -735,7 +750,7 @@ export function generateReceiptShortText(
 export interface SalesReceiptPdfPayload {
   receipt_number: string
   date_label: string
-  items: { name: string; quantity: string; unit_price: string; subtotal: string }[]
+  items: { name: string; code: string | null; quantity: string; unit_price: string; subtotal: string }[]
   total: string
   currency: string
   client_name?: string | null
@@ -751,6 +766,7 @@ export function buildSalesReceiptPdfPayload(
     date_label:     capitalise(longDate(op.date)),
     items: op.items.map((i) => ({
       name:       i.productName,
+      code:       itemCode(i),
       // El backend imprime este string tal cual (build_sales_receipt_pdf,
       // str(item.quantity)) — viaja ya formateado con su unidad.
       quantity:   formatQuantity(i.quantity, opts.unitSymbolFor?.(i.unitId)),
