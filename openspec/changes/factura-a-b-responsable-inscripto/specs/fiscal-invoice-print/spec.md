@@ -38,7 +38,7 @@ El sistema SHALL generar en el backend un PDF de la representación impresa de u
 
 ### Requirement: Representación impresa de la Factura A autorizada
 
-El sistema SHALL generar el PDF de una `factura_a` autorizada con la letra «A», el código «001», la leyenda «IVA RESPONSABLE INSCRIPTO» del emisor y el resto del contenido exigido a la Factura C. SHALL discriminar el IVA: precio unitario y subtotal netos y alícuota por línea; neto gravado, IVA por cada alícuota y total al pie. El receptor SHALL mostrar razón social, domicilio, CUIT y condición de IVA. Si el receptor es monotributista SHALL imprimir la leyenda legal sobre el crédito fiscal. Los importes SHALL salir del desglose congelado en el comprobante; si falta o no suma el total autorizado, la respuesta SHALL ser 409 `invoice_lines_mismatch`. La marca de la cuenta y la marca de agua de homologación SHALL aplicarse como en la Factura C.
+El sistema SHALL generar el PDF de una `factura_a` autorizada con la letra «A», el código «001», la leyenda «IVA RESPONSABLE INSCRIPTO» del emisor y el resto del contenido exigido a la Factura C. SHALL discriminar el IVA: precio unitario y subtotal netos y alícuota por línea; neto gravado, IVA por cada alícuota y total al pie. El receptor SHALL mostrar razón social, domicilio, CUIT y condición de IVA. SHALL imprimir la leyenda legal sobre el crédito fiscal (RG 1415, art. 15 inc. a) cuando la condición congelada del receptor es monotributista o cuando `arca_observaciones` contiene 10217. Los importes SHALL salir del desglose congelado en el comprobante; si falta o no suma el total autorizado, la respuesta SHALL ser 409 `invoice_lines_mismatch`. La marca de la cuenta y la marca de agua de homologación SHALL aplicarse como en la Factura C.
 
 #### Scenario: Factura A con dos alícuotas
 
@@ -50,7 +50,13 @@ El sistema SHALL generar el PDF de una `factura_a` autorizada con la letra «A»
 
 - **GIVEN** una `factura_a` a un receptor monotributista
 - **WHEN** se genera su PDF
-- **THEN** contiene la leyenda sobre el crédito fiscal, que no aparece si el receptor es RI
+- **THEN** contiene la leyenda sobre el crédito fiscal, que no aparece si el receptor es RI y ARCA no devolvió 10217
+
+#### Scenario: ARCA informa que el receptor es monotributista
+
+- **GIVEN** una `factura_a` a un receptor cargado como RI, autorizada con la observación 10217
+- **WHEN** se genera su PDF
+- **THEN** contiene la leyenda sobre el crédito fiscal
 
 ---
 

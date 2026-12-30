@@ -141,7 +141,7 @@ El sistema SHALL persistir al emitir una Factura A o B el desglose completo en `
 
 - **GIVEN** una cuenta monotributista y una venta confirmada
 - **WHEN** se factura
-- **THEN** la fila de `fiscal_documents` y la solicitud a ARCA son iguales, campo por campo, a las de antes de este change
+- **THEN** la fila de `fiscal_documents` en `pending_cae` y la solicitud a ARCA son iguales, campo por campo, a las de antes de este change, con las columnas nuevas en NULL
 
 ---
 
@@ -178,3 +178,69 @@ El sistema SHALL habilitar la emisión A y B primero sólo para perfiles con `am
 - **GIVEN** la migración de apertura aplicada
 - **WHEN** una cuenta RI en `produccion` factura una venta sin bloqueos
 - **THEN** se crea el comprobante A o B en `pending_cae`
+
+---
+
+### Requirement: Observaciones de ARCA en comprobantes autorizados
+
+El sistema SHALL conservar las observaciones que ARCA devuelve junto con un comprobante autorizado: el adapter SHALL normalizarlas a código y mensaje, tanto en la respuesta de `FECAESolicitar` como en la de `FECompConsultar`, y `rpc_fiscal_document_authorize` SHALL guardarlas en `fiscal_documents.arca_observaciones` con su fecha, en la misma escritura que el CAE. Ningún otro camino SHALL escribirlas y la función SHALL seguir sin `EXECUTE` para `anon` ni `authenticated`. Una observación NOT SHALL cambiar el resultado: el comprobante queda `authorized`. Una lista de observaciones ilegible NOT SHALL impedir guardar el CAE ni congelar el comprobante. Un comprobante sin observaciones SHALL quedar con la columna en NULL.
+
+#### Scenario: Aprobado con observación
+
+- **GIVEN** una respuesta de ARCA con `Resultado = 'A'`, un CAE y la observación 10188
+- **WHEN** el relay la procesa
+- **THEN** el comprobante queda `authorized` con su CAE, y `arca_observaciones` contiene 10188 y su mensaje
+
+#### Scenario: Observación recuperada al reconciliar
+
+- **GIVEN** un envío sin respuesta confirmada, cuyo comprobante ARCA autorizó con la observación 10217
+- **WHEN** la reconciliación lo encuentra con `FECompConsultar`
+- **THEN** queda `authorized` con el CAE y con la observación 10217
+
+#### Scenario: Observaciones ilegibles
+
+- **GIVEN** una respuesta aprobada con CAE y una lista de observaciones con forma inesperada
+- **WHEN** el adapter la interpreta
+- **THEN** el comprobante se autoriza con su CAE y el problema queda en el log
+
+---
+
+### Requirement: Las observaciones se muestran al usuario en lenguaje claro
+
+La interfaz SHALL mostrar las observaciones de una Factura A o B autorizada en el resultado de la emisión, cuando llega la autorización, y de forma persistente en el detalle del comprobante. Los códigos 10234, 10217, 10063 y 10188 SHALL tener texto propio en castellano; cualquier otro SHALL mostrarse con el mensaje de ARCA. La 10234 SHALL mostrarse como alerta destacada que indica que la factura debe anularse con una nota de crédito desde ARCA; las demás, como avisos. En una Factura C NOT SHALL mostrarse nada nuevo. SHALL funcionar en desktop y mobile, en tema claro y oscuro.
+
+#### Scenario: Habilitación pendiente
+
+- **GIVEN** una Factura A autorizada con la observación 10234
+- **WHEN** el usuario ve el comprobante
+- **THEN** ve la alerta de que hay que anularla con una nota de crédito desde ARCA y un enlace a `/configuracion/fiscal`
+
+#### Scenario: Aviso que no bloquea
+
+- **GIVEN** una Factura A autorizada con la observación 10063 o 10188
+- **WHEN** el usuario vuelve a abrir el comprobante otro día
+- **THEN** sigue viendo el aviso y puede emitir otras facturas
+
+---
+
+### Requirement: La observación 10234 bloquea nuevas Facturas A
+
+Cuando un perfil fiscal tiene, en su ambiente actual, una Factura A autorizada con la observación 10234 posterior a la última confirmación de su modalidad, el sistema SHALL bloquear nuevas Facturas A con `invoice_a_habilitation_pending`, antes de reservar número, tanto en el plan de facturación como en `rpc_emit_pending_cae`. La Factura B NOT SHALL bloquearse. Volver a confirmar la modalidad en `/configuracion/fiscal` SHALL levantar el bloqueo. Una 10234 posterior SHALL volver a bloquear.
+
+#### Scenario: La siguiente Factura A se bloquea
+
+- **GIVEN** una cuenta RI con una Factura A autorizada con 10234
+- **WHEN** intenta emitir otra Factura A, desde la app o llamando a la RPC
+- **THEN** se rechaza con `invoice_a_habilitation_pending`, sin comprobante nuevo y sin avance de la secuencia
+
+#### Scenario: La Factura B sigue funcionando
+
+- **GIVEN** la misma cuenta bloqueada para A
+- **WHEN** factura a un consumidor final
+- **THEN** la Factura B se emite normalmente
+
+#### Scenario: Confirmar la modalidad levanta el bloqueo
+
+- **GIVEN** la misma cuenta bloqueada para A
+- **WHEN** el owner vuelve a guardar «Sin leyenda» en `/configuracion/fiscal`
+- **THEN** puede emitir Factura A

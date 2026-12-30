@@ -23,7 +23,7 @@ A `rpc_emit_pending_cae` también llegan `POST /fiscal/documents/emit` (sin pant
 | `rpc_promote_legacy_sale_to_order(uuid)` | `fb978efee5a0b675a0e85e8855a86cfe` | No se toca |
 | `_sales_order_sync_from_operation` | `6518af5b08eb64e4755419cff41c6b5a` | No se toca |
 | `rpc_next_document_number(uuid, text)` | `245db8751dd1255d4be69cbd21187699` | No se toca |
-| `rpc_fiscal_document_authorize` | `643636397071edd6b5e548c14c339aae` | No se toca |
+| `rpc_fiscal_document_authorize(uuid, text, date, bigint, date)` | `643636397071edd6b5e548c14c339aae` | Se reescribe (guarda las observaciones, D16) |
 | `rpc_emit_subscription_payment_cae` | `a74f516057f5346fe88d8ba026f918d8` | No se toca |
 
 El apply los vuelve a leer antes de escribir SQL. Si alguno cambió, parte del cuerpo nuevo.
@@ -34,7 +34,7 @@ El apply los vuelve a leer antes de escribir SQL. Si alguno cambió, parte del c
 2. El stub de WSFE nunca opera con `ambiente='produccion'` (dos capas).
 3. Orden de locks: `sales` → `sales_orders` → `fiscal_documents`. La emisión sólo **lee** `sales`.
 4. `fiscal_documents` y `document_sequences` sin escritura directa por PostgREST.
-5. La Factura C del monotributista no cambia: misma fila, mismo pedido a ARCA, mismo PDF.
+5. La Factura C del monotributista no cambia: misma fila al emitir, mismo pedido a ARCA, mismo PDF, mismas pantallas.
 
 ## Goals / Non-Goals
 
@@ -44,6 +44,7 @@ El apply los vuelve a leer antes de escribir SQL. Si alguno cambió, parte del c
 - Notas de crédito y débito A/B (D12).
 - Factura A con leyenda de retención (código 51) o de pago en CBU (D9).
 - Factura de Crédito Electrónica MiPyME. ARCA la sugiere con la observación 10188, que no rechaza.
+- `Concepto`. El adapter informa siempre 1 (Productos), así que una línea de servicio se factura como producto. Es una limitación heredada: la Factura C ya funciona así. Informar 2 o 3 exige `FchServDesde`, `FchServHasta` y `FchVtoPago` (candidato `factura-concepto-servicios`).
 - Operaciones exentas o no gravadas, alícuota 0 %, percepciones, moneda extranjera.
 - Libro IVA, asiento con IVA débito fiscal, KPIs netos de IVA. Las ventas se siguen registrando por el importe cobrado.
 - Alícuota en el importador CSV de productos.
@@ -53,9 +54,10 @@ El apply los vuelve a leer antes de escribir SQL. Si alguno cambió, parte del c
 | Tema | Fuente |
 |---|---|
 | Letra según emisor y receptor | [ARCA, Régimen general, comprobantes](https://www.arca.gob.ar/facturacion/regimen-general/comprobantes.asp) |
-| Validaciones del servicio | [Manual WSFEv1 v4.8](https://www.arca.gob.ar/ws/documentacion/manuales/manual-desarrollador-ARCA-COMPG.pdf) |
+| Validaciones del servicio | [Manual WSFEv1 v4.8](https://www.arca.gob.ar/ws/documentacion/manuales/manual-desarrollador-ARCA-COMPG.pdf). Observaciones que no rechazan: pp. 74-76. Condición de IVA del receptor por clase: p. 203 |
 | Modalidades de Factura A | [RG 5762/2025](https://www.argentina.gob.ar/normativa/nacional/norma-417981/texto), vigente desde 2025-12-01 |
-| Factura A a monotributista | [RG 5003/2021](https://biblioteca.afip.gob.ar/dcp/REAG01005003_2021_05_31) |
+| Excepción a la RG 5762 | [RG 5830/2026](https://www.argentina.gob.ar/normativa/nacional/norma-423403/texto): exceptúa del Título I a entidades financieras y de seguros desde 2026-07-01. No cambia modalidades ni códigos |
+| Factura A a monotributista | RG 1415, art. 15 inc. a), texto según [RG 5003/2021](https://biblioteca.afip.gob.ar/dcp/REAG01005003_2021_05_31), art. 20 |
 | Umbral para identificar | [RG 5824/2026](https://www.argentina.gob.ar/normativa/nacional/norma-423160/texto) |
 | Transparencia Fiscal | [RG 5614/2024](https://www.argentina.gob.ar/normativa/nacional/norma-407183/texto) |
 | Datos del comprador | [RG 1415, Anexo II](https://www.argentina.gob.ar/normativa/nacional/norma-81316/texto) |
@@ -181,6 +183,8 @@ Es el punto por el que pasan todos los caminos, así que valida él, sin confiar
 
 Para un emisor no RI que emite C nada cambia.
 
+**Hoy esta puerta está abierta.** Ya hay un emisor RI en producción, y por PostgREST, `POST /fiscal/documents/emit` o `_c29_confirm_order_core` podría salir una A o B real con el neto y el IVA que pase quien llama. Ninguna pantalla lo hace y sólo alcanza a la propia cuenta. La OQ-8 propone cerrarla ya con un hotfix que rechaza al emisor RI y todo tipo distinto de C. Es un subconjunto de D7 y D14: el PR A lo absorbe.
+
 ### D8 — Datos del receptor
 
 | Dato del cliente | DocTipo |
@@ -213,7 +217,7 @@ El dígito verificador y el umbral se controlan en el servicio, con `is_valid_cu
 
 ### D9 — Qué Factura A tiene habilitada el emisor
 
-La RG 5762/2025 define tres: sin leyenda, «PAGO EN CBU INFORMADA» (mismo código 1, con leyenda) y «OPERACIÓN SUJETA A RETENCIÓN» (código 51). ARCA rechaza la que no corresponde (10000), y una A emitida sin estar habilitado hay que anularla con nota de crédito, que la app no puede hacer.
+La RG 5762/2025 define tres: sin leyenda, «PAGO EN CBU INFORMADA» (mismo código 1, con leyenda) y «OPERACIÓN SUJETA A RETENCIÓN» (código 51). ARCA puede rechazar la que no corresponde (10000), o autorizarla con la observación 10234 y exigir que se anule con una nota de crédito, que la app no puede hacer (D16).
 
 `fiscal_profiles.factura_a_modalidad` guarda la respuesta, sin valor por defecto. Esta versión emite sólo `sin_leyenda`. Sin respuesta o con otra modalidad, la A se bloquea; la B no depende de esto.
 
@@ -227,11 +231,17 @@ El modelo puro (`build_invoice_view`) decide; el render dibuja. `PRINTABLE_TYPES
 | Totales | Neto gravado, IVA por alícuota, total | Total |
 | Emisor | «IVA RESPONSABLE INSCRIPTO» | Igual |
 | Receptor | Razón social, domicilio, CUIT, condición | «A CONSUMIDOR FINAL», o sus datos si está identificado |
-| Leyenda | Si el receptor es monotributista | Bloque de Transparencia Fiscal |
+| Leyenda | Si el receptor es monotributista, según el cliente o según ARCA (10217) | Bloque de Transparencia Fiscal |
 
 **Bloque de la B:** título «Régimen de Transparencia Fiscal al Consumidor (Ley 27.743)», «IVA Contenido» con el importe y «Otros Impuestos Nacionales Indirectos» en $ 0,00.
 
-**Leyenda de la A a monotributista.** Hay dos redacciones. El manual WSFEv1 vigente (observación 10217) dice «…sólo podrá ser computado a efectos del Procedimiento permanente de transición al Régimen General»; la RG 5003 cita el Régimen de Sostenimiento e Inclusión Fiscal de la Ley 27.618. Se propone la del manual, por ser la más reciente. **La confirma el contador antes del PR C.**
+**Leyenda de la A a monotributista.** Se propone el texto de la norma (RG 1415, art. 15 inc. a), según RG 5003/2021), que es también el que publica hoy la página de ARCA:
+
+> «El crédito fiscal discriminado en el presente comprobante, sólo podrá ser computado a efectos del Régimen de Sostenimiento e Inclusión Fiscal para Pequeños Contribuyentes de la Ley Nº 27.618»
+
+Alternativa documentada: el mensaje de la observación 10217 del manual WSFEv1 termina en «…a efectos del Procedimiento permanente de transición al Régimen General». **El texto lo confirma el contador antes del PR C.**
+
+Se imprime si la condición congelada del receptor es monotributista **o** si ARCA devolvió 10217: el padrón de ARCA manda sobre un cliente mal cargado. La condición impresa del receptor sigue siendo la declarada.
 
 El QR ya es genérico: cambia sólo `tipoCmp`. La marca de la cuenta se aplica igual que en C. El control de «las líneas suman el total» compara finales en B y neto + IVA en A. Los golden de C no se modifican; si uno cambia, es una regresión.
 
@@ -274,15 +284,43 @@ Los PR A y B dejan la emisión RI habilitada **sólo** con `ambiente='homologaci
 1. **Gate SQL** `test_factura_ab_responsable_inscripto.sql`, que **ejecuta** la emisión: A, B, multialícuota, venta manual promovida, orden del POS, cada bloqueo, el guard llamado directo, el cierre de producción, otra cuenta y una C comparada campo por campo con la de hoy.
 2. **Integración** (`pytest -m "integration and not arca"`): vista previa y emisión por HTTP contra Postgres real, y el relay con un cliente SOAP falso que captura el pedido y aplica las validaciones de D5.
 3. **PDF:** golden nuevos de A y B. Los de C, intactos.
-4. **Homologación:** B a consumidor final, B con DNI, A a RI, A a monotributista, y una con dos alícuotas. Se comprueba CAE, número, `FECompConsultar` contra lo enviado y QR. También las consultas de sólo lectura `FEParamGetTiposIva` y `FEParamGetCondicionIvaReceptor` contra nuestros catálogos.
+4. **Homologación:** B a consumidor final, B con DNI, A a RI, A a monotributista, y una con dos alícuotas. Se comprueba CAE, número, `FECompConsultar` contra lo enviado y QR, y se anotan las observaciones devueltas. También las consultas de sólo lectura `FEParamGetTiposIva` y `FEParamGetCondicionIvaReceptor` contra nuestros catálogos.
+
+### D16 — Observaciones de ARCA en un comprobante autorizado
+
+ARCA puede autorizar con observaciones. Hoy el adapter las descarta cuando `Resultado = 'A'`. Para A y B importan cuatro:
+
+| Código | Qué dice ARCA | Qué hace la app |
+|---|---|---|
+| 10234 | La habilitación de comprobantes del emisor está pendiente. La A emitida se debe anular con nota de crédito | Alerta destacada y bloqueo de nuevas A |
+| 10217 | El receptor está activo en monotributo | Aviso y leyenda en el PDF (D10) |
+| 10063 | El receptor de una A debe estar activo en IVA o monotributo | Aviso persistente |
+| 10188 | Correspondía una Factura de Crédito Electrónica | Aviso persistente |
+
+Otro código se guarda igual y se muestra con el mensaje de ARCA.
+
+**Dónde se guardan.** `fiscal_documents.arca_observaciones jsonb NULL` (lista de código y mensaje) y `arca_observado_at timestamptz NULL`. Las escribe sólo `rpc_fiscal_document_authorize`, en el mismo `UPDATE` que guarda el CAE, con un sexto parámetro `p_observaciones jsonb DEFAULT NULL`. Va con `DROP` + `CREATE`, re-`REVOKE` y `COMMENT`; sigue interna. El backend viejo llama con cinco argumentos posicionales y sigue funcionando.
+
+*Alternativa descartada:* una función aparte. Serían dos escrituras, y una caída entre ambas perdería la 10234.
+
+**Los dos caminos de autorización las llevan:** la respuesta de `FECAESolicitar` y la reconciliación, porque `FECompConsultar` también devuelve `Observaciones`. La rama de colisión de número, que guarda el CAE y congela, también las guarda.
+
+**Una observación nunca puede costar un CAE.** Si la lista no se puede leer, se registra en el log y el comprobante se autoriza sin ella.
+
+**Bloqueo por 10234.** Se deriva, no se escribe en el perfil: el camino que guarda el CAE no toma locks nuevos. `fiscal_profiles.factura_a_confirmada_at` lo pone el servidor cada vez que el usuario guarda su modalidad, aunque elija la misma. Una A se bloquea con `invoice_a_habilitation_pending` si ese perfil tiene, en su ambiente actual, una A autorizada con 10234 y `arca_observado_at` posterior a esa confirmación. Lo controlan el plan y `rpc_emit_pending_cae`. La B no se bloquea. Si ya había otra A en la cola, sale: el bloqueo alcanza a las emisiones nuevas.
+
+**Qué ve el usuario.** El CAE llega en segundo plano, así que las observaciones aparecen cuando el comprobante pasa a autorizado, en el resultado de la emisión y en `FiscalInvoiceSummary` (`/ventas`, `/ventas/ordenes`). La 10234 dice: «ARCA autorizó esta Factura A pero indica que tu habilitación de comprobantes está pendiente: hay que anularla con una nota de crédito desde ARCA», con enlace a `/configuracion/fiscal`. Ahí se explica que confirmar la modalidad vuelve a habilitar la A y que antes hay que resolver el trámite en ARCA.
+
+**Factura C.** Las observaciones se guardan para cualquier tipo, pero se muestran sólo en A y B, para que el monotributista no vea cambios.
 
 ## Risks / Trade-offs
 
 | Riesgo | Mitigación |
 |---|---|
 | La cuenta carga precios netos y facturamos menos IVA del debido | OQ-2 se responde antes del PR C |
-| Homologación no controla la condición real del emisor: pasa ahí y falla en producción | Primera emisión real acompañada, empezando por una B |
-| Homologación sí la controla y no tenemos CUIT RI | Decisión del PO (proposal, punto 4) |
+| Homologación no controla la condición real del emisor. Para la B está comprobado: en junio de 2026 autorizó una con el CUIT de la plataforma, que es monotributista. Una B aprobada ahí no prueba que el emisor esté habilitado | Primera emisión real acompañada, empezando por una B |
+| Para la A no se sabe: puede aprobar, aprobar con 10234 o rechazar con 10000 | Se anota lo que devuelva. Si rechaza, decide el PO (proposal, punto 4) |
+| ARCA autoriza una A que después hay que anular (10234) | Pedir antes la constancia del trámite (proposal, punto 5); alerta y bloqueo de nuevas A (D16) |
 | Alícuota mal cargada: factura válida con IVA equivocado | La vista previa muestra el IVA por alícuota y avisa cuántas líneas usan la de defecto |
 | No hay nota de crédito en la app | Manual en ARCA; `nc-real-emision` después |
 | Textos legales desactualizados | Contador, antes del PR C. Son constantes |
@@ -292,6 +330,7 @@ Los PR A y B dejan la emisión RI habilitada **sólo** con `ambiente='homologaci
 
 ## Migration Plan
 
+0. **Opcional, según OQ-8:** hotfix que cierra la puerta directa de `rpc_emit_pending_cae`. Toma el primer número de migración libre; el PR A usa el siguiente y parte del cuerpo que deje el hotfix.
 1. **PR A:** migración `20261098000001` y backend. RI sólo en homologación.
 2. **PR B:** PDF y pantallas. Sin migración.
 3. **Homologación** con la cuenta de prueba. Evidencias sin CUIT, nombres ni importes reales.
@@ -302,4 +341,4 @@ Los PR A y B dejan la emisión RI habilitada **sólo** con `ambiente='homologaci
 
 ## Open Questions
 
-Las siete están en `proposal.md`, con recomendación.
+Las ocho están en `proposal.md`, con recomendación.
