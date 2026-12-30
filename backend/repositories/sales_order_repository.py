@@ -9,6 +9,7 @@ Arquitectura 3 capas (D9): solo acceso a datos.
 from __future__ import annotations
 
 import json
+from decimal import Decimal
 from typing import Any
 
 import asyncpg
@@ -161,6 +162,7 @@ class SalesOrderRepository(BaseRepository):
                    fd.cae              AS fiscal_cae,
                    fd.cae_due_date     AS fiscal_cae_due_date,
                    fd.comprobante_type AS fiscal_comprobante_type,
+                   fd.arca_observaciones AS fiscal_observaciones,
                    (fd.cae_submit_unconfirmed_at IS NOT NULL AND fd.status = 'pending_cae') AS fiscal_frozen,
                    sq.number           AS source_quote_number,
                    sdn.number          AS source_delivery_note_number
@@ -202,6 +204,7 @@ class SalesOrderRepository(BaseRepository):
         self,
         sales_order_id: str,
         point_of_sale_id: str | None,
+        expected_plan: dict | None = None,
     ) -> dict:
         """
         Invoca rpc_emit_sale_invoice — valida la orden + emite + vincula FK atómicamente.
@@ -209,19 +212,37 @@ class SalesOrderRepository(BaseRepository):
         Sin lógica de negocio: solo llama el RPC y devuelve el resultado.
         Design ref: D2 (RPC envolvente), D6 (idempotencia).
         """
+        # factura-a-b-responsable-inscripto (D2): el 3.er argumento (DEFAULT
+        # NULL) sólo viaja cuando el cliente confirmó una vista previa.
+        args: list = [sales_order_id, point_of_sale_id]
+        expected_sql = ""
+        if expected_plan is not None:
+            args.append(json.dumps(expected_plan))
+            expected_sql = ", $3::jsonb"   # p_expected_plan
         row = await self.fetchrow(
-            """
+            f"""
             SELECT public.rpc_emit_sale_invoice(
               $1::uuid,   -- p_sales_order_id
-              $2::uuid    -- p_point_of_sale_id
+              $2::uuid{expected_sql}    -- p_point_of_sale_id
             ) AS result
             """,
-            sales_order_id,
-            point_of_sale_id,
+            *args,
         )
         if row is None:
             raise ValueError("rpc_emit_sale_invoice devolvió NULL")
         return _jsonb(row["result"])
+
+    async def preview_sale_invoice(self, sales_order_id: str) -> dict:
+        """`rpc_preview_sale_invoice`: plan de la Factura A o B, sólo lectura.
+        Los importes numéricos del jsonb se leen como Decimal."""
+        row = await self.fetchrow(
+            "SELECT public.rpc_preview_sale_invoice($1::uuid) AS result",
+            sales_order_id,
+        )
+        if row is None:
+            raise ValueError("rpc_preview_sale_invoice devolvió NULL")
+        value = row["result"]
+        return json.loads(value, parse_float=Decimal) if isinstance(value, str) else value
 
     async def list_order_items(self, sales_order_id: str, account_id: str) -> list[dict]:
         """Lista los ítems de una orden de venta, scopeado a la cuenta del

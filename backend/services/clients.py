@@ -60,6 +60,8 @@ async def update_client(
     # bug exacto de metodos-pago-operaciones/edicion-preserva-contexto.
     if "payment_terms_days" in payload.model_fields_set:
         patch["payment_terms_days"] = payload.payment_terms_days
+    if "fiscal_address" in payload.model_fields_set:
+        patch["fiscal_address"] = payload.fiscal_address
     record = await repo.update(client_id, account_id, patch)
     if record is None:
         raise HTTPException(status_code=404, detail="Cliente no encontrado")

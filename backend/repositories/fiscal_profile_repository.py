@@ -24,6 +24,8 @@ PROFILE_TRI_STATE_FIELDS: tuple[str, ...] = (
     "domicilio_comercial",
     "iibb_numero",
     "inicio_actividades",
+    # factura-a-b-responsable-inscripto (D9)
+    "factura_a_modalidad",
 )
 
 
@@ -55,8 +57,11 @@ class FiscalProfileRepository(BaseRepository):
             INSERT INTO public.fiscal_profiles
               (account_id, cuit, iva_condition, iibb_condition, ambiente, certificado_afip_path,
                delegacion_autorizada, razon_social, nombre_fantasia, domicilio_comercial,
-               iibb_numero, inicio_actividades)
-            VALUES ($1, $2, $3, $4, $5, $6, COALESCE($7::boolean, false), $8, $9, $10, $11, $12::date)
+               iibb_numero, inicio_actividades, iva_rate_default, factura_a_modalidad,
+               factura_a_confirmada_at)
+            VALUES ($1, $2, $3, $4, $5, $6, COALESCE($7::boolean, false), $8, $9, $10, $11, $12::date,
+                    COALESCE($14::numeric, 21), $15::text,
+                    CASE WHEN $15::text IS NOT NULL THEN now() END)
             ON CONFLICT (account_id) DO UPDATE
               SET cuit                  = EXCLUDED.cuit,
                   iva_condition         = EXCLUDED.iva_condition,
@@ -71,7 +76,13 @@ class FiscalProfileRepository(BaseRepository):
                   nombre_fantasia = CASE WHEN 'nombre_fantasia' = ANY($13::text[]) THEN EXCLUDED.nombre_fantasia ELSE fiscal_profiles.nombre_fantasia END,
                   domicilio_comercial = CASE WHEN 'domicilio_comercial' = ANY($13::text[]) THEN EXCLUDED.domicilio_comercial ELSE fiscal_profiles.domicilio_comercial END,
                   iibb_numero = CASE WHEN 'iibb_numero' = ANY($13::text[]) THEN EXCLUDED.iibb_numero ELSE fiscal_profiles.iibb_numero END,
-                  inicio_actividades = CASE WHEN 'inicio_actividades' = ANY($13::text[]) THEN EXCLUDED.inicio_actividades ELSE fiscal_profiles.inicio_actividades END
+                  inicio_actividades = CASE WHEN 'inicio_actividades' = ANY($13::text[]) THEN EXCLUDED.inicio_actividades ELSE fiscal_profiles.inicio_actividades END,
+                  -- factura-a-b-responsable-inscripto (D9): ausente conserva. La
+                  -- confirmación la pone el servidor cada vez que llega una
+                  -- modalidad, aunque sea la misma (levanta el bloqueo 10234).
+                  iva_rate_default = COALESCE($14::numeric, fiscal_profiles.iva_rate_default),
+                  factura_a_modalidad = CASE WHEN 'factura_a_modalidad' = ANY($13::text[]) THEN EXCLUDED.factura_a_modalidad ELSE fiscal_profiles.factura_a_modalidad END,
+                  factura_a_confirmada_at = CASE WHEN $15::text IS NOT NULL THEN now() ELSE fiscal_profiles.factura_a_confirmada_at END
             RETURNING *
             """,
             account_id,
@@ -87,5 +98,7 @@ class FiscalProfileRepository(BaseRepository):
             data.get("iibb_numero"),
             data.get("inicio_actividades"),
             present,
+            data.get("iva_rate_default"),
+            data.get("factura_a_modalidad"),
         )
         return dict(row) if row else None

@@ -43,7 +43,9 @@ _SET_MIN_STOCK_SQL = "SELECT public.rpc_set_product_min_stock($1::uuid, $2::nume
 # conserva, informado en null desasigna (queda sin costo cargado).
 # balanza-etiquetas-pos (D2/D13): `scale_plu` entra al mismo molde — sin esto
 # "null desasigna" no hacía nada (el filtro de abajo descartaba el None).
-_NULLABLE_ON_UPDATE: frozenset[str] = frozenset({"sku", "category_id", "cost", "base_unit_id", "scale_plu"})
+_NULLABLE_ON_UPDATE: frozenset[str] = frozenset(
+    {"sku", "category_id", "cost", "base_unit_id", "scale_plu", "iva_rate"}
+)
 
 # ventas-unidades-conversion (D10): la unidad base tiene que ser visible para la
 # cuenta (del sistema o propia) — el FK a units_of_measure no está scopeado por
@@ -207,8 +209,8 @@ class ProductRepository(BaseRepository):
                 """
                 INSERT INTO products (user_id, account_id, name, price, cost, min_stock,
                                       barcode, sku, parent_id, is_variant, stock_control_type,
-                                      scale_plu, category_id, base_unit_id)
-                VALUES ($1, $2, $3, $4, $5, $6, $7, $8, $9, $10, $11, $12, $13, $14)
+                                      scale_plu, iva_rate, category_id, base_unit_id)
+                VALUES ($1, $2, $3, $4, $5, $6, $7, $8, $9, $10, $11, $12, $13, $14, $15)
                 RETURNING id
                 """,
                 user_id,
@@ -232,6 +234,7 @@ class ProductRepository(BaseRepository):
                 # de category_id/base_unit_id para no mover el último
                 # placeholder, que otros tests fijan por posición.
                 data.get("scale_plu"),
+                data.get("iva_rate"),
                 # productos-categoria-text-retiro (D1): category_id es la única
                 # representación física; el nombre legible lo deriva
                 # v_products_with_stock (LEFT JOIN product_categories).

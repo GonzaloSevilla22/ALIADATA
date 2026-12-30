@@ -7,12 +7,18 @@ Los repositories manejan solo acceso a datos (RPCs + SELECT).
 """
 from __future__ import annotations
 
+import json
+
 import asyncpg
 from fastapi import HTTPException
 
+from backend.core import config
+from backend.core.errors import ProblemHTTPException, pg_errors_as_problems, pg_stable_code
 from backend.core.guards import require_role
+from backend.repositories.fiscal_profile_repository import FiscalProfileRepository
 from backend.repositories.sales_order_repository import SalesOrderRepository
-from backend.schemas.sales_orders import ConfirmIn, QuickSaleIn
+from backend.schemas.sales_orders import ConfirmIn, ExpectedInvoicePlanIn, QuickSaleIn
+from backend.services.fiscal.invoice_blockers import service_blockers
 from backend.services.fiscal.invoice_type_resolver import resolve_invoice_type  # noqa: F401 — importado para trazabilidad y tests
 
 
@@ -120,40 +126,97 @@ async def quick_sale(
     return result
 
 
+async def get_invoice_preview(
+    repo: SalesOrderRepository,
+    auth: dict,
+    sales_order_id: str,
+) -> dict:
+    """Vista previa de la Factura A o B (D2): el plan de la base más los
+    bloqueos del servicio. Sólo lectura; la tenencia la resuelve la RPC.
+    Mismos roles que la emisión."""
+    require_role(auth, ["user", "admin"])
+    with pg_errors_as_problems():
+        preview = await repo.preview_sale_invoice(sales_order_id)
+    preview["blockers"] = preview["blockers"] + service_blockers(
+        preview, config.settings.afip_consumidor_final_threshold,
+    )
+    return preview
+
+
 async def emit_invoice(
     repo: SalesOrderRepository,
     auth: dict,
     sales_order_id: str,
     point_of_sale_id: str | None,
+    *,
+    profile_repo: FiscalProfileRepository,
+    account_id: str,
+    expected: ExpectedInvoicePlanIn | None = None,
 ) -> dict:
     """
     Emite un comprobante AFIP para una SalesOrder confirmada sin comprobante.
 
-    Lógica:
-      - Guard: escritor (user/admin).
-      - El tipo se resuelve en el backend (vía RPC) usando resolve_invoice_type.
-        El cliente NUNCA pasa el tipo (D3).
-      - Llama al repo que invoca rpc_emit_sale_invoice (atómico: valida + emite + FK).
-      - Mapea errores Postgres → HTTP:
-          P0401 → 403 (sin permisos o emisor RI — OQ-1)
-          P0400 → 400 (orden no confirmada)
-          P0404 → 404 (orden no encontrada)
-          P0409 → 409 (ya facturada — idempotencia D6)
+    El tipo lo decide la base (el cliente NUNCA lo elige, D3); `expected` sólo
+    comprueba que lo que se emite sea lo que se mostró (D2). Para un emisor RI,
+    antes de la RPC se controlan el dígito verificador del CUIT y el umbral de
+    identificación (D8); para los demás no cambia nada.
 
-    Design ref: D1, D3, D4 (async), D6.
+    Errores: P0401 → 403, P0400 → 400, P0404 → 404, P0409/P0422 → 409; los
+    bloqueos viajan como lista en `blockers` (RFC 7807).
+
     Governance: FISCAL = CRÍTICO.
     """
     require_role(auth, ["user", "admin"])
 
     try:
+        profile = await profile_repo.get_by_account_id(account_id)
+        if profile is not None and profile.get("iva_condition") == "responsable_inscripto":
+            await _check_receptor(repo, sales_order_id)
+
+        expected_plan = None
+        if expected is not None:
+            expected_plan = {
+                "comprobante_type": expected.comprobante_type,
+                "iva_amount": format(expected.iva_amount, "f"),
+            }
         result = await repo.emit_sale_invoice(
             sales_order_id=sales_order_id,
             point_of_sale_id=point_of_sale_id,
+            **({"expected_plan": expected_plan} if expected_plan else {}),
         )
     except asyncpg.PostgresError as exc:
-        _map_postgres_error(exc)
+        _map_emit_error(exc)
 
     return result
+
+
+async def _check_receptor(repo: SalesOrderRepository, sales_order_id: str) -> None:
+    """Si el servicio tiene algo que bloquear, responde con TODOS los bloqueos
+    (los de la base y los suyos) sin llegar a reservar número."""
+    preview = await repo.preview_sale_invoice(sales_order_id)
+    own = service_blockers(preview, config.settings.afip_consumidor_final_threshold)
+    if own:
+        raise _incomplete_data(preview["blockers"] + own)
+
+
+def _incomplete_data(blockers: list[dict]) -> ProblemHTTPException:
+    return ProblemHTTPException(
+        status_code=409,
+        detail="invoice_data_incomplete: " + " ".join(b["message"] for b in blockers),
+        code="invoice_data_incomplete",
+        extensions={"blockers": blockers},
+    )
+
+
+def _map_emit_error(exc: asyncpg.PostgresError) -> None:
+    """Los rechazos propios de la emisión con su `code` estable; el resto, el
+    mapeo común."""
+    code = pg_stable_code(exc)
+    if code == "invoice_data_incomplete" and getattr(exc, "detail", None):
+        raise _incomplete_data(json.loads(exc.detail))
+    if code == "invoice_plan_changed":
+        raise ProblemHTTPException(status_code=409, detail=f"Conflicto: {exc}", code=code)
+    _map_postgres_error(exc)
 
 
 # ── Error mapping ─────────────────────────────────────────────────────────────

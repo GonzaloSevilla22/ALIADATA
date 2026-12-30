@@ -6,6 +6,7 @@ Routes:
   GET  /sales-orders/{id}                  → obtener orden por id
   POST /sales-orders/quick-sale            → crear + confirmar en un paso (POS)
   POST /sales-orders/{id}/confirm          → confirmar orden existente (hot path)
+  GET  /sales-orders/{id}/invoice-preview  → vista previa de la Factura A o B (emisor RI)
   POST /sales-orders/{id}/emit-invoice     → emitir comprobante AFIP (facturar-venta-afip)
 
 IMPORTANTE: /quick-sale debe ir ANTES de /{id} para que FastAPI
@@ -25,12 +26,14 @@ from backend.core.auth import get_current_user
 from backend.core.database import get_db_conn
 from backend.core.deps import get_account_id
 from backend.core.idempotency import require_idempotency_key
+from backend.repositories.fiscal_profile_repository import FiscalProfileRepository
 from backend.repositories.sales_order_repository import SalesOrderRepository
 from backend.schemas.sales_orders import (
     ConfirmIn,
     ConfirmOut,
     EmitInvoiceIn,
     EmitInvoiceOut,
+    InvoicePreviewOut,
     QuickSaleIn,
     SalesOrderOut,
 )
@@ -43,6 +46,10 @@ router = APIRouter(tags=["sales-orders"])
 
 def get_so_repo(conn: asyncpg.Connection = Depends(get_db_conn)) -> SalesOrderRepository:
     return SalesOrderRepository(conn)
+
+
+def get_issuer_repo(conn: asyncpg.Connection = Depends(get_db_conn)) -> FiscalProfileRepository:
+    return FiscalProfileRepository(conn)
 
 
 # ── Routes ────────────────────────────────────────────────────────────────────
@@ -105,19 +112,34 @@ async def confirm_order(
     )
 
 
+@router.get("/sales-orders/{sales_order_id}/invoice-preview", response_model=InvoicePreviewOut)
+async def invoice_preview(
+    sales_order_id: uuid.UUID,
+    auth: dict = Depends(get_current_user),
+    repo: SalesOrderRepository = Depends(get_so_repo),
+    # Sin usar el valor: el guard de pestaña desfasada (409 account_switched).
+    account_id: uuid.UUID = Depends(get_account_id),
+):
+    """Factura A o B que saldría de esta venta. No escribe ni contacta a ARCA."""
+    return await so_service.get_invoice_preview(repo, auth, str(sales_order_id))
+
+
 @router.post("/sales-orders/{sales_order_id}/emit-invoice", response_model=EmitInvoiceOut)
 async def emit_invoice(
     sales_order_id: str,
     payload: EmitInvoiceIn = EmitInvoiceIn(),
     auth: dict = Depends(get_current_user),
     repo: SalesOrderRepository = Depends(get_so_repo),
+    profile_repo: FiscalProfileRepository = Depends(get_issuer_repo),
+    account_id: uuid.UUID = Depends(get_account_id),
 ):
     """
     Emite un comprobante AFIP para una SalesOrder confirmada sin comprobante.
 
     OQ-2: ruta bajo el router de ventas (cohesión con la orden, espeja /confirm).
     OQ-3: responde 200 con status='pending_cae' (emisión asíncrona — relay pg_cron).
-    OQ-1: el service rechaza con 403 si el emisor es Responsable Inscripto.
+    Emisor RI: Factura A o B (en producción, 403 `ri_production_not_enabled`);
+    con datos faltantes, 409 `invoice_data_incomplete` con `blockers`.
 
     Idempotente: 409 si la orden ya tiene fiscal_document_id.
     No acepta comprobante_type del cliente (D3 — el backend lo resuelve).
@@ -127,4 +149,7 @@ async def emit_invoice(
         auth=auth,
         sales_order_id=sales_order_id,
         point_of_sale_id=str(payload.point_of_sale_id) if payload.point_of_sale_id else None,
+        profile_repo=profile_repo,
+        account_id=str(account_id),
+        expected=payload.expected,
     )

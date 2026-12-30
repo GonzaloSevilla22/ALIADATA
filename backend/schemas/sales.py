@@ -6,7 +6,7 @@ from decimal import Decimal
 
 from pydantic import BaseModel, ConfigDict, Field, field_validator
 
-from backend.schemas.common import PageOut
+from backend.schemas.common import ArcaObservaciones, PageOut
 from backend.schemas.operation_edit import MoneyEditPlanOut, OperationEditStateOut, VoidedFiscalDocumentOut
 
 
@@ -192,6 +192,8 @@ class SaleItemOut(OperationEditStateOut):
     fiscal_cae: str | None = None
     fiscal_cae_due_date: datetime.date | None = None
     fiscal_comprobante_type: str | None = None
+    # factura-a-b-responsable-inscripto (D16): lo que ARCA observó al autorizar.
+    fiscal_observaciones: ArcaObservaciones = None
     #: El pedido salió hacia ARCA (cae_submit_started_at).
     fiscal_submitted_to_arca: bool = False
     #: Salió y su resultado nunca se confirmó — requiere revisión manual.

@@ -99,6 +99,8 @@ Con un «dale» quedan todas por la recomendada.
 
 **Respuesta (2026-12-30).** El PO aprobó el proposal con OQ-1 a OQ-7 por la opción recomendada, así que design y specs no cambian. **OQ-8: el hotfix previo no se hace por ahora.** Es una decisión del orquestador informada al PO, porque el primer PR de apply (A1) trae el mismo cierre (design D7 y D14) y arranca de inmediato; el grupo 0 de `tasks.md` se saltea.
 
+**Credenciales por ambiente (2026-12-30).** El PO aprobó un segundo juego de variables de entorno para el certificado de homologación (`AFIP_PLATFORM_CERT_HOMO`, `AFIP_PLATFORM_KEY_HOMO`, `AFIP_PLATFORM_CUIT_HOMO`), sin fallback entre ambientes (design D17).
+
 | # | Pregunta | Recomendación |
 |---|---|---|
 | OQ-1 | ¿Las notas de crédito A/B entran acá? | **No.** Hoy no existe nota de crédito fiscal ni para Factura C. Van en `nc-real-emision`, para A, B y C juntas, como change siguiente. Mientras tanto se emiten en ARCA, «Comprobantes en línea» |

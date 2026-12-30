@@ -315,6 +315,45 @@ Otro código se guarda igual y se muestra con el mensaje de ARCA.
 
 **Factura C.** Las observaciones se guardan para cualquier tipo, pero se muestran sólo en A y B, para que el monotributista no vea cambios.
 
+### D17 — Credenciales de plataforma por ambiente
+
+**Problema.** `PlatformCredentialProvider` leía un solo juego de variables y el `ambiente` del comprobante sólo elegía las URLs. Un perfil en `homologacion` intentaba entrar al WSAA de homologación con el certificado de producción y fallaba siempre: la A y la B no se podían probar desde la app.
+
+**Decisión (PO, 2026-12-30).** Un segundo juego de variables de entorno: `AFIP_PLATFORM_CERT_HOMO`, `AFIP_PLATFORM_KEY_HOMO`, `AFIP_PLATFORM_CUIT_HOMO`. El juego sin sufijo es el de producción.
+
+- La credencial se elige **sólo** por `CAERequest.ambiente`, sin fallback en ninguna dirección. Pedir certificado, clave o CUIT exige el ambiente.
+- Si falta el juego del ambiente, el adapter falla antes de la marca previa y sin red (`PLATFORM_CREDENTIALS_MISSING`, misma semántica que `WSFE_ERROR`: reintento con backoff). El mensaje nombra ambiente y variables.
+- Un comprobante marcado sigue yendo sólo a la reconciliación; sin credencial devuelve `unknown` y la marca se conserva.
+- La cache del ticket de acceso ya se separaba por `{cuit}:wsfe:{ambiente}`.
+- Gate de la factory: adapter real si hay **algún** juego completo; stub sólo si no hay ninguno. Los dos guards «el stub nunca opera en producción» no cambian.
+
+| Llamador | Qué juego usa |
+|---|---|
+| `wsfe_adapter.py` (firma, cache, emisión, reconciliación, mensaje de delegación) | El del `ambiente` del comprobante |
+| `adapter_factory.py` | Ninguno: sólo pregunta si hay algún juego (real vs stub) |
+| `cae_relay_processor.py` | Ninguno. El mensaje del guard de producción sigue nombrando las variables de producción |
+| `fiscal_profile_service.py` (CUIT del representante que se muestra) | El del `ambiente` del perfil; si falta, no muestra ninguno |
+| `routers/fiscal.py` (cron del relay) | Ninguno: arma el adapter y éste elige por comprobante |
+| `scripts/backfill_fecha_comprobante.py` | Igual que el cron |
+
+*Alternativas descartadas:* reusar el certificado de producción (ARCA no lo reconoce en homologación); certificado por cuenta en el bucket (deprecado desde la delegación, y suma secretos por cuenta).
+
+### D18 — Producción cerrada también en el envío
+
+**Hueco.** D14 sólo se controla al emitir. `rpc_fiscal_document_claim_pending` devuelve el ambiente **actual** del perfil (`emisor_snapshot` se escribe recién al autorizar). Un RI podía pasar el perfil a `homologacion`, emitir una A o B que queda `pending_cae`, volver a `produccion`, y el relay la mandaba a ARCA producción: una factura real antes del PR C.
+
+**Guard.** `CAERelayProcessor.process_document`, único lugar del backend que envía o reconcilia: con `ambiente = 'produccion'` y tipo `factura_a` o `factura_b` no se llama al adapter, ni `request_cae` ni `reconcile_submitted`, sea el real o el stub. Se evalúa antes que el guard del stub (G2) y que la reconciliación, sin delegar en ellos. Sin marca: `RI_PRODUCTION_NOT_ENABLED`, reintento con backoff y `rejected` en el tope. Con marca: reintento y, en el tope, congelado; nunca `rejected`. La Factura C no cambia.
+
+**Regla para el PR C.** NO puede quitar este guard ni la condición de D14 hasta que el ambiente del comprobante quede fijado al emitir (tarea 11.0a).
+
+### Notas de implementación de A2
+
+- **Emisión y vista previa responden distinto ante el mismo `P0422`.** La emisión conserva su contrato (`P0422` → 409) y devuelve `code = invoice_data_incomplete` con la lista en `blockers`; `invoice_plan_changed` lleva su `code`. La vista previa usa el mapeo estándar (`invoice_preview_not_applicable` → 422) y devuelve los bloqueos en el cuerpo, con 200.
+- **Los dos bloqueos del servicio** (`client_cuit_invalid`, `receptor_required`) viven en `services/fiscal/invoice_blockers.py`. La emisión pide la vista previa sólo si el emisor es RI; si el servicio no tiene nada que bloquear, los bloqueos de la base siguen saliendo de la RPC.
+- **`observaciones` viaja sólo cuando existe**: sin ella `update_authorized` llama a la RPC con cinco argumentos, igual que antes. Un elemento ilegible se descarta solo, para no perder una 10234 que venga con él; el NUL se quita porque jsonb lo rechaza.
+- **Si falla la persistencia de un aprobado observado**, los códigos quedan en el detalle del congelamiento.
+- El listado de ventas y el de órdenes devuelven `fiscal_observaciones` para cualquier tipo; mostrarlas sólo en A y B es de la interfaz.
+
 ## Risks / Trade-offs
 
 | Riesgo | Mitigación |
@@ -329,6 +368,7 @@ Otro código se guarda igual y se muestra con el mensaje de ARCA.
 | Las ventas y KPIs de una cuenta RI incluyen IVA: la «ganancia» queda sobreestimada | Declarado. Candidato `iva-debito-kpis-asientos` |
 | El umbral de $ 10.000.000 cambia por norma | Ya es configuración |
 | La primera cuenta RI factura de golpe las ventas viejas | Salen con fecha del día de emisión, como en C. Avisarle |
+| `fiscal_documents` no guarda el ambiente en el que se emitió: el relay usa el ambiente **actual** del perfil | A y B hacia producción: cerrado por D18. Siguen abiertos, y son previos a este change: el sentido inverso (un comprobante de producción que se envía o reconcilia en homologación) y la Factura C en los dos sentidos. No cambiar el ambiente de un perfil con comprobantes pendientes; se corrige en 11.0a |
 
 ## Migration Plan
 

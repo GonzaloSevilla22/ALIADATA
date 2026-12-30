@@ -76,9 +76,9 @@ class TestGetFiscalProfileExposesDelegationFlag:
         # `unittest.mock.patch("backend.core.config.settings.<attr>", ...)` en
         # tests de OTROS archivos que corran después en el mismo proceso
         # (bugs/test-payments-count-flake). En cambio, patcheamos el atributo
-        # `afip_platform_cuit` directamente sobre el singleton real: mock.patch
+        # `afip_platform_cuit_homo` (el del ambiente del perfil, D17) sobre el singleton real: mock.patch
         # restaura el valor original al salir del `with`, sin tocar sys.modules.
-        with patch("backend.core.config.settings.afip_platform_cuit", "20422662457"):
+        with patch("backend.core.config.settings.afip_platform_cuit_homo", "20422662457"):
             result = await svc.get_fiscal_profile(mock_repo, "bbbbbbbb-bbbb-bbbb-bbbb-bbbbbbbbbbbb")
 
         # El servicio inyecta el CUIT del representante en la respuesta

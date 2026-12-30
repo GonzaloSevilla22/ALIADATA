@@ -50,7 +50,7 @@ class TestPlatformCredentialProviderResolution:
             afip_platform_cuit="20422662457",
         )
         provider = PlatformCredentialProvider(settings=fake_settings)
-        cert = provider.get_cert()
+        cert = provider.get_cert("produccion")
 
         assert isinstance(cert, bytes)
         assert b"BEGIN CERTIFICATE" in cert
@@ -66,7 +66,7 @@ class TestPlatformCredentialProviderResolution:
             afip_platform_cuit="20422662457",
         )
         provider = PlatformCredentialProvider(settings=fake_settings)
-        cuit = provider.get_cuit()
+        cuit = provider.get_cuit("produccion")
 
         assert cuit == "20422662457"
 
@@ -141,13 +141,13 @@ class TestPlatformCredentialProviderNotConfigured:
         """2.3 TRIANGULATE: get_cert() lanza RuntimeError cuando no configurado."""
         provider = self._make_provider_with_env({})
         with pytest.raises(RuntimeError, match="no configurado"):
-            provider.get_cert()
+            provider.get_cert("produccion")
 
     def test_get_key_raises_when_not_configured(self):
         """2.3 TRIANGULATE: get_key() lanza RuntimeError cuando no configurado."""
         provider = self._make_provider_with_env({})
         with pytest.raises(RuntimeError, match="(?i)no configurad"):
-            provider.get_key()
+            provider.get_key("produccion")
 
 
 # =============================================================================

@@ -6,6 +6,8 @@ Implementa FiscalDocumentPort contra los web services de AFIP/ARCA.
 Resuelve el ambiente (homologacion|produccion) desde el perfil de la cuenta (D2).
 
 v22 CAMBIO DE AUTENTICACIÓN (governance CRÍTICO):
+  (D17: hay un juego de credenciales por ambiente y se elige SÓLO por
+  `CAERequest.ambiente`, sin fallback).
   En el modelo de delegación, el adapter autentica WSAA con el certificado del
   REPRESENTANTE de la plataforma (PlatformCredentialProvider), no con el cert
   per-account del bucket afip-certs. El TA del representante es compartido entre
@@ -27,16 +29,19 @@ from __future__ import annotations
 
 import datetime
 import logging
+from decimal import Decimal
 from typing import TYPE_CHECKING
 
 from backend.core.timezone import today_in_argentina
 from backend.services.fiscal.comprobante import COMPROBANTE_AFIP_CODE, resolve_receptor_doc
 from backend.services.fiscal.fiscal_document_port import (
+    ArcaObservacion,
     CAERequest,
     CAEResponse,
     FiscalDocumentPort,
     ReconcileResponse,
 )
+from backend.services.fiscal.platform_credential_provider import PlatformCredentialMissingError
 from backend.services.fiscal.ticket_cache_port import TicketCache
 
 if TYPE_CHECKING:
@@ -126,6 +131,94 @@ def _parse_cbte_fch(raw: object, *, fallback: datetime.date | None) -> datetime.
             raw,
         )
         return None
+
+
+def _parse_observaciones(det: object) -> list[ArcaObservacion] | None:
+    """Las `Observaciones` de un comprobante de ARCA como código y mensaje (D16).
+
+    Nunca levanta: vive dentro del parseo de un aprobado, donde una excepción
+    congelaría un documento con un CAE real. Un elemento ilegible se descarta
+    solo (perder los demás podría perder una 10234); una lista entera ilegible
+    deja None. En los dos casos queda en el log.
+    """
+    try:
+        node = getattr(det, "Observaciones", None)
+        if node is None:
+            return None
+        items = list(node.Obs)
+    except Exception as exc:
+        logger.warning(
+            "WSFEAdapter: lista de observaciones ilegible en la respuesta de ARCA "
+            "(%s); el comprobante se autoriza igual, sin observaciones.",
+            type(exc).__name__,
+        )
+        return None
+
+    parsed: list[ArcaObservacion] = []
+    for item in items:
+        try:
+            # El NUL no entra en jsonb y haría fallar la escritura del CAE.
+            message = str(item.Msg or "").replace("\x00", "")
+            parsed.append({"code": int(item.Code), "message": message})
+        except Exception as exc:
+            logger.warning(
+                "WSFEAdapter: observación ilegible de ARCA descartada (%s).",
+                type(exc).__name__,
+            )
+    return parsed or None
+
+
+def _cbte_tipo(comprobante_type: str) -> int:
+    """CbteTipo de ARCA. Un tipo desconocido falla: nunca se sustituye por otro."""
+    if comprobante_type not in _COMPROBANTE_AFIP_CODE:
+        raise ValueError(f"Tipo de comprobante sin código de ARCA: {comprobante_type!r}")
+    return _COMPROBANTE_AFIP_CODE[comprobante_type]
+
+
+def _money(value: object) -> Decimal:
+    return Decimal(str(value))
+
+
+def _iva_discriminado(invoice_data: CAERequest) -> tuple[Decimal, Decimal, list[dict]]:
+    """(neto, IVA, AlicIva) de un comprobante A o B, verificados antes de enviar.
+
+    Desde el desglose persistido; sin él, desde neto + iva_amount +
+    iva_alicuota_id (comprobante de una sola alícuota). Sin desglose no hay
+    default: ni IVA en cero ni alícuota supuesta.
+    """
+    if invoice_data.neto is None or invoice_data.iva_amount is None:
+        raise ValueError(
+            "IVA_BREAKDOWN_REQUIRED: Factura A/B requiere el desglose de IVA "
+            "(neto + iva_amount). La venta debe proveerlo antes de emitir."
+        )
+    neto = _money(invoice_data.neto)
+    iva = _money(invoice_data.iva_amount)
+
+    if invoice_data.iva_breakdown is not None:
+        rates = [(r.id, r.base, r.amount) for r in invoice_data.iva_breakdown]
+    elif invoice_data.iva_alicuota_id is not None:
+        rates = [(invoice_data.iva_alicuota_id, neto, iva)]
+    else:
+        raise ValueError(
+            "IVA_BREAKDOWN_REQUIRED: Factura A/B sin desglose por alícuota ni "
+            "iva_alicuota_id."
+        )
+
+    ids = [rate_id for rate_id, _, _ in rates]
+    if len(set(ids)) != len(ids):
+        raise ValueError(f"IVA_BREAKDOWN_INVALID: alícuota repetida (ids {ids})")
+    if sum((base for _, base, _ in rates), Decimal(0)) != neto:
+        raise ValueError("IVA_BREAKDOWN_INVALID: las bases no suman ImpNeto")
+    if sum((amount for _, _, amount in rates), Decimal(0)) != iva:
+        raise ValueError("IVA_BREAKDOWN_INVALID: los importes no suman ImpIVA")
+    if neto + iva != _money(invoice_data.total):
+        raise ValueError("IVA_BREAKDOWN_INVALID: ImpNeto + ImpIVA no da ImpTotal")
+
+    # A float recién acá, en el borde SOAP.
+    return neto, iva, [
+        {"Id": rate_id, "BaseImp": float(base), "Importe": float(amount)}
+        for rate_id, base, amount in rates
+    ]
 
 
 class WSFEUltimoAutorizadoIlegibleError(Exception):
@@ -439,13 +532,27 @@ class WSFEAdapter(FiscalDocumentPort):
                 submitted=True,
             )
 
+        except PlatformCredentialMissingError as exc:
+            # D17: error previo al envío (no hubo marca ni red). Misma semántica
+            # que WSFE_ERROR: reintento con backoff.
+            logger.error(
+                "WSFEAdapter: doc %s sin enviar — %s", invoice_data.fiscal_document_id, exc,
+            )
+            return CAEResponse(
+                cae=None,
+                cae_due_date=None,
+                is_approved=False,
+                error_code="PLATFORM_CREDENTIALS_MISSING",
+                error_detail=str(exc),
+            )
+
         except Exception as exc:
             # v22 (D7, OQ-4): distinguir error de delegación de error de datos/red
             if self._is_delegation_error(exc):
                 representante_cuit = "Aliadata"
                 try:
                     if self._platform_provider is not None:
-                        representante_cuit = self._platform_provider.get_cuit()
+                        representante_cuit = self._platform_provider.get_cuit(invoice_data.ambiente)
                 except Exception:
                     pass
 
@@ -512,7 +619,10 @@ class WSFEAdapter(FiscalDocumentPort):
                 "Verificar que AFIP_PLATFORM_CERT/KEY/CUIT están seteados en el backend."
             )
 
-        representante_cuit = self._platform_provider.get_cuit()
+        # D17: el juego del ambiente del comprobante, o nada. Antes de la cache,
+        # de firmar y de la red.
+        self._platform_provider.require_configured(invoice_data.ambiente)
+        representante_cuit = self._platform_provider.get_cuit(invoice_data.ambiente)
 
         # ── (D5) Verificar cache primero — keyada por representante+ambiente ────
         cache_key = f"{representante_cuit}:wsfe:{invoice_data.ambiente}"
@@ -538,8 +648,8 @@ class WSFEAdapter(FiscalDocumentPort):
             ) from e
 
         # v22: leer cert/key del REPRESENTANTE (no del bucket per-account)
-        cert_content = self._platform_provider.get_cert()
-        key_content  = self._platform_provider.get_key()
+        cert_content = self._platform_provider.get_cert(invoice_data.ambiente)
+        key_content  = self._platform_provider.get_key(invoice_data.ambiente)
 
         # Firmar TRA con el cert del representante y obtener CMS
         cms = self._sign_tra(cert_content, key_content, invoice_data.ambiente)
@@ -780,7 +890,14 @@ class WSFEAdapter(FiscalDocumentPort):
           * el 602 ("no existen datos en nuestros registros") viaja en el CUERPO
             de la respuesta (`Errors`), no como Fault.
         """
-        cbte_tipo = _COMPROBANTE_AFIP_CODE.get(invoice_data.comprobante_type, 6)
+        try:
+            cbte_tipo = _cbte_tipo(invoice_data.comprobante_type)
+        except ValueError as exc:
+            return ReconcileResponse(
+                outcome="unknown",
+                error_code="RECONCILE_TIPO_DESCONOCIDO",
+                error_detail=str(exc),
+            )
 
         try:
             token, sign = await self._get_wsaa_token(invoice_data)
@@ -924,6 +1041,7 @@ class WSFEAdapter(FiscalDocumentPort):
             cae_due_date=vto,
             number=number,
             fecha_comprobante=fecha_comprobante,
+            observaciones=_parse_observaciones(det),
         )
 
     async def _call_wsfe(
@@ -942,7 +1060,7 @@ class WSFEAdapter(FiscalDocumentPort):
         wsfev1_url = _WSFEV1_URLS[invoice_data.ambiente]
         client = _build_zeep_client(wsfev1_url)
 
-        cbte_tipo = _COMPROBANTE_AFIP_CODE.get(invoice_data.comprobante_type, 6)
+        cbte_tipo = _cbte_tipo(invoice_data.comprobante_type)
         # factura-fiscal-imprimible (OQ-7): sin fecha explícita, la del día EN
         # ARGENTINA — nunca `date.today()`, que en un servidor en UTC fecha al
         # día siguiente toda factura pedida después de las 21:00.
@@ -1013,28 +1131,9 @@ class WSFEAdapter(FiscalDocumentPort):
         total_tributos = 0
 
         if cbte_tipo in _CBTE_CON_IVA:
-            # Tipo A/B: IVA discriminado. El desglose lo provee la venta (Gate 0 OQ-2).
-            # fiscal-receptor-iva-relay (D5): NO emitir A/B con ImpIVA=0 silencioso —
-            # un comprobante A/B con IVA en cero es fiscalmente inválido.
-            if invoice_data.neto is None or invoice_data.iva_amount is None:
-                raise ValueError(
-                    "IVA_BREAKDOWN_REQUIRED: Factura A/B requiere el desglose de IVA "
-                    "(neto + iva_amount). La venta debe proveerlo antes de emitir."
-                )
-            neto = float(invoice_data.neto)
-            iva_amount = float(invoice_data.iva_amount)
-            iva_alicuota_id = invoice_data.iva_alicuota_id if invoice_data.iva_alicuota_id is not None else 5
-            imp_neto = neto
-            imp_iva = iva_amount
-            # Consistency guard: ImpNeto + ImpIVA must equal ImpTotal
-            # (for the simple case without other charges/exemptions)
-            iva_array = [
-                {
-                    "Id": iva_alicuota_id,
-                    "BaseImp": neto,
-                    "Importe": iva_amount,
-                }
-            ]
+            # Tipo A/B: IVA discriminado, una entrada por alícuota (D6).
+            neto, iva, iva_array = _iva_discriminado(invoice_data)
+            imp_neto, imp_iva = float(neto), float(iva)
         else:
             # Tipo C (monotributista emisor): sin IVA discriminado.
             imp_neto = total
@@ -1158,6 +1257,8 @@ class WSFEAdapter(FiscalDocumentPort):
                     fecha_comprobante=_parse_cbte_fch(
                         getattr(det, "CbteFch", _SIN_DATO), fallback=fecha_enviada,
                     ),
+                    # D16: nunca levanta; un aprobado observado sigue aprobado.
+                    observaciones=_parse_observaciones(det),
                 )
             else:
                 # Rechazado: extraer primer error

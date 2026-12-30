@@ -3,7 +3,9 @@ C-27 v21-fiscal-profile — resolve_invoice_type (Domain Service puro).
 
 TDD RED→GREEN:
   2.1 RED: tests que describen el comportamiento esperado del resolvedor
-      RI→RI=A, RI→CF=B, RI→monotributo=B, RI→exento=B, monotributista=C.
+      RI→RI=A, RI→monotributo=A, RI→CF=B, RI→exento=B, emisor no RI=C.
+      (factura-a-b-responsable-inscripto, D1: ARCA rechaza la B a un
+      monotributista con 10243.)
   2.2 GREEN: services/fiscal/invoice_type_resolver.py
 
 Spec refs: afip-fiscal-document/spec.md §"Resolución del tipo de comprobante"
@@ -36,13 +38,13 @@ class TestResolveInvoiceType:
         )
         assert result == DocumentType.FACTURA_B
 
-    def test_ri_to_monotributista_returns_type_b(self):
-        """RI emisor + monotributista receptor → tipo B."""
+    def test_ri_to_monotributista_returns_type_a(self):
+        """RI emisor + monotributista receptor → tipo A."""
         result = resolve_invoice_type(
             emisor_iva_condition="responsable_inscripto",
             receptor_iva_condition="monotributista",
         )
-        assert result == DocumentType.FACTURA_B
+        assert result == DocumentType.FACTURA_A
 
     def test_ri_to_exento_returns_type_b(self):
         """RI emisor + exento receptor → tipo B."""
@@ -75,13 +77,14 @@ class TestResolveInvoiceType:
         )
         assert result == DocumentType.FACTURA_B
 
-    def test_exento_emisor_returns_type_b(self):
-        """Exento emisor → tipo B (trato como no RI)."""
+    @pytest.mark.parametrize("emisor", ["exento", "consumidor_final"])
+    def test_non_ri_issuer_returns_type_c(self, emisor):
+        """Todo emisor que no es RI emite C (así lo hace la base)."""
         result = resolve_invoice_type(
-            emisor_iva_condition="exento",
+            emisor_iva_condition=emisor,
             receptor_iva_condition="responsable_inscripto",
         )
-        assert result == DocumentType.FACTURA_B
+        assert result == DocumentType.FACTURA_C
 
     def test_document_type_values_are_string_literals(self):
         """DocumentType mantiene sus valores de cadena estables."""

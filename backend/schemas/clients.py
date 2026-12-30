@@ -7,7 +7,7 @@ from typing import Literal
 
 from typing import Annotated
 
-from pydantic import BaseModel, ConfigDict, Field
+from pydantic import BaseModel, BeforeValidator, ConfigDict, Field
 
 from backend.core.client_activity import ClientActivityStatus
 from backend.schemas.common import PageOut
@@ -23,6 +23,17 @@ ClientActivitySort = Literal["name", "last_purchase", "total_spent", "purchase_c
 SortDir = Literal["asc", "desc"]
 
 
+def _blank_is_null(value: object) -> object:
+    return (value.strip() or None) if isinstance(value, str) else value
+
+
+# factura-a-b-responsable-inscripto (D8): domicilio FISCAL (distinto de las
+# direcciones de entrega). Lo exige la Factura A; para guardar es opcional.
+FiscalAddress = Annotated[
+    Annotated[str, Field(max_length=200)] | None, BeforeValidator(_blank_is_null)
+]
+
+
 class ClientCreate(BaseModel):
     name: str
     email: str | None = None
@@ -34,6 +45,7 @@ class ClientCreate(BaseModel):
     # None = hereda el default de la cuenta (y si tampoco hay, el cargo nace
     # sin vencimiento) — NUNCA significa cero. Negativo → 422.
     payment_terms_days: Annotated[int, Field(ge=0)] | None = None
+    fiscal_address: FiscalAddress = None
 
 
 class ClientUpdate(BaseModel):
@@ -47,6 +59,8 @@ class ClientUpdate(BaseModel):
     # explicito limpia (vuelve a heredar), valor setea. La distincion la
     # resuelve el service via model_fields_set.
     payment_terms_days: Annotated[int, Field(ge=0)] | None = None
+    # factura-a-b-responsable-inscripto: mismo tri-estado.
+    fiscal_address: FiscalAddress = None
 
 
 class ClientOut(BaseModel):
@@ -61,6 +75,7 @@ class ClientOut(BaseModel):
     iva_condition: str | None = None
     legal_name: str | None = None
     payment_terms_days: int | None = None
+    fiscal_address: str | None = None
     created_at: datetime.datetime
 
 
@@ -80,6 +95,8 @@ class ClientActivityOut(BaseModel):
     tax_id: str | None = None
     iva_condition: str | None = None
     legal_name: str | None = None
+    # El formulario de /clientes edita desde esta lista.
+    fiscal_address: str | None = None
     created_at: datetime.datetime
     purchase_count: int
     purchase_count_90d: int

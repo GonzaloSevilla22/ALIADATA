@@ -7,6 +7,8 @@ from typing import Literal
 
 from pydantic import BaseModel, ConfigDict, Field, model_validator
 
+from backend.schemas.common import IvaRate
+
 # productos-categorias-sku (D14): tope de ids por request de recategorización
 # en lote — límite de TRANSPORTE, no de producto: el cliente trocea y agrega.
 BULK_CATEGORY_MAX_IDS = 500
@@ -52,6 +54,9 @@ class ProductCreate(BaseModel):
     # imprime en el EAN-13 de la etiqueta. Opcional; 1..999.999 (tiene que
     # caber en el campo "Código" del EAN-13). Un variant_only no lo admite.
     scale_plu: int | None = Field(default=None, ge=1, le=999999)
+    # factura-a-b-responsable-inscripto (D3): alícuota de IVA. NULL = la del
+    # padre (variante) o la de la cuenta; nunca exento ni 0 %.
+    iva_rate: IvaRate | None = None
 
 
 class ProductUpdate(BaseModel):
@@ -83,6 +88,8 @@ class ProductUpdate(BaseModel):
     # molde, `scale_plu_provided` en el router): omitida conserva; valor
     # asigna; null desasigna.
     scale_plu: int | None = Field(default=None, ge=1, le=999999)
+    # factura-a-b-responsable-inscripto: tri-estado por AUSENCIA de la clave.
+    iva_rate: IvaRate | None = None
 
 
 class ProductOut(BaseModel):
@@ -117,6 +124,8 @@ class ProductOut(BaseModel):
     # 20261066000001. Default None: una base sin la migración sigue
     # deserializando.
     scale_plu: int | None = None
+    # factura-a-b-responsable-inscripto: la alícuota PROPIA del producto.
+    iva_rate: Decimal | None = None
 
 
 # ── productos-categorias-sku (D14): recategorización en lote ─────────────────

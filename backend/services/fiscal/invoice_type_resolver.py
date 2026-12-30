@@ -4,10 +4,13 @@ C-27 v21-fiscal-profile — Resolución del tipo de comprobante AFIP (Domain Ser
 Domain Service puro: sin I/O, sin dependencias externas. Testeable directamente.
 
 Reglas AFIP (Argentina):
-  - Emisor RI + Receptor RI          → Factura A
-  - Emisor RI + Receptor no-RI       → Factura B (consumidor_final / monotributista / exento / None)
-  - Emisor monotributista            → Factura C (independiente del receptor)
-  - Emisor exento / consumidor_final → Factura B (trato como no-RI a efectos de emisión)
+  - Emisor RI + Receptor RI o monotributista  → Factura A (ARCA rechaza la B a
+                                               un monotributista: 10243)
+  - Emisor RI + consumidor_final / exento / None → Factura B
+  - Emisor no RI (monotributista, exento, …)  → Factura C
+
+La base aplica la misma regla (`_fiscal_sale_invoice_plan` y
+`rpc_emit_sale_invoice`); `test_factura_ab_integration.py` compara las dos.
 
 Spec ref: openspec/changes/v21-fiscal-profile/specs/afip-fiscal-document/spec.md
 Design ref: D8
@@ -41,16 +44,8 @@ def resolve_invoice_type(
     Returns:
         DocumentType con el tipo de comprobante correspondiente.
     """
-    # Monotributista emisor → siempre tipo C (D8, spec §Resolución)
-    if emisor_iva_condition == "monotributista":
+    if emisor_iva_condition != "responsable_inscripto":
         return DocumentType.FACTURA_C
-
-    # Responsable inscripto emisor: depende del receptor
-    if emisor_iva_condition == "responsable_inscripto":
-        if receptor_iva_condition == "responsable_inscripto":
-            return DocumentType.FACTURA_A
-        # consumidor_final, monotributista, exento, None → B
-        return DocumentType.FACTURA_B
-
-    # Exento, consumidor_final u otra condición del emisor → tipo B
+    if receptor_iva_condition in ("responsable_inscripto", "monotributista"):
+        return DocumentType.FACTURA_A
     return DocumentType.FACTURA_B

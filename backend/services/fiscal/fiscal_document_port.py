@@ -15,11 +15,29 @@ import datetime
 from abc import ABC, abstractmethod
 from collections.abc import Awaitable, Callable
 from dataclasses import dataclass
+from decimal import Decimal
+from typing import TypedDict
 
 # fiscal-riesgos-residuales (R1): hook que el relay inyecta por documento. El
 # adapter lo AWAITEA con el número que está por pedirle a ARCA, justo antes del
 # FECAESolicitar. Si levanta, el envío NO sale.
 SubmitStartHook = Callable[[int], Awaitable[None]]
+
+
+@dataclass(frozen=True)
+class IvaRateAmount:
+    """Una alícuota del desglose congelado en el comprobante (`AlicIva`)."""
+
+    id: int            # id de alícuota de ARCA (4 = 10,5 %, 5 = 21 %, …)
+    base: Decimal      # base imponible
+    amount: Decimal    # IVA
+
+
+class ArcaObservacion(TypedDict):
+    """Observación de ARCA sobre un comprobante aprobado (D16)."""
+
+    code: int
+    message: str
 
 
 @dataclass
@@ -42,7 +60,7 @@ class CAERequest:
     comprobante_type: str      # "factura_a" | "factura_b" | "factura_c"
     punto_de_venta: int        # numero del PV ante AFIP
     number: int                # numero del comprobante (de rpc_next_document_number)
-    total: float               # importe total del comprobante
+    total: Decimal             # importe total del comprobante
     cuit_emisor: str           # CUIT del emisor (de fiscal_profiles.cuit)
     ambiente: str              # "homologacion" | "produccion"
     # Opcionales — se amplian en C-29 (quickSale)
@@ -50,9 +68,13 @@ class CAERequest:
     fecha_comprobante: datetime.date | None = None
     # v21-wsfe-production-hardening (D1, D2, D3)
     receptor_iva_condition: str | None = None   # "consumidor_final" | "responsable_inscripto" | "monotributista" | "exento"
-    neto: float | None = None                   # importe neto gravado (para array Iva tipo A/B)
-    iva_amount: float | None = None             # importe de IVA
+    neto: Decimal | None = None                 # importe neto gravado (para array Iva tipo A/B)
+    iva_amount: Decimal | None = None           # importe de IVA
     iva_alicuota_id: int | None = None          # id de la alicuota AFIP (5 = 21%)
+    # factura-a-b-responsable-inscripto (D6): desglose por alícuota persistido.
+    # None = el comprobante no lo tiene (se arma desde las tres columnas de
+    # arriba); () = persistido pero ilegible (no se envía).
+    iva_breakdown: tuple[IvaRateAmount, ...] | None = None
     # fiscal-receptor-iva-relay (D2): identificación del receptor (AFIP DocTipo/DocNro)
     receptor_doc_tipo: int | None = None        # 80=CUIT, 96=DNI, 99=sin identificar (None → derivar)
     receptor_doc_nro: str | None = None         # número de documento del receptor (sin guiones)
@@ -102,6 +124,8 @@ class CAEResponse:
     # ENVIÓ). None = ilegible: nunca se inventa una fecha — la factura no se
     # imprime hasta el backfill (OQ-9).
     fecha_comprobante: datetime.date | None = None
+    # D16: observaciones de un aprobado. None = ARCA no informó ninguna legible.
+    observaciones: list[ArcaObservacion] | None = None
 
 
 @dataclass
@@ -139,6 +163,8 @@ class ReconcileResponse:
     # FECompConsultar (el envío original pudo ser de otro día). None si ARCA no
     # la trae o no se puede leer.
     fecha_comprobante: datetime.date | None = None
+    # D16: FECompConsultar también devuelve `Observaciones`.
+    observaciones: list[ArcaObservacion] | None = None
 
 
 class FiscalDocumentPort(ABC):

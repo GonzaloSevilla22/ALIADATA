@@ -417,6 +417,7 @@ async def update_product(
     cost_provided: bool = False,
     base_unit_provided: bool = False,
     scale_plu_provided: bool = False,
+    iva_rate_provided: bool = False,
     category_repo: ProductCategoryRepository | None = None,
 ) -> dict:
     """balanza-etiquetas-pos (D2) extiende el tri-estado a `scale_plu` y lee
@@ -435,7 +436,7 @@ async def update_product(
     require_role(auth, ["user", "admin"])
     data = payload.model_dump(
         exclude_none=True,
-        exclude={"sku", "category_id", "cost", "base_unit_id", "scale_plu", "stock"},
+        exclude={"sku", "category_id", "cost", "base_unit_id", "scale_plu", "stock", "iva_rate"},
     )
     changes_stock_control_type = payload.stock_control_type is not None
     stock_informed = payload.stock is not None
@@ -515,6 +516,11 @@ async def update_product(
 
     if sku_provided:
         data["sku"] = normalize_sku(payload.sku)
+
+    # factura-a-b-responsable-inscripto (D3): también en un padre (las variantes
+    # la heredan).
+    if iva_rate_provided:
+        data["iva_rate"] = payload.iva_rate
 
     if cost_provided:
         data["cost"] = cost_to_write

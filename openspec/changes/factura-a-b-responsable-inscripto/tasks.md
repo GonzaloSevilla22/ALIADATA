@@ -55,28 +55,33 @@
 
 ## 4. Backend: dominio y ARCA (PR A)
 
-- [ ] 4.1 RED/GREEN `invoice_type_resolver`: monotributista → A, exento emisor → C. Corregir los tests que fijan la regla vieja
-- [ ] 4.2 RED/GREEN paridad: test de integración que compara el resolver con la base en todas las combinaciones
-- [ ] 4.3 RED/GREEN `CAERequest` con desglose por alícuota e importes `Decimal`; el relay lo construye desde la fila
-- [ ] 4.4 RED/GREEN `WSFEAdapter`: `AlicIva` multialícuota, controles de D5 antes de enviar, sin tipo ni alícuota por defecto (los dos `.get(…, 6)`). Leer con context7 la documentación de `zeep` si hace falta tocar el armado
-- [ ] 4.5 Pedido de Factura C idéntico a la referencia de 1.8
-- [ ] 4.6 Marca previa, reconciliación y congelamiento con comprobantes A y B: envío sin respuesta, `FECompConsultar` que lo encuentra y que no lo encuentra
-- [ ] 4.7 RED/GREEN observaciones de un aprobado (D16): el adapter las devuelve desde `FECAESolicitar` y desde `FECompConsultar`; el relay las pasa a `update_authorized` en los dos caminos; quedan en `arca_observaciones`. Un caso por código (10234, 10217, 10063, 10188), uno con varias, uno con un código desconocido y uno con la lista ilegible, que conserva el CAE
-- [ ] 4.8 El stub sigue negándose en `produccion` con A y B
+- [x] 4.1 RED/GREEN `invoice_type_resolver`: monotributista → A, exento emisor → C. Corregir los tests que fijan la regla vieja
+- [x] 4.2 RED/GREEN paridad: test de integración que compara el resolver con la base en todas las combinaciones
+- [x] 4.3 RED/GREEN `CAERequest` con desglose por alícuota e importes `Decimal`; el relay lo construye desde la fila
+- [x] 4.4 RED/GREEN `WSFEAdapter`: `AlicIva` multialícuota, controles de D5 antes de enviar, sin tipo ni alícuota por defecto (los dos `.get(…, 6)`). Leer con context7 la documentación de `zeep` si hace falta tocar el armado
+- [x] 4.5 Pedido de Factura C idéntico a la referencia de 1.8
+- [x] 4.6 Marca previa, reconciliación y congelamiento con comprobantes A y B: envío sin respuesta, `FECompConsultar` que lo encuentra y que no lo encuentra
+- [x] 4.7 RED/GREEN observaciones de un aprobado (D16): el adapter las devuelve desde `FECAESolicitar` y desde `FECompConsultar`; el relay las pasa a `update_authorized` en los dos caminos; quedan en `arca_observaciones`. Un caso por código (10234, 10217, 10063, 10188), uno con varias, uno con un código desconocido y uno con la lista ilegible, que conserva el CAE
+- [x] 4.8 El stub sigue negándose en `produccion` con A y B
+- [x] 4.9 (D17) RED/GREEN `PlatformCredentialProvider` por ambiente: juegos separados, ambiente obligatorio, sin fallback, claves fuera de `repr`, logs y errores
+- [x] 4.10 (D17) RED/GREEN adapter y factory: falta del juego antes de la marca y sin red; cache del ticket separada; real si hay algún juego. Las cuatro combinaciones por los dos ambientes
+- [x] 4.11 (D17) RED/GREEN CUIT del representante según el ambiente del perfil; revisar el resto de los llamadores (tabla en design)
+- [x] 4.12 (D17) Delta spec `afip-platform-credential` y pasos del PO en `docs/pendientes-manuales-po.md` §15
+- [x] 4.13 (D18) RED/GREEN guard del relay: una A o B nunca se envía ni se reconcilia contra ARCA producción mientras esté cerrada
 
 ## 5. Backend: API (PR A)
 
-- [ ] 5.1 RED/GREEN `GET /sales-orders/{id}/invoice-preview`: router → service → repository, schema de salida con importes decimales, bloqueos y avisos
-- [ ] 5.2 RED/GREEN `POST /sales-orders/{id}/emit-invoice`: `expected` opcional; dígito verificador y umbral antes de llamar a la RPC, sólo para emisor RI; errores RFC 7807 con la lista de bloqueos
-- [ ] 5.3 RED/GREEN `POST /fiscal/documents/emit`: los rechazos del guard se traducen a 4xx
-- [ ] 5.4 RED/GREEN `iva_rate` en productos (alta, edición tri-estado, lectura) y `fiscal_address` en clientes
-- [ ] 5.5 RED/GREEN alícuota por defecto y modalidad en el perfil fiscal, tri-estado; `factura_a_confirmada_at` la pone el servidor al recibir la modalidad
-- [ ] 5.6 RED/GREEN observaciones en las lecturas que alimentan el detalle del comprobante (ventas y órdenes)
-- [ ] 5.7 Integración real (`pytest -m "integration and not arca"`): vista previa y emisión A y B por HTTP, con otra cuenta y con cada rol; relay con cliente SOAP falso que aplica 10018, 10022, 10023, 10048, 10051 y 10061
+- [x] 5.1 RED/GREEN `GET /sales-orders/{id}/invoice-preview`: router → service → repository, schema de salida con importes decimales, bloqueos y avisos
+- [x] 5.2 RED/GREEN `POST /sales-orders/{id}/emit-invoice`: `expected` opcional; dígito verificador y umbral antes de llamar a la RPC, sólo para emisor RI; errores RFC 7807 con la lista de bloqueos
+- [x] 5.3 RED/GREEN `POST /fiscal/documents/emit`: los rechazos del guard se traducen a 4xx
+- [x] 5.4 RED/GREEN `iva_rate` en productos (alta, edición tri-estado, lectura) y `fiscal_address` en clientes
+- [x] 5.5 RED/GREEN alícuota por defecto y modalidad en el perfil fiscal, tri-estado; `factura_a_confirmada_at` la pone el servidor al recibir la modalidad
+- [x] 5.6 RED/GREEN observaciones en las lecturas que alimentan el detalle del comprobante (ventas y órdenes)
+- [x] 5.7 Integración real (`pytest -m "integration and not arca"`): vista previa y emisión A y B por HTTP, con otra cuenta y con cada rol; relay con cliente SOAP falso que aplica 10018, 10022, 10023, 10048, 10051 y 10061
 
 ## 6. Cierre del PR A
 
-- [ ] 6.1 Suite de backend con cobertura ≥ 87 % y todos los gates SQL
+- [x] 6.1 Suite de backend con cobertura ≥ 87 % y todos los gates SQL
 - [ ] 6.2 PR, CI en verde, merge. Verificar en prod: migración, md5, permisos, `COMMENT` y que una cuenta monotributista siguió facturando C con CAE real
 - [ ] 6.3 Confirmar que un RI en `produccion` sigue cerrado (sólo lectura del cuerpo vivo; no intentar emitir)
 
@@ -119,6 +124,8 @@
 
 ## 11. Apertura de producción (PR C)
 
+- [ ] 11.0a **Bloqueante para abrir producción.** Fijar el ambiente del comprobante al emitir: columna en `fiscal_documents` escrita por `rpc_emit_pending_cae`, `claim_pending` devuelve la del comprobante y el relay envía y reconcilia siempre en ese ambiente. Recién entonces quitar el guard de D18
+- [ ] 11.0b Decidir con el PO si se cierran en la migración de apertura o se aceptan los dos residuos del camino directo por PostgREST que dejó A1, que sólo alcanzan a la propia cuenta: (a) `rpc_emit_pending_cae` no exige domicilio en la Factura A ni coteja el documento del receptor con el del cliente; (b) `factura_a_confirmada_at` es escribible por el dueño de la cuenta vía PostgREST
 - [ ] 11.1 [PO] Visto bueno escrito para abrir producción, con 10.4 y 10.6 completos
 - [ ] 11.2 RED: el gate pasa a exigir que un RI en `produccion` emita
 - [ ] 11.3 GREEN: migración que quita la condición de D14, desde el cuerpo vivo, y su rollback de una línea

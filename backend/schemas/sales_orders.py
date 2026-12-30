@@ -18,9 +18,11 @@ import datetime
 import uuid
 from decimal import Decimal
 from enum import Enum
-from typing import Optional
+from typing import Literal, Optional
 
-from pydantic import BaseModel, ConfigDict, field_validator, model_validator
+from pydantic import BaseModel, ConfigDict, Field, field_validator, model_validator
+
+from backend.schemas.common import ArcaObservaciones
 
 
 # ── Enums ─────────────────────────────────────────────────────────────────────
@@ -125,6 +127,8 @@ class SalesOrderOut(BaseModel):
     fiscal_cae:              Optional[str] = None
     fiscal_cae_due_date:     Optional[datetime.date] = None
     fiscal_comprobante_type: Optional[str] = None
+    # factura-a-b-responsable-inscripto (D16): sólo la lista las trae.
+    fiscal_observaciones:    ArcaObservaciones = None
     fiscal_frozen:           bool = False
     created_by:         uuid.UUID
     created_at:         datetime.datetime
@@ -226,6 +230,14 @@ ConfirmSalesOrderIn = ConfirmIn
 
 # ── Emit Invoice (facturar-venta-afip) ────────────────────────────────────────
 
+class ExpectedInvoicePlanIn(BaseModel):
+    """Lo que la vista previa mostró. Es sólo una comprobación: si el plan
+    vigente difiere, la emisión falla con `invoice_plan_changed`."""
+
+    comprobante_type: Literal["factura_a", "factura_b"]
+    iva_amount: Decimal = Field(ge=0, max_digits=15, decimal_places=2)
+
+
 class EmitInvoiceIn(BaseModel):
     """
     Payload para emitir un comprobante AFIP sobre una SalesOrder confirmada.
@@ -237,6 +249,59 @@ class EmitInvoiceIn(BaseModel):
     un único PV activo (el RPC lo auto-selecciona).
     """
     point_of_sale_id: Optional[uuid.UUID] = None
+    # factura-a-b-responsable-inscripto (D2): opcional, sólo emisor RI.
+    expected: Optional[ExpectedInvoicePlanIn] = None
+
+
+# ── Vista previa de la Factura A o B ─────────────────────────────────────────
+
+class InvoiceAlicuotaOut(BaseModel):
+    id: int
+    rate: Decimal
+    base: Decimal
+    amount: Decimal
+
+
+class InvoiceLineOut(BaseModel):
+    item_id: uuid.UUID
+    rate: Decimal
+    net: Decimal
+    iva: Decimal
+
+
+class InvoiceIvaBreakdownOut(BaseModel):
+    alicuotas: list[InvoiceAlicuotaOut]
+    lineas: list[InvoiceLineOut]
+
+
+class InvoiceReceptorOut(BaseModel):
+    client_id: Optional[uuid.UUID] = None
+    legal_name: Optional[str] = None
+    iva_condition: Optional[str] = None
+    doc_tipo: int
+    doc_nro: str
+    address: Optional[str] = None
+
+
+class InvoiceNoticeOut(BaseModel):
+    code: str
+    message: str
+
+
+class InvoicePreviewOut(BaseModel):
+    """`comprobante_type` es null cuando no se puede decidir la letra
+    (`client_condition_missing`)."""
+
+    comprobante_type: Optional[Literal["factura_a", "factura_b"]] = None
+    letter: Optional[Literal["A", "B"]] = None
+    total: Decimal
+    neto: Decimal
+    iva_amount: Decimal
+    iva_alicuota_id: Optional[int] = None
+    iva_breakdown: InvoiceIvaBreakdownOut
+    receptor: InvoiceReceptorOut
+    blockers: list[InvoiceNoticeOut]
+    warnings: list[InvoiceNoticeOut]
 
 
 class EmitInvoiceOut(BaseModel):

@@ -12,6 +12,7 @@ import logging
 
 from fastapi import HTTPException
 
+from backend.core.errors import pg_errors_as_problems
 from backend.core.guards import require_account_role, require_role, require_platform_admin
 from backend.core.rbac import CAN_CONFIGURE
 from backend.repositories.fiscal_profile_repository import (
@@ -30,6 +31,7 @@ from backend.schemas.fiscal import (
 )
 from backend.services.fiscal.cae_relay_processor import CAERelayProcessor
 from backend.services.fiscal.fiscal_document_port import FiscalDocumentPort
+from backend.services.fiscal.platform_credential_provider import PlatformCredentialProvider
 
 logger = logging.getLogger(__name__)
 
@@ -112,8 +114,8 @@ async def set_cert_path(
 async def get_fiscal_profile(repo: FiscalProfileRepository, account_id: str) -> dict:
     """Obtiene el perfil fiscal de la cuenta. 404 si no existe.
 
-    v22: inyecta `platform_representante_cuit` desde la config de plataforma
-    (AFIP_PLATFORM_CUIT en env). Este campo es de lectura — solo el CUIT del
+    v22: inyecta `platform_representante_cuit` desde la config de plataforma, el
+    del ambiente del perfil (D17: AFIP_PLATFORM_CUIT o AFIP_PLATFORM_CUIT_HOMO). Este campo es de lectura — solo el CUIT del
     representante para guiar al usuario en el onboarding ARCA. El cert/key NUNCA
     se expone en ningún campo de la respuesta (OQ-3, D8).
     """
@@ -125,7 +127,9 @@ async def get_fiscal_profile(repo: FiscalProfileRepository, account_id: str) -> 
     # Si no está configurado (no hay cert de plataforma) → None (no rompe la UI).
     try:
         from backend.core.config import settings as _settings
-        platform_cuit = _settings.afip_platform_cuit or None
+        platform_cuit = PlatformCredentialProvider(settings=_settings).cuit_or_none(
+            profile["ambiente"]
+        )
     except Exception:
         platform_cuit = None
 
@@ -267,32 +271,35 @@ async def emit_pending_cae(
     import json
     require_role(auth, ["user", "admin"])
 
+    # factura-a-b-responsable-inscripto (D7): el guard está en la RPC; acá sus
+    # rechazos salen como 4xx con el `code` estable.
     # fiscal-receptor-iva-relay: propagar receptor (DocTipo/DocNro) + desglose de IVA.
     # Opcionales — NULL = consumidor final sin identificar / sin IVA discriminado (D1).
-    row = await conn.fetchrow(
-        """
-        SELECT public.rpc_emit_pending_cae(
-          p_comprobante_type  => $1,
-          p_total             => $2,
-          p_client_id         => $3,
-          p_point_of_sale_id  => $4,
-          p_receptor_doc_tipo => $5,
-          p_receptor_doc_nro  => $6,
-          p_neto              => $7,
-          p_iva_amount        => $8,
-          p_iva_alicuota_id   => $9
-        ) AS result
-        """,
-        payload.comprobante_type,
-        payload.total,
-        str(payload.client_id) if payload.client_id else None,
-        str(payload.point_of_sale_id) if payload.point_of_sale_id else None,
-        payload.receptor_doc_tipo,
-        payload.receptor_doc_nro,
-        payload.neto,
-        payload.iva_amount,
-        payload.iva_alicuota_id,
-    )
+    with pg_errors_as_problems():
+        row = await conn.fetchrow(
+            """
+            SELECT public.rpc_emit_pending_cae(
+              p_comprobante_type  => $1,
+              p_total             => $2,
+              p_client_id         => $3,
+              p_point_of_sale_id  => $4,
+              p_receptor_doc_tipo => $5,
+              p_receptor_doc_nro  => $6,
+              p_neto              => $7,
+              p_iva_amount        => $8,
+              p_iva_alicuota_id   => $9
+            ) AS result
+            """,
+            payload.comprobante_type,
+            payload.total,
+            str(payload.client_id) if payload.client_id else None,
+            str(payload.point_of_sale_id) if payload.point_of_sale_id else None,
+            payload.receptor_doc_tipo,
+            payload.receptor_doc_nro,
+            payload.neto,
+            payload.iva_amount,
+            payload.iva_alicuota_id,
+        )
     if row is None:
         raise HTTPException(status_code=500, detail="Error al emitir el comprobante")
 

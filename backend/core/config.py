@@ -62,9 +62,17 @@ class Settings(BaseSettings):
     #   AFIP_PLATFORM_CERT: contenido PEM del certificado del representante
     #   AFIP_PLATFORM_KEY:  contenido PEM de la clave privada del representante
     #   AFIP_PLATFORM_CUIT: CUIT del representante (ej. "20422662457" para AliadataProd)
+    # factura-a-b-responsable-inscripto (D17): cada ambiente de ARCA tiene su juego.
+    # Las tres de arriba son las de PRODUCCIÓN; las `_HOMO` las de homologación.
+    # Se eligen sólo por el ambiente del comprobante, sin fallback entre ellas.
+    #   AFIP_PLATFORM_CERT_HOMO / AFIP_PLATFORM_KEY_HOMO / AFIP_PLATFORM_CUIT_HOMO
+    # `repr=False` en las claves: `repr(settings)` no puede imprimirlas.
     afip_platform_cert: str = ""   # PEM del certificado (BEGIN CERTIFICATE)
-    afip_platform_key:  str = ""   # PEM de la clave privada — CRÍTICO, nunca loguear
+    afip_platform_key:  str = Field("", repr=False)   # CRÍTICO, nunca loguear
     afip_platform_cuit: str = ""   # CUIT del representante (sin guiones o con)
+    afip_platform_cert_homo: str = ""
+    afip_platform_key_homo:  str = Field("", repr=False)   # CRÍTICO, nunca loguear
+    afip_platform_cuit_homo: str = ""
 
     # ── fiscal-receptor-iva-relay: umbral de identificación obligatoria del receptor ──
     # RG 5824/2026 (vigente 12/02/2026): a partir de este importe, ARCA exige identificar

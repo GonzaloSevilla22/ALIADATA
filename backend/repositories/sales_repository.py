@@ -161,6 +161,7 @@ class SalesRepository(CommercialIssuerMixin, BaseRepository):
                    fd.cae                                   AS fiscal_cae,
                    fd.cae_due_date                          AS fiscal_cae_due_date,
                    fd.comprobante_type                      AS fiscal_comprobante_type,
+                   fd.arca_observaciones                    AS fiscal_observaciones,
                    (fd.cae_submit_started_at IS NOT NULL)   AS fiscal_submitted_to_arca,
                    -- `fiscal_frozen` replica EXACTAMENTE la condición de
                    -- backend/routers/fiscal.py (`is_frozen`: la marca Y

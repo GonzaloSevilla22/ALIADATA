@@ -3,10 +3,13 @@ v22-afip-delegation-billing — PlatformCredentialProvider.
 
 Proveedor del certificado del representante de la plataforma (CRÍTICO — governance).
 
-Lee el cert + key + CUIT del representante desde `settings` (env vars del backend):
-  - AFIP_PLATFORM_CERT: contenido PEM del certificado (.crt)
-  - AFIP_PLATFORM_KEY:  contenido PEM de la clave privada (.key)
-  - AFIP_PLATFORM_CUIT: CUIT del representante (ej. "20422662457")
+Lee el cert + key + CUIT del representante desde `settings` (env vars del backend).
+Hay un juego por ambiente de ARCA (factura-a-b-responsable-inscripto, D17):
+  - produccion:    AFIP_PLATFORM_CERT / AFIP_PLATFORM_KEY / AFIP_PLATFORM_CUIT
+  - homologacion:  AFIP_PLATFORM_CERT_HOMO / AFIP_PLATFORM_KEY_HOMO /
+                   AFIP_PLATFORM_CUIT_HOMO
+El ambiente se pide SIEMPRE de forma explícita y NO hay fallback: un juego que
+falta nunca se reemplaza con el del otro ambiente.
 
 La clave privada es el secreto más sensible del sistema: permite firmar TRAs de WSAA
 y facturar por CUALQUIER CUIT representado. Restricciones DURAS:
@@ -29,6 +32,27 @@ if TYPE_CHECKING:
 logger = logging.getLogger(__name__)
 
 
+# (atributo interno, variable de entorno) por ambiente.
+_ENV_SUFFIX: dict[str, str] = {"produccion": "", "homologacion": "_HOMO"}
+_PARTS: tuple[str, ...] = ("cert", "key", "cuit")
+
+
+class PlatformCredentialMissingError(RuntimeError):
+    """Falta el juego de credenciales del ambiente del comprobante (D17).
+
+    Se levanta ANTES de la marca previa y de cualquier llamada a ARCA. El
+    mensaje nombra el ambiente y las variables, nunca un valor.
+    """
+
+    def __init__(self, ambiente: str, missing: list[str]) -> None:
+        super().__init__(
+            f"Certificado del representante de plataforma del ambiente '{ambiente}' no configurado. "
+            f"Configurar en el backend: {', '.join(missing)}."
+        )
+        self.ambiente = ambiente
+        self.missing = missing
+
+
 class PlatformCredentialProvider:
     """Proveedor del certificado del representante de la plataforma.
 
@@ -36,91 +60,92 @@ class PlatformCredentialProvider:
     Inmutable post-construcción (los campos se leen de settings una vez).
 
     Seguridad:
-      - __repr__ y __str__ muestran solo el CUIT y si está configurado — nunca el PEM.
+      - __repr__ y __str__ muestran solo CUITs y si están configurados — nunca el PEM.
       - get_key() retorna bytes; el caller (adapter) lo usa y descarta. No cachear afuera.
       - is_configured() es seguro de llamar en cualquier lugar (no expone material).
     """
 
     def __init__(self, settings: "Settings") -> None:
         # Los valores se leen en el constructor para que el provider sea inmutable.
-        # _cert y _key son bytes (convertidos desde str PEM de env).
-        # NUNCA loguear _key.
-        self._cert_pem: str = (settings.afip_platform_cert or "").strip()
-        self._key_pem:  str = (settings.afip_platform_key  or "").strip()
-        self._cuit:     str = (settings.afip_platform_cuit or "").strip()
+        # NUNCA loguear las claves.
+        self._sets: dict[str, dict[str, str]] = {
+            ambiente: {
+                part: (getattr(settings, f"afip_platform_{part}{suffix.lower()}") or "").strip()
+                for part in _PARTS
+            }
+            for ambiente, suffix in _ENV_SUFFIX.items()
+        }
+        logger.debug("PlatformCredentialProvider: %r", self)
 
-        # Solo logueamos el estado de configuración (nunca el contenido de la key).
-        is_ok = self._is_configured_internal()
-        logger.debug(
-            "PlatformCredentialProvider: configurado=%s, CUIT representante=%s",
-            is_ok,
-            self._cuit if is_ok else "<no configurado>",
-        )
-
-    def _is_configured_internal(self) -> bool:
-        """Verifica internamente que cert + key + CUIT están presentes."""
-        return bool(self._cert_pem and self._key_pem and self._cuit)
-
-    def is_configured(self) -> bool:
-        """Retorna True si el cert + key + CUIT del representante están configurados.
-
-        Seguro de llamar en factory/router para decidir real-vs-stub.
-        No expone ningún material criptográfico.
-        """
-        return self._is_configured_internal()
-
-    def get_cert(self) -> bytes:
-        """Retorna el certificado del representante como bytes PEM.
-
-        Raises:
-            RuntimeError: si el cert no está configurado (AFIP_PLATFORM_CERT vacío).
-        """
-        if not self._cert_pem:
-            raise RuntimeError(
-                "Certificado del representante de plataforma no configurado. "
-                "Configurar la variable de entorno AFIP_PLATFORM_CERT en el backend."
+    def _set_for(self, ambiente: str) -> dict[str, str]:
+        if ambiente not in _ENV_SUFFIX:
+            raise ValueError(
+                f"ambiente de ARCA desconocido: {ambiente!r} "
+                "(se espera 'produccion' u 'homologacion')"
             )
-        return self._cert_pem.encode("utf-8")
+        return self._sets[ambiente]
 
-    def get_key(self) -> bytes:
-        """Retorna la clave privada del representante como bytes PEM.
+    def missing_variables(self, ambiente: str) -> list[str]:
+        """Nombres de las variables de entorno que faltan para ese ambiente."""
+        values = self._set_for(ambiente)
+        return [
+            f"AFIP_PLATFORM_{part.upper()}{_ENV_SUFFIX[ambiente]}"
+            for part in _PARTS
+            if not values[part]
+        ]
+
+    def is_configured(self, ambiente: str | None = None) -> bool:
+        """True si el juego (cert + key + CUIT) de `ambiente` está completo.
+
+        Sin `ambiente`: True si ALGÚN juego está completo. Es el gate de la
+        factory (real vs stub) y no elige ninguna credencial.
+        """
+        if ambiente is None:
+            return any(self.is_configured(name) for name in _ENV_SUFFIX)
+        return not self.missing_variables(ambiente)
+
+    def require_configured(self, ambiente: str) -> None:
+        """Levanta PlatformCredentialMissingError si el juego está incompleto."""
+        missing = self.missing_variables(ambiente)
+        if missing:
+            raise PlatformCredentialMissingError(ambiente, missing)
+
+    def _get(self, ambiente: str, part: str) -> str:
+        value = self._set_for(ambiente)[part]
+        if not value:
+            raise PlatformCredentialMissingError(
+                ambiente, [f"AFIP_PLATFORM_{part.upper()}{_ENV_SUFFIX[ambiente]}"],
+            )
+        return value
+
+    def get_cert(self, ambiente: str) -> bytes:
+        """Certificado del representante del ambiente, como bytes PEM."""
+        return self._get(ambiente, "cert").encode("utf-8")
+
+    def get_key(self, ambiente: str) -> bytes:
+        """Clave privada del representante del ambiente, como bytes PEM.
 
         GOVERNANCE CRÍTICO: esta función entrega el secreto más sensible del sistema.
         El caller debe usarla inmediatamente (firmar TRA) y no guardar la referencia.
-
-        Raises:
-            RuntimeError: si la key no está configurada (AFIP_PLATFORM_KEY vacío).
         """
-        if not self._key_pem:
-            raise RuntimeError(
-                "Clave privada del representante de plataforma no configurada. "
-                "Configurar la variable de entorno AFIP_PLATFORM_KEY en el backend."
-            )
-        # CRÍTICO: no logueamos el valor. El logger.debug de __init__ tampoco lo hace.
-        return self._key_pem.encode("utf-8")
+        return self._get(ambiente, "key").encode("utf-8")
 
-    def get_cuit(self) -> str:
-        """Retorna el CUIT del representante de la plataforma.
+    def get_cuit(self, ambiente: str) -> str:
+        """CUIT del representante del ambiente."""
+        return self._get(ambiente, "cuit")
 
-        Raises:
-            RuntimeError: si el CUIT no está configurado (AFIP_PLATFORM_CUIT vacío).
-        """
-        if not self._cuit:
-            raise RuntimeError(
-                "CUIT del representante de plataforma no configurado. "
-                "Configurar la variable de entorno AFIP_PLATFORM_CUIT en el backend."
-            )
-        return self._cuit
+    def cuit_or_none(self, ambiente: str) -> str | None:
+        """CUIT del representante del ambiente para mostrar, o None."""
+        return self._set_for(ambiente)["cuit"] or None
 
     def __repr__(self) -> str:
         """Representación segura — NO incluye el PEM de la clave privada."""
-        cuit_display = repr(self._cuit) if self._cuit else "'<no configurado>'"
-        return (
-            f"PlatformCredentialProvider("
-            f"configured={self._is_configured_internal()}, "
-            f"cuit={cuit_display}"
-            f")"
+        states = ", ".join(
+            f"{ambiente}(configured={self.is_configured(ambiente)}, "
+            f"cuit={values['cuit'] or '<no configurado>'!r})"
+            for ambiente, values in self._sets.items()
         )
+        return f"PlatformCredentialProvider({states})"
 
     def __str__(self) -> str:
         """Str seguro — NO incluye el PEM de la clave privada."""
