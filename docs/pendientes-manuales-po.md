@@ -4,7 +4,7 @@
 >
 > Convención: una sección por change o tema, con los pasos concretos y qué esperar en cada uno. Cuando lo hagas, marcá `[x]` o decime «pasó» / «falló en el paso N» y lo cierro.
 >
-> Última actualización: 2026-11-06.
+> Última actualización: 2026-12-31.
 
 ---
 
@@ -45,6 +45,7 @@ Ya probados por vos y cerrados: `balanza-etiquetas-pos`, `presupuestos-modulo`, 
   - **Decidido 2026-11-06: hacerlo** («dale hacelo») → change `invitaciones-hardening` (propose en revisión; governance CRÍTICO, los cuatro candidatos en una sola tanda).
 - [x] **`fiscal-config-rol-guard` (propose PR #719, governance CRÍTICO)**: aprobar el proposal y responder sus seis preguntas (`openspec/changes/fiscal-config-rol-guard/proposal.md`, «Open Questions»). Hoy cualquier rol de carga (vendedor, cajero, depósito, compras, contable) puede cambiar el ambiente, el CUIT y los puntos de venta de la cuenta; no hay ninguna cuenta expuesta porque las 43 asignaciones de rol son de dueño. Con un «dale» quedan todas por la recomendada: (1) configuran lo fiscal el dueño y el administrador; (2) emiten el dueño, el administrador, el vendedor y el cajero; (3) el resto ve Configuración → AFIP en sólo lectura; (4) se cierra también la escritura directa del perfil, después de verificar la primera entrega; (5) se registra quién cambió la configuración; (6) se retira la carga de certificado por cuenta. No se escribe código hasta tu respuesta.
   - **Decidido 2026-12-31: aprobado** («apruebo»), las seis por la recomendada. La prueba real con un segundo usuario Vendedor o Cajero se agrega acá cuando la primera entrega esté en producción.
+- [ ] **`v31-wsaa-ticket-cache` (propose, governance CRÍTICO)**: aprobar el proposal y responder sus cuatro preguntas (`openspec/changes/v31-wsaa-ticket-cache/proposal.md`, «Open Questions»). Hoy cada factura pide un ticket de acceso nuevo a ARCA, y ARCA puede rechazarlo si el anterior es muy reciente: la factura sale igual, unos minutos más tarde. En producción todavía no pasó. Con un «dale» quedan todas por la recomendada: (1) se elimina la tabla vieja sin uso; (2) nadie salvo el backend accede al ticket guardado; (3) el ticket se guarda cifrado; (4) primero homologación, y producción en otro PR con tu visto bueno escrito. No tenés que cargar ninguna variable.
 
 ## 4. Externos (paneles de terceros)
 
