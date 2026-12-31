@@ -32,11 +32,11 @@ Governance CRÍTICO. Nada de esto empieza sin la aprobación del PO (0.1). Cada 
 
 ## 3. Entrega A: frontend
 
-- [ ] 3.1 (RED) Tests de `FiscalSettings`: como vendedor, campos deshabilitados, sin acciones y con el aviso; como administrador, todo editable; con los roles sin resolver, igual que hoy
-- [ ] 3.2 `FiscalSettings` y sus secciones leen `hasCapability(roles, CAN_CONFIGURE, rolesResolved)`. Aviso con los tokens del design system
-- [ ] 3.3 Quitar `SingleCertUpload` y `CertUploadSection`
-- [ ] 3.4 (RED y GREEN) Los avisos que enlazan a `/configuracion/fiscal` (`EmitInvoiceButton`, `EmitirComprobanteDialog`, `RiInvoiceDialog`, `ArcaObservations`, `sale-receipt-button`) le dicen a quien no configura que se lo pida al dueño o a un administrador
-- [ ] 3.5 Verificación visual como dueño y como vendedor, en desktop y mobile, tema claro y oscuro. Capturas en `evidence/`
+- [x] 3.1 (RED) Tests de `FiscalSettings`: como vendedor, campos deshabilitados, sin acciones y con el aviso; como administrador, todo editable; con los roles sin resolver, igual que hoy
+- [x] 3.2 `FiscalSettings` y sus secciones leen `hasCapability(roles, CAN_CONFIGURE, rolesResolved)`. Aviso con los tokens del design system
+- [x] 3.3 Quitar `SingleCertUpload` y `CertUploadSection`
+- [x] 3.4 (RED y GREEN) Los avisos que enlazan a `/configuracion/fiscal` (`EmitInvoiceButton`, `EmitirComprobanteDialog`, `RiInvoiceDialog`, `ArcaObservations`, `sale-receipt-button`) le dicen a quien no configura que se lo pida al dueño o a un administrador
+- [x] 3.5 Verificación visual como dueño y como vendedor, en desktop y mobile, tema claro y oscuro. Capturas en `evidence/`
 - [ ] 3.6 `pnpm vitest run` y `tsc` sin errores nuevos
 
 ## 4. Entrega A: cierre

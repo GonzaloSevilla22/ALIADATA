@@ -58,6 +58,9 @@ layout ni scroll ante `wheel`/`touchmove` (RED de `tasks.md` 1.1/2.1).
   (factura-a-b-responsable-inscripto) monta las superficies de un Responsable
   Inscripto. Spec: `e2e/harness/factura-ab-visual.spec.ts` (capturas en
   `FACTURA_AB_SHOT_DIR`, por defecto `test-results/factura-ab`).
+  Con `&rol=owner|seller|…` (fiscal-config-rol-guard) fija el rol de cuenta que
+  ve la pantalla. Spec: `e2e/harness/fiscal-config-rol-visual.spec.ts` (capturas
+  en `FISCAL_ROL_SHOT_DIR`).
 - `/dev-harness/unidades?theme=light|dark&view=stock|form|pos|purchase` —
   ventas-unidades-conversion (task 6.4): las columnas REALES de `/stock`
   (`buildColumns` + `DataTable` + el mismo `mobileCard`) y filas REALES del
