@@ -26,11 +26,10 @@ import {
   DialogHeader,
   DialogTitle,
 } from "@/components/ui/dialog"
-import { ClientForm } from "@/components/forms/client-form"
+import { ClientFixDialog } from "@/components/fiscal/ClientFixDialog"
 import { FiscalSetupAction } from "@/components/fiscal/FiscalSetupAction"
 import { DelegationNotice } from "@/components/fiscal/EmitirComprobanteDialog"
 import { PointOfSaleSelect } from "@/components/fiscal/PointOfSaleSelect"
-import { useClient } from "@/hooks/data/use-clients"
 import { useInvoicePreview, type InvoicePreview } from "@/hooks/data/use-invoice-preview"
 import { translateEmitInvoiceError, type EmitInvoiceInput } from "@/hooks/data/use-sales-orders"
 import type { FiscalProfile } from "@/hooks/data/use-fiscal-profile"
@@ -149,28 +148,6 @@ function Blockers({
         />
       )}
     </div>
-  )
-}
-
-/** El formulario de cliente de siempre, encima de la vista previa. */
-function ClientFixDialog({ clientId, onClose }: { clientId: string; onClose: () => void }) {
-  const { data: client, isError } = useClient(clientId)
-  return (
-    <Dialog open onOpenChange={(next) => !next && onClose()}>
-      <DialogContent closeLabel="Cerrar" className="sm:max-w-lg">
-        <DialogHeader>
-          <DialogTitle>Datos del cliente</DialogTitle>
-          <DialogDescription>Al guardar, la vista previa de la factura se recalcula.</DialogDescription>
-        </DialogHeader>
-        {client ? (
-          <ClientForm initialData={client} onSuccess={onClose} />
-        ) : (
-          <p role="status" className="text-sm text-muted-foreground">
-            {isError ? "No pudimos cargar el cliente. Cerrá y probá de nuevo." : "Cargando el cliente…"}
-          </p>
-        )}
-      </DialogContent>
-    </Dialog>
   )
 }
 

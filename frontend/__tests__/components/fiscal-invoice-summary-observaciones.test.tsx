@@ -5,6 +5,8 @@ import { QueryClient, QueryClientProvider } from "@tanstack/react-query"
 import React from "react"
 import type { SaleFiscalState } from "@/lib/types"
 
+// La alerta 10238 importa el formulario de cliente, que arrastra el cliente del backend.
+vi.mock("@/components/fiscal/ClientFixDialog", () => ({ ClientFixDialog: () => null }))
 vi.mock("@/components/fiscal/FiscalDocumentBadge", () => ({ FiscalDocumentBadge: () => <span>badge</span> }))
 vi.mock("sonner", () => ({ toast: { success: vi.fn(), error: vi.fn() } }))
 
@@ -21,10 +23,10 @@ const fiscal = (comprobanteType: string, codes: number[]): SaleFiscalState => ({
   observations: codes.map((code) => ({ code, message: "m" })),
 })
 
-const show = (state: SaleFiscalState) =>
+const show = (state: SaleFiscalState, clientId?: string) =>
   render(
     <QueryClientProvider client={new QueryClient()}>
-      <FiscalInvoiceSummary fiscal={state} />
+      <FiscalInvoiceSummary fiscal={state} clientId={clientId} />
     </QueryClientProvider>,
   )
 
@@ -32,7 +34,7 @@ describe("FiscalInvoiceSummary — observaciones", () => {
   it("la 10234 es una alerta con enlace a la configuración fiscal", () => {
     show(fiscal("factura_a", [10234]))
 
-    expect(screen.getByRole("alert")).toHaveTextContent("hay que anularla con una nota de crédito desde ARCA")
+    expect(screen.getByRole("alert")).toHaveTextContent("Hay que anularla con una nota de crédito")
     expect(screen.getByRole("link", { name: /configuración fiscal/i })).toHaveAttribute("href", "/configuracion/fiscal")
   })
 
@@ -43,10 +45,17 @@ describe("FiscalInvoiceSummary — observaciones", () => {
     expect(screen.getByRole("list", { name: "Observaciones de ARCA" }).children).toHaveLength(2)
   })
 
-  it("en una Factura C no aparece nada", () => {
+  it("en una Factura C aparece la alerta y no los avisos", () => {
     show(fiscal("factura_c", [10234, 10217]))
 
-    expect(screen.queryByRole("alert")).toBeNull()
+    expect(screen.getAllByRole("alert")).toHaveLength(1)
+    expect(screen.getByRole("alert")).toHaveTextContent("habilitación de comprobantes está pendiente")
     expect(screen.queryByRole("list", { name: "Observaciones de ARCA" })).toBeNull()
+  })
+
+  it("el clientId llega a la alerta 10238: se corrige el cliente desde acá", () => {
+    show(fiscal("factura_a", [10238]), "c-1")
+
+    expect(screen.getByRole("button", { name: "Corregir el CUIT del cliente" })).toBeInTheDocument()
   })
 })

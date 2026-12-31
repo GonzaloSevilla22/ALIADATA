@@ -265,7 +265,7 @@ export default function DeliveryNoteDetailPage() {
           {!isPurchase && generatedOrder && (
             <div className="min-w-0">
               {generatedFiscal ? (
-                <FiscalInvoiceSummary fiscal={generatedFiscal} />
+                <FiscalInvoiceSummary fiscal={generatedFiscal} clientId={generatedOrder?.client_id} />
               ) : (
                 <p className="text-xs text-muted-foreground">Sin comprobante emitido.</p>
               )}
