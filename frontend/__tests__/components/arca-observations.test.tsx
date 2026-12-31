@@ -7,6 +7,8 @@ import React from "react"
 
 const { getMock, putMock } = vi.hoisted(() => ({ getMock: vi.fn(), putMock: vi.fn() }))
 vi.mock("@/lib/api/python-client", () => ({ pythonClient: { get: getMock, post: vi.fn(), put: putMock } }))
+// La 10234 usa el enlace que depende del rol (fiscal-config-rol-guard): acá, el dueño.
+vi.mock("@/hooks/useOrgRole", () => ({ useOrgRole: () => ({ roles: ["owner"], rolesResolved: true }) }))
 vi.mock("sonner", () => ({ toast: { success: vi.fn(), error: vi.fn() } }))
 
 import { ArcaObservations } from "@/components/fiscal/ArcaObservations"
