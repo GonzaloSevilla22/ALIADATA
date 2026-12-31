@@ -48,6 +48,12 @@ vi.mock("@/lib/api/fiscal-invoice", async (importOriginal) => {
   return { ...actual, fetchFiscalInvoicePdf: fetchInvoiceMock }
 })
 
+// fiscal-config-rol-guard: los avisos que mandan a configurar miran el rol de la cuenta.
+const { orgRole } = vi.hoisted(() => ({ orgRole: { roles: ["owner"] as string[] } }))
+vi.mock("@/hooks/useOrgRole", () => ({
+  useOrgRole: () => ({ roles: orgRole.roles, rolesResolved: true }),
+}))
+
 import { SaleReceiptButton } from "@/components/ventas/sale-receipt-button"
 import { FiscalInvoiceError } from "@/lib/api/fiscal-invoice"
 import { pythonClient } from "@/lib/api/python-client"
@@ -295,6 +301,27 @@ describe("SaleReceiptButton — factura autorizada", () => {
     expect(options.action.label).toBe("Completar datos fiscales")
     options.action.onClick()
     expect(assignMock).toHaveBeenCalledWith("/configuracion/fiscal")
+  })
+
+  it("datos del emisor incompletos, para quien no configura: que se lo pida al dueño o a un administrador", async () => {
+    orgRole.roles = ["cashier"]
+    vi.spyOn(window, "open").mockReturnValue({ location: { href: "" }, close: vi.fn() } as unknown as Window)
+    fetchInvoiceMock.mockRejectedValue(new FiscalInvoiceError(
+      "issuer_data_incomplete",
+      "Para imprimir la factura falta completar el domicilio comercial.",
+      ["domicilio_comercial"],
+    ))
+    const user = await openMenu()
+
+    await user.click(await screen.findByText("Ver / imprimir factura"))
+
+    await waitFor(() => expect(toastMock.error).toHaveBeenCalled())
+    const [, options] = toastMock.error.mock.calls[0] as [string, { description: string; action: { label: string; onClick: () => void } }]
+    expect(options.description).toBe("Pedile al dueño o a un administrador que complete la configuración fiscal.")
+    expect(options.action.label).toBe("Ver configuración fiscal")
+    options.action.onClick()
+    expect(assignMock).toHaveBeenCalledWith("/configuracion/fiscal")
+    orgRole.roles = ["owner"]
   })
 
   it("otro error: toast con el mensaje, sin acción", async () => {

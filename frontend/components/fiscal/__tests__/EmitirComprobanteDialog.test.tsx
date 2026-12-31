@@ -13,6 +13,11 @@ import { describe, it, expect, vi } from "vitest"
 import { render, screen } from "@testing-library/react"
 import userEvent from "@testing-library/user-event"
 
+// fiscal-config-rol-guard: los avisos que mandan a configurar miran el rol de la cuenta.
+vi.mock("@/hooks/useOrgRole", () => ({
+  useOrgRole: () => ({ roles: ["owner"], rolesResolved: true }),
+}))
+
 import { EmitirComprobanteDialog } from "@/components/fiscal/EmitirComprobanteDialog"
 import type { PointOfSale } from "@/hooks/data/use-points-of-sale"
 import type { FiscalProfile } from "@/hooks/data/use-fiscal-profile"

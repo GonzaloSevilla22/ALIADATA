@@ -31,6 +31,12 @@ vi.mock("@/components/fiscal/FiscalDocumentBadge", () => ({
   ),
 }))
 
+// fiscal-config-rol-guard: los avisos que mandan a configurar miran el rol de la cuenta.
+const { orgRole } = vi.hoisted(() => ({ orgRole: { roles: ["owner"] as string[] } }))
+vi.mock("@/hooks/useOrgRole", () => ({
+  useOrgRole: () => ({ roles: orgRole.roles, rolesResolved: true }),
+}))
+
 import { EmitInvoiceButton } from "@/components/fiscal/EmitInvoiceButton"
 import { PythonApiError } from "@/lib/api/python-api-error"
 import type { IvaCondition } from "@/hooks/data/use-fiscal-profile"
@@ -297,6 +303,23 @@ describe("bloqueos", () => {
     await waitFor(() => expect(within(back).queryByText("Falta el domicilio fiscal del cliente.")).toBeNull())
     expect(within(back).getByRole("button", { name: "Emitir Factura A" })).toBeEnabled()
     expect(postMock).not.toHaveBeenCalled()
+  })
+})
+
+describe("bloqueos de configuración para quien no configura", () => {
+  it("al vendedor le dice que se lo pida al dueño o a un administrador", async () => {
+    orgRole.roles = ["seller"]
+    previewResponses = [preview({
+      blockers: [{ code: "invoice_a_mode_missing", message: "Indicá en la configuración fiscal qué Factura A te habilitó ARCA." }],
+    })]
+    const user = userEvent.setup()
+    renderButton()
+    const dialog = await openDialog(user)
+
+    expect(await within(dialog).findByText("Pedile al dueño o a un administrador que complete la configuración fiscal.")).toBeInTheDocument()
+    expect(within(dialog).getByRole("link", { name: "Ver configuración fiscal" })).toHaveAttribute("href", "/configuracion/fiscal")
+    expect(within(dialog).queryByRole("link", { name: "Ir a la configuración fiscal" })).toBeNull()
+    orgRole.roles = ["owner"]
   })
 })
 
