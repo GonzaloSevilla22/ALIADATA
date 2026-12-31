@@ -217,7 +217,9 @@ BEGIN
                   'GRANT SELECT, DELETE ON public.platform_wsaa_tickets TO anon'],
     ['behaviour', 'service_role puede UPDATE',
                   'GRANT SELECT, UPDATE ON public.platform_wsaa_tickets TO service_role'],
-    ['behaviour', 'authenticated INSERT no se rechaza por privilegio',
+    -- Con el privilegio repuesto, a authenticated lo frena la RLS: también es
+    -- 42501, y por eso el control (4) exige además el mensaje de privilegio.
+    ['behaviour', 'authenticated INSERT: 42501 pero no por privilegio de tabla',
                   'GRANT INSERT ON public.platform_wsaa_tickets TO authenticated']
   ] LOOP
     v_n := v_n + 1;
