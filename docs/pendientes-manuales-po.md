@@ -230,6 +230,8 @@ La configuración fiscal (perfil y puntos de venta) pasa a ser sólo del dueño 
 - [ ] Como ese usuario, en una venta sin datos fiscales completos, el aviso dice «Pedile al dueño o a un administrador que complete la configuración fiscal».
 - [ ] Entrar como dueño: guardar el perfil y dar de alta y de baja un punto de venta funciona igual que antes.
 
+- [ ] (Entrega B) Con el usuario **Vendedor**: en `/ventas`, facturar una venta sin comprobante funciona. Si podés sumar un usuario con rol **Depósito** o **Contable**: no ve la acción «Facturar» en `/ventas` ni en `/ventas/ordenes`.
+
 Si algo de esto falla, avisame con la pantalla y el rol del usuario.
 
 ## Registro de la corrida autónoma del 2026-11-04 (lo que hizo el agente)

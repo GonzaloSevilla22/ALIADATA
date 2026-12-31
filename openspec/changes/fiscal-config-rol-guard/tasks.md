@@ -50,13 +50,13 @@ Governance CRÍTICO. Nada de esto empieza sin la aprobación del PO (0.1). Cada 
 
 ## 5. Entrega B: base
 
-- [ ] 5.1 Precondición: `20261099000001` está en producción. Tomar el `pg_get_functiondef` vivo de `rpc_emit_pending_cae` (md5 sin CR) y guardarlo en `evidence/` como cuerpo de partida y de rollback
-- [ ] 5.2 (RED) Gate de emisión por rol: dueño, administrador, vendedor y cajero emiten; depósito, compras y contable reciben `P0403` y la secuencia no avanza; el observador recibe `P0401`. Lo mismo llamando `rpc_emit_sale_invoice`. Una confirmación del POS con comprobante hecha por compras se rechaza completa. La emisión de suscripción no cambia
-- [ ] 5.3 (RED) En el mismo gate: `rpc_next_document_number` llamada como `authenticated` se rechaza por falta de privilegio, y la emisión sigue reservando su número
-- [ ] 5.4 Migración: `rpc_emit_pending_cae` desde el cuerpo vivo. Cambian sólo el bloque del guard, su comentario y su mensaje. Preflight por md5, `REVOKE` y `GRANT` repetidos, `COMMENT` conservado
-- [ ] 5.5 Migración: `REVOKE EXECUTE` de `rpc_next_document_number` a `PUBLIC`, `anon` y `authenticated`
-- [ ] 5.6 `KPI_Validation.yml`: rebasar el paso de idempotencia y sumar el gate. `test_function_acl_gate.sql` en verde
-- [ ] 5.7 Buscar gates y tests que emitan con un rol fuera de `CAN_INVOICE` y ajustarlos
+- [x] 5.1 Precondición: `20261099000001` está en producción. Tomar el `pg_get_functiondef` vivo de `rpc_emit_pending_cae` (md5 sin CR) y guardarlo en `evidence/` como cuerpo de partida y de rollback
+- [x] 5.2 (RED) Gate de emisión por rol: dueño, administrador, vendedor y cajero emiten; depósito, compras y contable reciben `P0403` y la secuencia no avanza; el observador recibe `P0401`. Lo mismo llamando `rpc_emit_sale_invoice`. Una confirmación del POS con comprobante hecha por compras se rechaza completa. La emisión de suscripción no cambia
+- [x] 5.3 (RED) En el mismo gate: `rpc_next_document_number` llamada como `authenticated` se rechaza por falta de privilegio, y la emisión sigue reservando su número
+- [x] 5.4 Migración: `rpc_emit_pending_cae` desde el cuerpo vivo. Cambian sólo el bloque del guard, su comentario y su mensaje. Preflight por md5, `REVOKE` y `GRANT` repetidos, `COMMENT` conservado
+- [x] 5.5 Migración: `REVOKE EXECUTE` de `rpc_next_document_number` a `PUBLIC`, `anon` y `authenticated`
+- [x] 5.6 `KPI_Validation.yml`: rebasar el paso de idempotencia y sumar el gate. `test_function_acl_gate.sql` en verde
+- [x] 5.7 Buscar gates y tests que emitan con un rol fuera de `CAN_INVOICE` y ajustarlos
 
 ## 6. Entrega B: backend y frontend
 
@@ -64,7 +64,7 @@ Governance CRÍTICO. Nada de esto empieza sin la aprobación del PO (0.1). Cada 
 - [x] 6.2 (RED) Tests de `emit_invoice`, `get_invoice_preview`, `promote_to_order` y `emit_pending_cae`: 403 con `code = insufficient_role` para depósito, compras, contable y observador; éxito para los cuatro roles que emiten
 - [x] 6.3 `CAN_INVOICE` en `backend/core/rbac.py` y `require_account_capability` en los cuatro servicios
 - [x] 6.4 (RED y GREEN) `CAN_INVOICE` en `frontend/lib/rbac-capabilities.ts`. `EmitInvoiceButton` y el botón «Facturar» de `sale-operations-list` se ofrecen sólo con esa capacidad (pieza compartida `useCanInvoice`; alcanza también el enlace «Facturar esta venta» del POS y el subtítulo de `/ventas/ordenes`)
-- [ ] 6.5 Test de integración contra Postgres real: un cajero factura y un usuario de depósito recibe 403
+- [x] 6.5 Test de integración contra Postgres real: un cajero factura y un usuario de depósito recibe 403
 - [x] 6.6 Verificación visual de `/ventas`, `/ventas/ordenes` y el panel «Venta registrada» como vendedor y como depósito, en desktop y mobile, tema claro y oscuro (`evidence/capturas-b/`, `fiscal-emision-rol-visual.spec.ts`)
 - [x] 6.7 Suites de backend y frontend completas (backend `-m "not integration"`: sólo los 7 fallos locales previos de `test_invoice_pdf.py`; el tier de integración queda para CI)
 
@@ -72,7 +72,7 @@ Governance CRÍTICO. Nada de esto empieza sin la aprobación del PO (0.1). Cada 
 
 - [ ] 7.1 PR, CI en verde, merge
 - [ ] 7.2 Verificar en producción el cuerpo vivo de `rpc_emit_pending_cae`, su ACL y la de `rpc_next_document_number`. Emitir una Factura C de prueba con la cuenta de homologación
-- [ ] 7.3 `knowledge-base/03_actores_y_roles.md` (quién emite), `CHANGES.md` y el paso de humo del PO (un vendedor factura)
+- [x] 7.3 `knowledge-base/03_actores_y_roles.md` (quién emite), `CHANGES.md` y el paso de humo del PO (un vendedor factura)
 
 ## 8. Entrega C1: la función
 
