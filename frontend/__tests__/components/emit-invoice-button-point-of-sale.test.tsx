@@ -23,6 +23,12 @@ vi.mock("@/lib/api/python-client", () => ({ pythonClient: { get: getMock, post: 
 vi.mock("sonner", () => ({ toast: { success: vi.fn(), error: vi.fn(), info: vi.fn() } }))
 vi.mock("@/components/fiscal/FiscalDocumentBadge", () => ({ FiscalDocumentBadge: () => <span>badge</span> }))
 
+// fiscal-config-rol-guard: los avisos que mandan a configurar miran el rol de la cuenta.
+const { orgRole } = vi.hoisted(() => ({ orgRole: { roles: ["owner"] as string[] } }))
+vi.mock("@/hooks/useOrgRole", () => ({
+  useOrgRole: () => ({ roles: orgRole.roles, rolesResolved: true }),
+}))
+
 import { EmitInvoiceButton } from "@/components/fiscal/EmitInvoiceButton"
 
 const pvRow = (id: string, numero: number, isActive = true, isDefault = false) => ({
@@ -200,5 +206,19 @@ describe("EmitInvoiceButton — selección del punto de venta", () => {
     expect(await screen.findByText("Sin punto de venta")).toBeInTheDocument()
     expect(screen.getByRole("link", { name: /Configurar/ })).toHaveAttribute("href", "/configuracion/fiscal")
     expect(screen.queryByRole("button", { name: /Emitir comprobante AFIP/ })).toBeNull()
+  })
+})
+
+describe("EmitInvoiceButton — sin punto de venta y sin permiso para configurar", () => {
+  it("al cajero le dice que se lo pida al dueño o a un administrador", async () => {
+    orgRole.roles = ["cashier"]
+    mockBackend([])
+    renderButton()
+
+    expect(await screen.findByText("Sin punto de venta")).toBeInTheDocument()
+    expect(screen.getByText("Pedile al dueño o a un administrador que complete la configuración fiscal.")).toBeInTheDocument()
+    expect(screen.getByRole("link", { name: /Ver configuración fiscal/ })).toHaveAttribute("href", "/configuracion/fiscal")
+    expect(screen.queryByRole("link", { name: /^Configurar/ })).toBeNull()
+    orgRole.roles = ["owner"]
   })
 })

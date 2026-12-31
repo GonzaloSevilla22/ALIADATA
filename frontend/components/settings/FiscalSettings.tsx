@@ -2,21 +2,23 @@
 
 /**
  * C-27 v21-fiscal-profile — Contenido reutilizable de configuración fiscal.
- * C-31 v21-wsfe-homologacion-wiring — CertUploadSection: dos controles (cert + key).
  *
- * Perfil fiscal + CRUD de puntos de venta + upload de certificado AFIP.
+ * Perfil fiscal + CRUD de puntos de venta + autorización (delegación) en ARCA.
  * Se renderiza tanto en la ruta standalone `/configuracion/fiscal` (deep-link)
  * como embebido en la tab "Facturación AFIP" de `/configuracion`.
  *
- * Design ref: OQ-2 (multi-PV), D2 (ambiente por cuenta), D7 (cert en bucket privado)
- * C-31 Design ref: W1 (dos PEM separados), W2 (signed PUT, .key nunca devuelta)
+ * Design ref: OQ-2 (multi-PV), D2 (ambiente por cuenta)
+ *
+ * fiscal-config-rol-guard (D13): sólo dueño y administrador (`CAN_CONFIGURE`)
+ * cambian esto; el resto ve los mismos datos en sólo lectura. Cada sección
+ * recibe `readOnly`; la barrera real es el servidor.
  */
 
 import { useState } from "react"
 import { useForm } from "react-hook-form"
 import { zodResolver } from "@hookform/resolvers/zod"
 import { z } from "zod"
-import { Building2, Plus, Star, StarOff, Trash2, Upload } from "lucide-react"
+import { Building2, Lock, Plus, Star, StarOff, Trash2 } from "lucide-react"
 
 import {
   Card,
@@ -57,6 +59,7 @@ import {
   useSetDefaultPointOfSale,
   useClearDefaultPointOfSale,
 } from "@/hooks/data/use-points-of-sale"
+import { useCanConfigureFiscal } from "@/components/fiscal/FiscalSetupAction"
 import { formatPointOfSaleLabel } from "@/lib/fiscal-point-of-sale"
 import { translateFiscalConfigError } from "@/lib/fiscal-config-errors"
 import { formatIvaRate, ivaRateChoices, normalizeIvaRate } from "@/lib/iva"
@@ -127,7 +130,7 @@ export const AMBIENTE_LABELS: Record<Ambiente, { label: string; color: string }>
 
 // ── FiscalProfileForm ─────────────────────────────────────────────────────────
 
-function FiscalProfileForm() {
+function FiscalProfileForm({ readOnly }: { readOnly: boolean }) {
   const { profile, isLoading } = useFiscalProfile()
   const upsert = useUpsertFiscalProfile()
   const [saveError, setSaveError] = useState<string | null>(null)
@@ -184,6 +187,10 @@ function FiscalProfileForm() {
   return (
     <Form {...form}>
       <form onSubmit={form.handleSubmit(onSubmit)} className="flex flex-col gap-4">
+        {readOnly && !profile && (
+          <p className="text-sm text-muted-foreground">Todavía no hay datos fiscales cargados.</p>
+        )}
+        <fieldset disabled={readOnly} className="flex min-w-0 flex-col gap-4">
         {/* CUIT */}
         <FormField
           control={form.control}
@@ -209,7 +216,7 @@ function FiscalProfileForm() {
           render={({ field }) => (
             <FormItem>
               <FormLabel>Condición IVA</FormLabel>
-              <Select onValueChange={field.onChange} value={field.value}>
+              <Select onValueChange={field.onChange} value={field.value} disabled={readOnly}>
                 <FormControl>
                   <SelectTrigger>
                     <SelectValue placeholder="Seleccioná tu condición" />
@@ -255,7 +262,7 @@ function FiscalProfileForm() {
           render={({ field }) => (
             <FormItem>
               <FormLabel>Ambiente AFIP</FormLabel>
-              <Select onValueChange={field.onChange} value={field.value}>
+              <Select onValueChange={field.onChange} value={field.value} disabled={readOnly}>
                 <FormControl>
                   <SelectTrigger>
                     <SelectValue />
@@ -277,6 +284,8 @@ function FiscalProfileForm() {
           )}
         />
 
+        </fieldset>
+
         {saveError && (
           <Alert variant="destructive">
             <AlertDescription>{saveError}</AlertDescription>
@@ -291,13 +300,15 @@ function FiscalProfileForm() {
           </Alert>
         )}
 
-        <Button
-          type="submit"
-          disabled={upsert.isPending}
-          className="self-start"
-        >
-          {upsert.isPending ? "Guardando..." : profile ? "Actualizar perfil" : "Guardar perfil"}
-        </Button>
+        {!readOnly && (
+          <Button
+            type="submit"
+            disabled={upsert.isPending}
+            className="self-start"
+          >
+            {upsert.isPending ? "Guardando..." : profile ? "Actualizar perfil" : "Guardar perfil"}
+          </Button>
+        )}
       </form>
     </Form>
   )
@@ -319,7 +330,7 @@ function toIssuerFormValues(profile: FiscalProfile | null): IssuerPrintFormValue
   }
 }
 
-export function IssuerPrintDataSection() {
+export function IssuerPrintDataSection({ readOnly = false }: { readOnly?: boolean }) {
   const { profile, isLoading } = useFiscalProfile()
   const upsert = useUpsertFiscalProfile()
   const [saveError, setSaveError] = useState<string | null>(null)
@@ -332,7 +343,7 @@ export function IssuerPrintDataSection() {
   })
 
   const missing = missingIssuerPrintFields(profile)
-  const disabled = !profile || isLoading
+  const disabled = readOnly || !profile || isLoading
 
   async function onSubmit(values: IssuerPrintFormValues) {
     if (!profile) return
@@ -362,7 +373,7 @@ export function IssuerPrintDataSection() {
           el schema (en castellano), no la validación nativa del navegador. */}
       <form noValidate onSubmit={form.handleSubmit(onSubmit)} className="flex flex-col gap-4">
         {!profile ? (
-          <p className="text-sm text-muted-foreground">
+          !readOnly && <p className="text-sm text-muted-foreground">
             Guardá primero los datos fiscales (CUIT y condición IVA) para poder cargar estos datos.
           </p>
         ) : (
@@ -461,133 +472,20 @@ export function IssuerPrintDataSection() {
           </p>
         )}
 
-        <Button type="submit" disabled={disabled || upsert.isPending} className="self-start">
-          {upsert.isPending ? "Guardando..." : "Guardar datos para imprimir"}
-        </Button>
+        {!readOnly && (
+          <Button type="submit" disabled={disabled || upsert.isPending} className="self-start">
+            {upsert.isPending ? "Guardando..." : "Guardar datos para imprimir"}
+          </Button>
+        )}
       </form>
     </Form>
   )
 }
 
-// ── CertUploadSection ─────────────────────────────────────────────────────────
-// C-31: dos controles separados — certificado (.crt) y clave privada (.key)
-// Cada control llama a cert-upload-url con su `kind` y hace PUT a la signed URL.
-// Solo el .crt (kind=cert) dispara PUT /fiscal/profile/cert-path (W2).
-// El contenido de la .key nunca se expone más allá del PUT al bucket privado (OQ-2).
-
-type CertKind = "cert" | "key"
-
-interface SingleCertUploadProps {
-  kind: CertKind
-  label: string
-  accept: string
-  hint: string
-  disabled: boolean
-  onSuccess?: () => void
-}
-
-function SingleCertUpload({ kind, label, accept, hint, disabled, onSuccess }: SingleCertUploadProps) {
-  const [uploading, setUploading] = useState(false)
-  const [error, setError] = useState<string | null>(null)
-  const [ok, setOk] = useState(false)
-
-  async function handleChange(e: React.ChangeEvent<HTMLInputElement>) {
-    const file = e.target.files?.[0]
-    if (!file) return
-
-    setUploading(true)
-    setError(null)
-    setOk(false)
-
-    try {
-      // D7 / W2: signed upload URL generada server-side; el frontend sube directamente a Storage.
-      // El backend deriva el path canónico del account_id del JWT — el cliente no decide la ruta.
-      const { pythonClient } = await import("@/lib/api/python-client")
-      const { uploadUrl, path } = await pythonClient.post<{ uploadUrl: string; path: string }>(
-        "/fiscal/profile/cert-upload-url",
-        {
-          filename: file.name,
-          content_type: file.type || "application/x-pem-file",
-          kind,
-        },
-      )
-
-      // PUT directo al bucket privado — el archivo viaja aquí y solo aquí (W2)
-      const putResp = await fetch(uploadUrl, {
-        method: "PUT",
-        headers: { "Content-Type": file.type || "application/x-pem-file" },
-        body: file,
-      })
-
-      if (!putResp.ok) {
-        throw new Error(`Error al subir el archivo (${putResp.status}). Intentá de nuevo.`)
-      }
-
-      // Solo el .crt (kind=cert) setea certificado_afip_path en el perfil (W2).
-      // La .key no toca este campo — su path no se refleja en la API.
-      if (kind === "cert") {
-        await pythonClient.put("/fiscal/profile/cert-path", { path })
-      }
-
-      setOk(true)
-      setTimeout(() => setOk(false), 4000)
-      onSuccess?.()
-    } catch (err: unknown) {
-      setError(err instanceof Error ? err.message : `Error al subir ${label.toLowerCase()}.`)
-    } finally {
-      setUploading(false)
-      e.target.value = ""
-    }
-  }
-
-  return (
-    <div className="flex flex-col gap-2">
-      <div className="flex items-center gap-2">
-        <span className="text-sm font-medium">{label}</span>
-      </div>
-      <p className="text-xs text-muted-foreground">{hint}</p>
-      <label className="flex items-center gap-2 cursor-pointer self-start">
-        <input
-          type="file"
-          accept={accept}
-          className="sr-only"
-          disabled={disabled || uploading}
-          onChange={handleChange}
-        />
-        <Button
-          asChild
-          variant="outline"
-          size="sm"
-          disabled={disabled || uploading}
-          className="pointer-events-none"
-        >
-          <span>
-            <Upload className="h-3.5 w-3.5 mr-1.5" />
-            {uploading ? "Subiendo..." : `Subir ${label.toLowerCase()}`}
-          </span>
-        </Button>
-      </label>
-      {error && (
-        <Alert variant="destructive">
-          <AlertDescription className="text-xs">{error}</AlertDescription>
-        </Alert>
-      )}
-      {ok && (
-        <Alert>
-          <AlertDescription className="text-xs text-green-500">
-            {label} cargado correctamente.
-          </AlertDescription>
-        </Alert>
-      )}
-    </div>
-  )
-}
-
 // ── DelegationSection (v22) ──────────────────────────────────────────────────
 // Guía al usuario a autorizar a Aliadata como representante en ARCA.
-// Reemplaza CertUploadSection en el flujo principal (OQ-2: cert-upload queda como fallback).
 
-function DelegationSection() {
+function DelegationSection({ readOnly }: { readOnly: boolean }) {
   const { profile, isLoading } = useFiscalProfile()
   const upsert = useUpsertFiscalProfile()
   const [localError, setLocalError] = useState<string | null>(null)
@@ -595,7 +493,7 @@ function DelegationSection() {
 
   const isAuthorized = Boolean(profile?.delegacionAutorizada)
   const representanteCuit = profile?.platformRepresentanteCuit ?? null
-  const isDisabled = !profile || isLoading
+  const isDisabled = readOnly || !profile || isLoading
 
   async function handleAttest(value: boolean) {
     if (!profile) return
@@ -648,10 +546,12 @@ function DelegationSection() {
 
       {/* Atestación */}
       <div className="flex flex-col gap-2">
-        <p className="text-xs text-muted-foreground">
-          Una vez que completaste los pasos en ARCA, marcá la casilla para que Aliadata
-          lo registre y habilite la facturación electrónica en tu cuenta.
-        </p>
+        {!readOnly && (
+          <p className="text-xs text-muted-foreground">
+            Una vez que completaste los pasos en ARCA, marcá la casilla para que Aliadata
+            lo registre y habilite la facturación electrónica en tu cuenta.
+          </p>
+        )}
         <label className="flex items-center gap-2 cursor-pointer select-none">
           <input
             type="checkbox"
@@ -666,7 +566,7 @@ function DelegationSection() {
         </label>
         {saving && <p className="text-xs text-muted-foreground">Guardando...</p>}
         {localError && <p className="text-xs text-destructive">{localError}</p>}
-        {isDisabled && !isLoading && (
+        {!readOnly && !profile && !isLoading && (
           <p className="text-xs text-muted-foreground/70">Guardá el perfil fiscal antes de configurar la autorización.</p>
         )}
       </div>
@@ -683,60 +583,6 @@ function DelegationSection() {
 }
 
 
-// ── CertUploadSection (DEPRECATED v22 — fallback avanzado) ───────────────────
-// Este componente se mantiene para integraciones legacy (OQ-2).
-// En el flujo normal (v22+) se usa DelegationSection arriba.
-// NO se renderiza en el layout principal — puede activarse como opción avanzada.
-// eslint-disable-next-line @typescript-eslint/no-unused-vars
-function CertUploadSection() {
-  const { profile } = useFiscalProfile()
-  const hasCert = Boolean(profile?.certificadoAfipPath)
-  const isDisabled = !profile
-
-  return (
-    <div className="flex flex-col gap-4">
-      {/* Badge de estado del certificado */}
-      <div className="flex items-center gap-2">
-        <span className="text-sm font-medium">Certificado AFIP</span>
-        {hasCert
-          ? <Badge variant="outline" className="bg-green-500/10 text-green-500 border-green-500/30 text-xs">Cargado</Badge>
-          : <Badge variant="outline" className="bg-yellow-500/10 text-yellow-600 border-yellow-500/30 text-xs">Sin certificado</Badge>
-        }
-      </div>
-
-      <p className="text-xs text-muted-foreground">
-        Subí los dos archivos PEM generados en ARCA: el certificado (.crt) y la clave privada (.key).
-        Ambos son necesarios para firmar el ticket WSAA y solicitar CAE a AFIP.
-        Sin certificado, el relay CAE opera en modo Stub (sin llamar a AFIP).
-      </p>
-
-      {/* Control 1: Certificado (.crt) */}
-      <SingleCertUpload
-        kind="cert"
-        label="Certificado (.crt)"
-        accept=".crt,.pem,.cer"
-        hint="Archivo certificado.crt descargado de ARCA (WSASS). Formato PEM (-----BEGIN CERTIFICATE-----)."
-        disabled={isDisabled}
-      />
-
-      <Separator />
-
-      {/* Control 2: Clave privada (.key) */}
-      <SingleCertUpload
-        kind="key"
-        label="Clave privada (.key)"
-        accept=".key,.pem"
-        hint="Archivo clave_privada.key generado al crear el CSR. RSA 2048, PEM sin password. No se almacena en ninguna respuesta de la API."
-        disabled={isDisabled}
-      />
-
-      {isDisabled && (
-        <p className="text-xs text-muted-foreground/70">Guardá el perfil fiscal antes de subir el certificado.</p>
-      )}
-    </div>
-  )
-}
-
 // ── PointsOfSaleSection ───────────────────────────────────────────────────────
 
 /**
@@ -746,7 +592,7 @@ function CertUploadSection() {
  * trae marcado y el que usa la emisión si no se elige otro). Exportada para
  * testearla sin montar el resto de la configuración fiscal.
  */
-export function PointsOfSaleSection() {
+export function PointsOfSaleSection({ readOnly = false }: { readOnly?: boolean }) {
   const { pointsOfSale, isLoading } = usePointsOfSale()
   const createPv = useCreatePointOfSale()
   const deactivatePv = useDeactivatePointOfSale()
@@ -830,7 +676,9 @@ export function PointsOfSaleSection() {
       {/* Puntos de venta activos */}
       {activePvs.length === 0 ? (
         <p className="text-sm text-muted-foreground">
-          No hay puntos de venta activos. Agregá uno para poder emitir comprobantes.
+          {readOnly
+            ? "No hay puntos de venta activos."
+            : "No hay puntos de venta activos. Agregá uno para poder emitir comprobantes."}
         </p>
       ) : (
         <div className="flex flex-col gap-2">
@@ -852,43 +700,45 @@ export function PointsOfSaleSection() {
                     <Badge variant="outline" className="text-xs text-muted-foreground">Sucursal asignada</Badge>
                   )}
                 </div>
-                <div className="flex items-center gap-1">
-                  {hasSeveral && (pv.isDefault ? (
+                {!readOnly && (
+                  <div className="flex items-center gap-1">
+                    {hasSeveral && (pv.isDefault ? (
+                      <Button
+                        variant="ghost"
+                        size="sm"
+                        className="h-7 gap-1.5 px-2 text-xs"
+                        disabled={defaultBusy}
+                        onClick={handleClearDefault}
+                        aria-label={`Quitar ${label} como predeterminado`}
+                      >
+                        <StarOff className="h-3.5 w-3.5" />
+                        Quitar predeterminado
+                      </Button>
+                    ) : (
+                      <Button
+                        variant="ghost"
+                        size="sm"
+                        className="h-7 gap-1.5 px-2 text-xs"
+                        disabled={defaultBusy}
+                        onClick={() => handleSetDefault(pv)}
+                        aria-label={`Usar ${label} como predeterminado`}
+                      >
+                        <Star className="h-3.5 w-3.5" />
+                        Usar como predeterminado
+                      </Button>
+                    ))}
                     <Button
                       variant="ghost"
                       size="sm"
-                      className="h-7 gap-1.5 px-2 text-xs"
-                      disabled={defaultBusy}
-                      onClick={handleClearDefault}
-                      aria-label={`Quitar ${label} como predeterminado`}
+                      className="text-destructive hover:text-destructive hover:bg-destructive/10 h-7 px-2"
+                      disabled={deactivatePv.isPending}
+                      onClick={() => handleDeactivate(pv)}
+                      aria-label={`Desactivar ${label}`}
                     >
-                      <StarOff className="h-3.5 w-3.5" />
-                      Quitar predeterminado
+                      <Trash2 className="h-3.5 w-3.5" />
                     </Button>
-                  ) : (
-                    <Button
-                      variant="ghost"
-                      size="sm"
-                      className="h-7 gap-1.5 px-2 text-xs"
-                      disabled={defaultBusy}
-                      onClick={() => handleSetDefault(pv)}
-                      aria-label={`Usar ${label} como predeterminado`}
-                    >
-                      <Star className="h-3.5 w-3.5" />
-                      Usar como predeterminado
-                    </Button>
-                  ))}
-                  <Button
-                    variant="ghost"
-                    size="sm"
-                    className="text-destructive hover:text-destructive hover:bg-destructive/10 h-7 px-2"
-                    disabled={deactivatePv.isPending}
-                    onClick={() => handleDeactivate(pv)}
-                    aria-label={`Desactivar ${label}`}
-                  >
-                    <Trash2 className="h-3.5 w-3.5" />
-                  </Button>
-                </div>
+                  </div>
+                )}
               </div>
             )
           })}
@@ -896,7 +746,7 @@ export function PointsOfSaleSection() {
       )}
 
       {/* punto-venta-seleccion: explicar el predeterminado cuando hace falta */}
-      {hasSeveral && !hasDefault && (
+      {!readOnly && hasSeveral && !hasDefault && (
         <p className="text-xs text-muted-foreground">
           Tenés {activePvs.length} puntos de venta activos: al facturar elegís cuál usar. Si marcás uno como
           predeterminado, aparece elegido de entrada y es el que se usa si no elegís otro al facturar.
@@ -922,48 +772,52 @@ export function PointsOfSaleSection() {
         </Alert>
       )}
 
-      <Separator />
+      {!readOnly && (
+        <>
+          <Separator />
 
-      {/* Agregar nuevo PV */}
-      <Form {...pvForm}>
-        <form onSubmit={pvForm.handleSubmit(onCreatePv)} className="flex items-end gap-3">
-          <FormField
-            control={pvForm.control}
-            name="numero"
-            render={({ field }) => (
-              <FormItem className="flex-1">
-                <FormLabel>Registrar punto de venta</FormLabel>
-                <FormControl>
-                  <Input
-                    type="number"
-                    min={1}
-                    max={9999}
-                    placeholder="Ej. 1"
-                    {...field}
-                    disabled={!profile}
-                  />
-                </FormControl>
-                <FormDescription>
-                  El alta del punto de venta se hace en ARCA (AFIP). Acá solo registrás el número que ya creaste allá.
-                </FormDescription>
-                <FormMessage />
-              </FormItem>
-            )}
-          />
-          <Button
-            type="submit"
-            size="sm"
-            disabled={createPv.isPending || !profile}
-            className="mb-0"
-          >
-            <Plus className="h-3.5 w-3.5 mr-1" />
-            {createPv.isPending ? "Registrando..." : "Registrar"}
-          </Button>
-        </form>
-      </Form>
+          {/* Agregar nuevo PV */}
+          <Form {...pvForm}>
+            <form onSubmit={pvForm.handleSubmit(onCreatePv)} className="flex items-end gap-3">
+              <FormField
+                control={pvForm.control}
+                name="numero"
+                render={({ field }) => (
+                  <FormItem className="flex-1">
+                    <FormLabel>Registrar punto de venta</FormLabel>
+                    <FormControl>
+                      <Input
+                        type="number"
+                        min={1}
+                        max={9999}
+                        placeholder="Ej. 1"
+                        {...field}
+                        disabled={!profile}
+                      />
+                    </FormControl>
+                    <FormDescription>
+                      El alta del punto de venta se hace en ARCA (AFIP). Acá solo registrás el número que ya creaste allá.
+                    </FormDescription>
+                    <FormMessage />
+                  </FormItem>
+                )}
+              />
+              <Button
+                type="submit"
+                size="sm"
+                disabled={createPv.isPending || !profile}
+                className="mb-0"
+              >
+                <Plus className="h-3.5 w-3.5 mr-1" />
+                {createPv.isPending ? "Registrando..." : "Registrar"}
+              </Button>
+            </form>
+          </Form>
 
-      {!profile && (
-        <p className="text-xs text-muted-foreground/70">Guardá el perfil fiscal antes de crear puntos de venta.</p>
+          {!profile && (
+            <p className="text-xs text-muted-foreground/70">Guardá el perfil fiscal antes de crear puntos de venta.</p>
+          )}
+        </>
       )}
 
       {pvError && (
@@ -986,18 +840,21 @@ const FACTURA_A_LABELS: Record<FacturaAModalidad, string> = {
 const RECONFIRM_FACTURA_A = "Ya resolví el trámite: volver a emitir Factura A"
 
 /** Qué le impide hoy emitir una Factura A, o null. */
-function facturaABlock(profile: FiscalProfile): string | null {
+function facturaABlock(profile: FiscalProfile, readOnly: boolean): string | null {
   if (!profile.facturaAModalidad)
-    return "Todavía no podés emitir Factura A: indicá cuál te habilitó ARCA. La Factura B sale igual."
+    return readOnly
+      ? "Todavía no se puede emitir Factura A: falta declarar cuál habilitó ARCA. La Factura B sale igual."
+      : "Todavía no podés emitir Factura A: indicá cuál te habilitó ARCA. La Factura B sale igual."
   if (profile.facturaAModalidad !== "sin_leyenda")
     return "Tenés habilitada una Factura A que la app todavía no emite. La Factura B sale igual."
-  if (profile.facturaAHabilitacionPendiente)
-    return "ARCA indicó que tu habilitación de comprobantes está pendiente y frenamos las Facturas A nuevas. " +
-      `Resolvé primero el trámite en ARCA y después tocá «${RECONFIRM_FACTURA_A}».`
+  if (profile.facturaAHabilitacionPendiente) {
+    const pending = "ARCA indicó que tu habilitación de comprobantes está pendiente y frenamos las Facturas A nuevas."
+    return readOnly ? pending : `${pending} Resolvé primero el trámite en ARCA y después tocá «${RECONFIRM_FACTURA_A}».`
+  }
   return null
 }
 
-export function IvaFacturaASection() {
+export function IvaFacturaASection({ readOnly = false }: { readOnly?: boolean }) {
   const { profile } = useFiscalProfile()
   const upsert = useUpsertFiscalProfile()
   const [rate, setRate] = useState<string | null>(null)
@@ -1010,7 +867,7 @@ export function IvaFacturaASection() {
 
   const selectedRate = rate ?? normalizeIvaRate(profile.ivaRateDefault)
   const selectedModalidad = modalidad ?? profile.facturaAModalidad
-  const block = facturaABlock(profile)
+  const block = facturaABlock(profile, readOnly)
 
   // Sólo la modalidad que el usuario cambió: mandarla renueva la confirmación en
   // el servidor, y guardar la alícuota no puede levantar el bloqueo por la 10234.
@@ -1048,7 +905,7 @@ export function IvaFacturaASection() {
       {block && (
         <div role="alert" className="rounded-md border border-warning/25 bg-warning/10 p-3 text-sm text-foreground">
           <p>{block}</p>
-          {habilitationPending && (
+          {!readOnly && habilitationPending && (
             <Button
               type="button"
               variant="outline"
@@ -1065,7 +922,7 @@ export function IvaFacturaASection() {
 
       <div className="flex flex-col gap-2">
         <Label htmlFor="iva-rate-default">Alícuota por defecto</Label>
-        <Select value={selectedRate} onValueChange={(v) => { setRate(v); setSaveOk(false) }}>
+        <Select value={selectedRate} onValueChange={(v) => { setRate(v); setSaveOk(false) }} disabled={readOnly}>
           <SelectTrigger id="iva-rate-default">
             <SelectValue />
           </SelectTrigger>
@@ -1084,6 +941,7 @@ export function IvaFacturaASection() {
         <Label htmlFor="factura-a-modalidad">Factura A habilitada por ARCA</Label>
         <Select
           value={selectedModalidad ?? ""}
+          disabled={readOnly}
           onValueChange={(v) => { setModalidad(v as FacturaAModalidad); setSaveOk(false) }}
         >
           <SelectTrigger id="factura-a-modalidad">
@@ -1107,19 +965,21 @@ export function IvaFacturaASection() {
       )}
       {saveOk && <p role="status" className="text-sm text-success">Guardado.</p>}
 
-      <Button
-        type="button"
-        className="self-start"
-        disabled={busy}
-        onClick={() =>
-          void submit("save", {
-            iva_rate_default: selectedRate,
-            ...(changedModalidad ? { factura_a_modalidad: changedModalidad } : {}),
-          })
-        }
-      >
-        {sending === "save" ? "Guardando..." : "Guardar IVA y Factura A"}
-      </Button>
+      {!readOnly && (
+        <Button
+          type="button"
+          className="self-start"
+          disabled={busy}
+          onClick={() =>
+            void submit("save", {
+              iva_rate_default: selectedRate,
+              ...(changedModalidad ? { factura_a_modalidad: changedModalidad } : {}),
+            })
+          }
+        >
+          {sending === "save" ? "Guardando..." : "Guardar IVA y Factura A"}
+        </Button>
+      )}
     </div>
   )
 }
@@ -1128,9 +988,19 @@ export function IvaFacturaASection() {
 
 export function FiscalSettings() {
   const { profile } = useFiscalProfile()
+  const readOnly = !useCanConfigureFiscal()
 
   return (
     <div className="flex flex-col gap-6">
+      {readOnly && (
+        <Alert>
+          <Lock className="h-4 w-4" aria-hidden="true" />
+          <AlertDescription>
+            Sólo el dueño o un administrador pueden cambiar la configuración fiscal.
+          </AlertDescription>
+        </Alert>
+      )}
+
       {/* Ambiente badge */}
       {profile && (
         <div className="flex items-center gap-2">
@@ -1153,7 +1023,7 @@ export function FiscalSettings() {
           </CardDescription>
         </CardHeader>
         <CardContent>
-          <FiscalProfileForm />
+          <FiscalProfileForm readOnly={readOnly} />
         </CardContent>
       </Card>
 
@@ -1165,7 +1035,7 @@ export function FiscalSettings() {
             <CardDescription>Con qué alícuota se factura y qué Factura A podés emitir.</CardDescription>
           </CardHeader>
           <CardContent>
-            <IvaFacturaASection />
+            <IvaFacturaASection readOnly={readOnly} />
           </CardContent>
         </Card>
       )}
@@ -1180,11 +1050,11 @@ export function FiscalSettings() {
           </CardDescription>
         </CardHeader>
         <CardContent>
-          <IssuerPrintDataSection />
+          <IssuerPrintDataSection readOnly={readOnly} />
         </CardContent>
       </Card>
 
-      {/* Autorización ARCA (v22: reemplaza CertUploadSection en el flujo principal) */}
+      {/* Autorización ARCA (v22) */}
       <Card>
         <CardHeader>
           <CardTitle className="text-base">Autorización para facturar</CardTitle>
@@ -1193,7 +1063,7 @@ export function FiscalSettings() {
           </CardDescription>
         </CardHeader>
         <CardContent>
-          <DelegationSection />
+          <DelegationSection readOnly={readOnly} />
         </CardContent>
       </Card>
 
@@ -1207,7 +1077,7 @@ export function FiscalSettings() {
           </CardDescription>
         </CardHeader>
         <CardContent>
-          <PointsOfSaleSection />
+          <PointsOfSaleSection readOnly={readOnly} />
         </CardContent>
       </Card>
     </div>

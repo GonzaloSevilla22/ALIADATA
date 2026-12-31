@@ -11,9 +11,13 @@
  *   ordenes → la página REAL de /ventas/ordenes (la que también usa el POS);
  *   conversion → el panel «Venta registrada» de presupuesto → venta y remito → venta.
  * `window.fetch` hacia el backend y Supabase se intercepta.
+ *
+ * fiscal-config-rol-guard: `&rol=seller|owner|…` fija el rol de cuenta que ve
+ * `useOrgRole` (sin sesión no hay cuenta, así que se siembra su consulta).
  */
 
 import { useEffect, useState } from "react"
+import { useQueryClient } from "@tanstack/react-query"
 
 import OrdenesPage from "@/app/(dashboard)/ventas/ordenes/page"
 import { SaleOperationsList } from "@/components/ventas/sale-operations-list"
@@ -24,7 +28,7 @@ import { ClientForm } from "@/components/forms/client-form"
 import { ProductForm } from "@/components/forms/product-form"
 import { FiscalSettings } from "@/components/settings/FiscalSettings"
 import type { PaginationMeta } from "@/lib/pagination-utils"
-import type { Client, Product, Sale, SaleFiscalState } from "@/lib/types"
+import type { Client, OrgRole, Product, Sale, SaleFiscalState } from "@/lib/types"
 
 const STAMP = "2026-12-30T00:00:00Z"
 const RATES = [
@@ -205,15 +209,19 @@ function Case({ caso }: { caso: string }) {
 
 export function FacturaAbHarness({ caso }: { caso: string }) {
   const [ready, setReady] = useState(false)
+  const queryClient = useQueryClient()
 
   useEffect(() => {
     const uninstall = installFetchIntercept(caso)
-    const theme = new URLSearchParams(window.location.search).get("theme") === "dark" ? "dark" : "light"
+    const params = new URLSearchParams(window.location.search)
+    const rol = params.get("rol") as OrgRole | null
+    if (rol) queryClient.setQueryData(["orgActiveRoles", null], [rol])
+    const theme = params.get("theme") === "dark" ? "dark" : "light"
     document.documentElement.classList.toggle("dark", theme === "dark")
     document.documentElement.dataset.theme = theme
     setReady(true)
     return uninstall
-  }, [caso])
+  }, [caso, queryClient])
 
   if (!ready) return null
 
