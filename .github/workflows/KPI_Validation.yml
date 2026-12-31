@@ -2063,6 +2063,34 @@ jobs:
             exit 1
           fi
           echo "20261098000001 idempotente: introspección OK y schema IDÉNTICO al de la historia completa."
+          # factura-a-b-responsable-inscripto 11.0 (2026-12-31, governance CRÍTICO): 20261099000001 reescribe rpc_emit_pending_cae,
+          # rpc_emit_subscription_payment_cae, claim_pending y authorize. Se reaplica AL FINAL, después de 20261098000001, dos
+          # veces: el schema tiene que seguir IDÉNTICO al de la historia completa y los cuatro cuerpos, los de 11.0 (md5).
+          # ⚠️ Toda migración POSTERIOR que redefina alguna de estas funciones tiene que rebasar este paso en el mismo PR.
+          FDA_OUT1=$(psql -v ON_ERROR_STOP=1 "$DSN" -f supabase/migrations/20261099000001_fiscal_documento_ambiente.sql 2>&1) || { echo "$FDA_OUT1"; echo "ERROR: el reapply de 20261099000001 falló (sin tolerancia)."; exit 1; }
+          FDA_OUT2=$(psql -v ON_ERROR_STOP=1 "$DSN" -f supabase/migrations/20261099000001_fiscal_documento_ambiente.sql 2>&1) || { echo "$FDA_OUT2"; echo "ERROR: la segunda pasada de 20261099000001 falló (sin tolerancia)."; exit 1; }
+          for FDA_PASS in "$FDA_OUT1" "$FDA_OUT2"; do
+            if ! echo "$FDA_PASS" | grep -qF 'fiscal-documento-ambiente (introspecci'; then
+              echo "ERROR: una pasada de 20261099000001 no imprimió el OK de su bloque de introspección."
+              exit 1
+            fi
+          done
+          schema_snapshot > /tmp/schema_after_fda_reapply.txt
+          if ! diff -u /tmp/schema_full_history.txt /tmp/schema_after_fda_reapply.txt > /tmp/schema_diff_fda.txt; then
+            echo "NOT IDEMPOTENT: reaplicar 20261099000001 no dejó el schema de la historia completa (constraints + firmas de función + ACLs):"
+            cat /tmp/schema_diff_fda.txt
+            exit 1
+          fi
+          FDA_BODIES=$(psql -tA "$DSN" -c "SELECT count(*) FROM pg_proc p JOIN pg_namespace n ON n.oid = p.pronamespace AND n.nspname = 'public' JOIN (VALUES
+              ('rpc_emit_pending_cae', 'a289c8f94530784c365f2b09e3ee5eff'),
+              ('rpc_emit_subscription_payment_cae', 'f217813196187fafc38d61f7a538dc0f'),
+              ('rpc_fiscal_document_claim_pending', '7ecbfa5cc556424e17f92c30e6a25e5e'),
+              ('rpc_fiscal_document_authorize', '689a163deb812867f99b1a850aec85f2')) AS e(fn, h) ON e.fn = p.proname AND e.h = md5(replace(p.prosrc, E'\r', ''))")
+          if [ "$FDA_BODIES" != "4" ]; then
+            echo "ERROR: después de reaplicar 20261099000001, los cuatro cuerpos de la entrega 11.0 no quedaron (md5): $FDA_BODIES de 4."
+            exit 1
+          fi
+          echo "20261099000001 idempotente: introspección OK, schema IDÉNTICO y los cuatro cuerpos de 11.0."
 
       # -v ON_ERROR_STOP=1 is required: without it psql prints RAISE EXCEPTION
       # errors but still exits 0, so failing assertions show green in CI.
@@ -3558,6 +3586,13 @@ jobs:
       # el backend desplegado (aridades viejas) y la Factura C campo por campo. Todo dentro de BEGIN..ROLLBACK.
       - name: Run Factura A y B Responsable Inscripto gate (strict)
         run: python3 scripts/ci/run_gate_strict.py supabase/tests/test_factura_ab_responsable_inscripto.sql
+
+      # factura-a-b-responsable-inscripto 11.0 (2026-12-31, governance CRÍTICO): cada comprobante guarda el ambiente en el
+      # que se emitió y el relay envía y reconcilia en él (los dos sentidos, con y sin marca, Factura C incluida); la
+      # autorización congela ese ambiente; inmutabilidad y CHECK; D20 (domicilio y documento por la llamada directa) y
+      # D21 (la fecha de confirmación la pone el servidor). EJECUTA las funciones; BEGIN..ROLLBACK.
+      - name: Run fiscal documento ambiente gate (strict)
+        run: python3 scripts/ci/run_gate_strict.py supabase/tests/test_fiscal_documento_ambiente.sql
 
       # unidades-decisiones-8-9 (2026-09-27, OK del PO): migración de DATOS
       # 20261065000001 (decisiones 8 y 9 del sign-off de

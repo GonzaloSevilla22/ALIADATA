@@ -344,7 +344,37 @@ Otro código se guarda igual y se muestra con el mensaje de ARCA.
 
 **Guard.** `CAERelayProcessor.process_document`, único lugar del backend que envía o reconcilia: con `ambiente = 'produccion'` y tipo `factura_a` o `factura_b` no se llama al adapter, ni `request_cae` ni `reconcile_submitted`, sea el real o el stub. Se evalúa antes que el guard del stub (G2) y que la reconciliación, sin delegar en ellos. Sin marca: `RI_PRODUCTION_NOT_ENABLED`, reintento con backoff y `rejected` en el tope. Con marca: reintento y, en el tope, congelado; nunca `rejected`. La Factura C no cambia.
 
-**Regla para el PR C.** NO puede quitar este guard ni la condición de D14 hasta que el ambiente del comprobante quede fijado al emitir (tarea 11.0a).
+**Desde 11.0 (D19)** el ambiente queda fijado al emitir, el hueco está cerrado para todos los tipos y este guard es redundante (ningún A o B puede nacer en `produccion` mientras D14 siga cerrado). Se retira en el PR C: quitarlo es código del backend y va con la apertura.
+
+### D19 — El comprobante guarda su ambiente (11.0a)
+
+**Problema.** `fiscal_documents` no tenía ambiente propio. `rpc_fiscal_document_claim_pending` devolvía el del perfil al reclamar, así que un `pending_cae` se enviaba y se reconciliaba en el ambiente vigente en ese momento: una Factura C de homologación salía real si el perfil pasaba a producción antes del envío, y un envío marcado en producción se reconciliaba contra homologación (ARCA respondería «no existe» sobre un comprobante real). `rpc_fiscal_document_authorize` además congelaba en `emisor_snapshot.ambiente` el del perfil.
+
+**Decisión (PO, 2026-12-31), para todos los tipos.** Migración `20261099000001_fiscal_documento_ambiente`:
+
+1. `fiscal_documents.ambiente text`, con `CHECK` de valores y `CHECK (status <> 'pending_cae' OR ambiente IS NOT NULL)`.
+2. Backfill antes de los `CHECK`: desde `emisor_snapshot->>'ambiente'` si es válido; los `pending_cae` (marcados y congelados incluidos), el ambiente actual del perfil; los terminales sin foto quedan NULL («no registrado», no se inventa). No produce efectos: los disparadores de `UPDATE` de la tabla actúan sólo ante un cambio de `status`.
+3. Sello: `rpc_emit_pending_cae` y `rpc_emit_subscription_payment_cae` insertan `v_profile.ambiente` (en la primera, la misma lectura que decide D14). Como punto de paso obligado, `fn_fiscal_document_ambiente` completa en `BEFORE INSERT` un NULL con el del perfil y en `BEFORE UPDATE OF ambiente` rechaza cambiar un valor escrito (`P0423`, familia de conflicto de estado, 409). De NULL a un valor se permite.
+4. `claim_pending` devuelve `fd.ambiente` en la misma columna: misma firma, sin `COALESCE` al perfil.
+5. `authorize` congela en `emisor_snapshot.ambiente` el del comprobante.
+
+El relay procesa siempre la fila reclamada, así que credenciales (D17), guard del stub y reconciliación siguen al comprobante sin tocar el backend. No cambia ninguna firma: las dos combinaciones de despliegue (base nueva con backend viejo y al revés) son seguras.
+
+**No entra (tarea 11.0c).** `_fiscal_invoice_a_block`, su espejo `fiscal_profile_repository.get_by_account_id` y las tres lecturas `fd.*, fp.ambiente` del repositorio: dependen de que la columna ya exista en producción. Las lecturas traen hoy dos columnas `ambiente` y gana la del perfil, como antes.
+
+*Alternativas descartadas:* leer el ambiente del perfil con lock al enviar (no congela nada: sigue siendo estado mutable); `COALESCE` al perfil en el relay (respaldo silencioso que reabre el hueco); exigir la columna en cada `INSERT` sin disparador (rompe las fixtures de cinco gates y deja sin cubrir caminos futuros); quitar D18 ahora (ventana de despliegue).
+
+### D20 — La Factura A por el camino directo (11.0b a)
+
+Sólo dentro de la rama RI de `rpc_emit_pending_cae`: la Factura A exige `p_receptor_address` no vacío (`receptor_address_required`), y con `p_client_id` y DocTipo 80 o 96 el número tiene que ser el del cliente, normalizado como en `_fiscal_sale_invoice_plan` (`receptor_document_mismatch`), en A y en B. Ambos `P0422`. El plan ya cumplía las dos reglas, así que sólo la llamada directa puede verlos. La rama de Factura C no cambia.
+
+### D21 — La confirmación de la modalidad la fecha el servidor (11.0b b)
+
+`fn_fiscal_profile_factura_a_confirmada` (`BEFORE INSERT OR UPDATE OF factura_a_confirmada_at`): un valor no nulo en un `INSERT`, o distinto del anterior, se reemplaza por la hora del servidor; NULL se permite; un valor que no cambia no se toca. El upsert del backend no cambia.
+
+Usa `clock_timestamp()` y no `now()`: la fecha se compara contra `arca_observado_at`, que es `clock_timestamp()`. Con `now()` (inicio de la transacción), confirmar y observar dentro de una misma transacción quedan desordenados y el gate de A1 (bloque 11, «confirmar desbloquea») falla (`evidence/d21-con-now-rojo.log`).
+
+*Alternativa descartada:* privilegios por columna más una RPC `SECURITY DEFINER` para confirmar. Es el patrón canónico para columnas de privilegio, pero obliga a cambiar el upsert del backend y rompe las dos combinaciones de despliegue. Candidato aparte: cerrar la escritura directa de `fiscal_profiles` en general.
 
 ### Notas de implementación de A2
 
@@ -376,7 +406,8 @@ Otro código se guarda igual y se muestra con el mensaje de ARCA.
 | Las ventas y KPIs de una cuenta RI incluyen IVA: la «ganancia» queda sobreestimada | Declarado. Candidato `iva-debito-kpis-asientos` |
 | El umbral de $ 10.000.000 cambia por norma | Ya es configuración |
 | La primera cuenta RI factura de golpe las ventas viejas | Salen con fecha del día de emisión, como en C. Avisarle |
-| `fiscal_documents` no guarda el ambiente en el que se emitió: el relay usa el ambiente **actual** del perfil | A y B hacia producción: cerrado por D18. Siguen abiertos, y son previos a este change: el sentido inverso (un comprobante de producción que se envía o reconcilia en homologación) y la Factura C en los dos sentidos. No cambiar el ambiente de un perfil con comprobantes pendientes; se corrige en 11.0a |
+| El relay usaba el ambiente **actual** del perfil (`fiscal_documents` no guardaba el de emisión) | Cerrado para todos los tipos y en los dos sentidos por D19 (11.0a). El guard D18 queda redundante y se retira en el PR C |
+| Los terminales anteriores sin foto del emisor quedan sin ambiente registrado | Declarado: no se inventa. No se envían (no son `pending_cae`); `_fiscal_invoice_a_block` sigue usando su respaldo hasta 11.0c |
 
 ## Migration Plan
 
