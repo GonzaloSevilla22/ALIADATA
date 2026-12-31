@@ -1,0 +1,13 @@
+NOTICE:  PASS (setup): 3 cuentas sintéticas con perfil, punto de venta, clientes y productos.
+NOTICE:  PASS (0): una versión por función, permisos, COMMENT, libros sin escritura directa, vista y CHECK.
+NOTICE:  PASS (1): emit (2), pending_cae (9 y 4), claim_pending y authorize (5) siguen sirviendo al backend desplegado.
+NOTICE:  PASS (2): A y B por condición del receptor, con su documento, condición, domicilio e importes.
+NOTICE:  PASS (3): POS y venta manual promovida llegan a la misma emisión; el POS con tipo directo no saltea el desglose.
+NOTICE:  PASS (4): casos de D5, herencia, servicio, alícuota de la cuenta y reparto del residuo por resto mayor.
+NOTICE:  PASS (5): cada bloqueo rechaza sin comprobante, sin vincular y sin avanzar la numeración.
+NOTICE:  PASS (6): el guard de rpc_emit_pending_cae valida tipo, emisor, receptor, modalidad y desglose por sí mismo.
+NOTICE:  PASS (7): un RI en producción no emite por ningún camino.
+NOTICE:  PASS (8): vista previa igual a lo emitido, sin escrituras, por cuenta, y lo confirmado se comprueba.
+NOTICE:  PASS (9): la re-emisión recalcula y los comprobantes viejos no cambian.
+NOTICE:  PASS (10): la Factura C del monotributista es la misma fila de siempre y no toca líneas.
+ERROR:  invoice_data_incomplete: ARCA indicó que tu habilitación para emitir Factura A está pendiente. Resolvé el trámite y volvé a confirmar la modalidad en la configuración fiscal.

@@ -343,6 +343,8 @@ Otro código se guarda igual y se muestra con el mensaje de ARCA.
 
 ### D18 — Producción cerrada también en el envío
 
+**RETIRADO el 2026-12-31** (tarea 11.0d, paso 1). El guard ya no está en el relay: desde D19 el comprobante guarda su ambiente y ninguna A o B puede nacer en `produccion` mientras D14 siga cerrado. Una A o B se envía y se reconcilia igual que una C; el guard del stub (G2) no cambia. Lo que sigue describe cómo fue.
+
 **Hueco.** D14 sólo se controla al emitir. `rpc_fiscal_document_claim_pending` devuelve el ambiente **actual** del perfil (`emisor_snapshot` se escribe recién al autorizar). Un RI podía pasar el perfil a `homologacion`, emitir una A o B que queda `pending_cae`, volver a `produccion`, y el relay la mandaba a ARCA producción: una factura real antes del PR C.
 
 **Guard.** `CAERelayProcessor.process_document`, único lugar del backend que envía o reconcilia: con `ambiente = 'produccion'` y tipo `factura_a` o `factura_b` no se llama al adapter, ni `request_cae` ni `reconcile_submitted`, sea el real o el stub. Se evalúa antes que el guard del stub (G2) y que la reconciliación, sin delegar en ellos. Sin marca: `RI_PRODUCTION_NOT_ENABLED`, reintento con backoff y `rejected` en el tope. Con marca: reintento y, en el tope, congelado; nunca `rejected`. La Factura C no cambia.
@@ -363,7 +365,7 @@ Otro código se guarda igual y se muestra con el mensaje de ARCA.
 
 El relay procesa siempre la fila reclamada, así que credenciales (D17), guard del stub y reconciliación siguen al comprobante sin tocar el backend. No cambia ninguna firma: las dos combinaciones de despliegue (base nueva con backend viejo y al revés) son seguras.
 
-**No entra (tarea 11.0c).** `_fiscal_invoice_a_block`, su espejo `fiscal_profile_repository.get_by_account_id` y las tres lecturas `fd.*, fp.ambiente` del repositorio: dependen de que la columna ya exista en producción. Las lecturas traen hoy dos columnas `ambiente` y gana la del perfil, como antes.
+**Entró después (tarea 11.0c, 2026-12-31, con la columna ya en producción).** `_fiscal_invoice_a_block` (migración `20261102000001`), su espejo `fiscal_profile_repository.get_by_account_id` y las tres lecturas del repositorio usan la columna, sin respaldo en el perfil. Un comprobante con `ambiente` NULL no cuenta para el bloqueo por la 10234 en ningún ambiente, y el backfill de fechas no lo consulta: lo informa como `ambiente_unknown`.
 
 *Alternativas descartadas:* leer el ambiente del perfil con lock al enviar (no congela nada: sigue siendo estado mutable); `COALESCE` al perfil en el relay (respaldo silencioso que reabre el hueco); exigir la columna en cada `INSERT` sin disparador (rompe las fixtures de cinco gates y deja sin cubrir caminos futuros); quitar D18 ahora (ventana de despliegue).
 
@@ -417,8 +419,8 @@ Usa `clock_timestamp()` y no `now()`: la fecha se compara contra `arca_observado
 | Las ventas y KPIs de una cuenta RI incluyen IVA: la «ganancia» queda sobreestimada | Declarado. Candidato `iva-debito-kpis-asientos` |
 | El umbral de $ 10.000.000 cambia por norma | Ya es configuración |
 | La primera cuenta RI factura de golpe las ventas viejas | Salen con fecha del día de emisión, como en C. Avisarle |
-| El relay usaba el ambiente **actual** del perfil (`fiscal_documents` no guardaba el de emisión) | Cerrado para todos los tipos y en los dos sentidos por D19 (11.0a). El guard D18 queda redundante y se retira en el PR C |
-| Los terminales anteriores sin foto del emisor quedan sin ambiente registrado | Declarado: no se inventa. No se envían (no son `pending_cae`); `_fiscal_invoice_a_block` sigue usando su respaldo hasta 11.0c |
+| El relay usaba el ambiente **actual** del perfil (`fiscal_documents` no guardaba el de emisión) | Cerrado para todos los tipos y en los dos sentidos por D19 (11.0a). El guard D18, redundante, se retiró el 2026-12-31 |
+| Los terminales anteriores sin foto del emisor quedan sin ambiente registrado | Declarado: no se inventa. No se envían (no son `pending_cae`); desde 11.0c no cuentan para el bloqueo por la 10234 y el backfill de fechas no los consulta |
 
 ## Migration Plan
 

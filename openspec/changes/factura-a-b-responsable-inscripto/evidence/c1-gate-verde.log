@@ -1,0 +1,26 @@
+NOTICE:  PASS (setup): 3 cuentas sintéticas con perfil, punto de venta, clientes y productos.
+NOTICE:  PASS (0): una versión por función, permisos, COMMENT, libros sin escritura directa, vista y CHECK.
+ROLLBACK
+NOTICE:  PASS (1): emit (2), pending_cae (9 y 4), claim_pending y authorize (5) siguen sirviendo al backend desplegado.
+ROLLBACK
+NOTICE:  PASS (2): A y B por condición del receptor, con su documento, condición, domicilio e importes.
+ROLLBACK
+NOTICE:  PASS (3): POS y venta manual promovida llegan a la misma emisión; el POS con tipo directo no saltea el desglose.
+ROLLBACK
+NOTICE:  PASS (4): casos de D5, herencia, servicio, alícuota de la cuenta y reparto del residuo por resto mayor.
+ROLLBACK
+NOTICE:  PASS (5): cada bloqueo rechaza sin comprobante, sin vincular y sin avanzar la numeración.
+ROLLBACK
+NOTICE:  PASS (6): el guard de rpc_emit_pending_cae valida tipo, emisor, receptor, modalidad y desglose por sí mismo.
+ROLLBACK
+NOTICE:  PASS (7): un RI en producción no emite por ningún camino.
+ROLLBACK
+NOTICE:  PASS (8): vista previa igual a lo emitido, sin escrituras, por cuenta, y lo confirmado se comprueba.
+ROLLBACK
+NOTICE:  PASS (9): la re-emisión recalcula y los comprobantes viejos no cambian.
+ROLLBACK
+ROLLBACK
+NOTICE:  PASS (10): la Factura C del monotributista es la misma fila de siempre y no toca líneas.
+NOTICE:  PASS (11): observaciones con el CAE y bloqueo de nuevas A por 10234.
+ROLLBACK
+ROLLBACK

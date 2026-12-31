@@ -407,11 +407,11 @@ class TestStubStillRefusesProduction:
         assert response.error_code == "STUB_FORBIDDEN_IN_PRODUCTION"
 
 
-# ── 4.13 (D18) — Producción cerrada también en el envío ──────────────────────
+# ── 11.0d — Sin guard D18: el relay envía según el ambiente del comprobante ──
 
-RI_CODE = "RI_PRODUCTION_NOT_ENABLED"
-ADAPTERS = [pytest.param(WSFEAdapter, id="real"), pytest.param(WSFEStubAdapter, id="stub")]
-
+# D18 cerraba las A y B de producción también en el envío. Desde D19 el
+# comprobante guarda su ambiente y ninguna A o B nace en `produccion` mientras
+# D14 siga cerrado, así que se retiró: una A o B se trata igual que una C.
 
 def _spy_adapter(kind):
     """Adapter espiado: pasa el isinstance del guard G2 cuando es el real."""
@@ -432,52 +432,45 @@ async def _process(kind, **overrides):
 MARKED = {"cae_submit_started_at": datetime.datetime(2026, 12, 30), "arca_requested_number": 7}
 
 
-@pytest.mark.parametrize("kind", ADAPTERS)
 @pytest.mark.parametrize("comprobante_type", ["factura_a", "factura_b"])
-class TestRiProductionClosedAtSubmit:
-    async def test_unmarked_document_is_retried_without_touching_the_adapter(
-        self, comprobante_type, kind, caplog,
-    ):
-        with caplog.at_level(logging.CRITICAL):
-            adapter, repo = await _process(
-                kind, comprobante_type=comprobante_type, ambiente="produccion")
+class TestRiProductionReachesArca:
+    """Antes: `RI_PRODUCTION_NOT_ENABLED`, sin llamar a ningún adapter."""
+
+    async def test_unmarked_document_is_submitted(self, comprobante_type):
+        adapter, repo = await _process(
+            WSFEAdapter, comprobante_type=comprobante_type, ambiente="produccion")
+
+        adapter.request_cae.assert_awaited_once()
+        assert adapter.request_cae.await_args.args[0].ambiente == "produccion"
+        adapter.reconcile_submitted.assert_not_awaited()
+        assert repo.update_authorized.await_args.kwargs["cae"] == "86250464989491"
+        repo.update_retry.assert_not_awaited()
+        repo.update_rejected.assert_not_awaited()
+
+    async def test_marked_document_is_reconciled_and_never_resubmitted(self, comprobante_type):
+        adapter, repo = await _process(
+            WSFEAdapter, comprobante_type=comprobante_type, ambiente="produccion", **MARKED)
+
+        adapter.reconcile_submitted.assert_awaited_once()
+        adapter.request_cae.assert_not_awaited()
+        repo.update_rejected.assert_not_awaited()
+
+    async def test_stub_is_still_stopped_by_the_environment_guard(self, comprobante_type):
+        adapter, repo = await _process(
+            WSFEStubAdapter, comprobante_type=comprobante_type, ambiente="produccion")
 
         adapter.request_cae.assert_not_awaited()
-        adapter.reconcile_submitted.assert_not_awaited()
-        assert RI_CODE in repo.update_retry.await_args.kwargs["last_error"]
+        assert "STUB_FORBIDDEN_IN_PRODUCTION" in repo.update_retry.await_args.kwargs["last_error"]
         repo.update_authorized.assert_not_awaited()
-        repo.mark_submit_started.assert_not_awaited()
-        (record,) = [r for r in caplog.records if r.levelno == logging.CRITICAL]
-        assert comprobante_type in record.getMessage()
-        assert "20333333336" not in record.getMessage()
 
-    async def test_unmarked_document_is_rejected_at_the_attempts_limit(
-        self, comprobante_type, kind,
-    ):
+    async def test_stub_does_not_reconcile_a_marked_production_document(self, comprobante_type):
         adapter, repo = await _process(
-            kind, comprobante_type=comprobante_type, ambiente="produccion", attempts=9)
-
-        adapter.request_cae.assert_not_awaited()
-        assert RI_CODE in repo.update_rejected.await_args.kwargs["last_error"]
-
-    async def test_marked_document_is_retried_without_reconciling(self, comprobante_type, kind):
-        adapter, repo = await _process(
-            kind, comprobante_type=comprobante_type, ambiente="produccion", **MARKED)
-
-        adapter.request_cae.assert_not_awaited()
-        adapter.reconcile_submitted.assert_not_awaited()
-        assert RI_CODE in repo.update_retry.await_args.kwargs["last_error"]
-        repo.clear_submit_mark.assert_not_awaited()
-
-    async def test_marked_document_is_frozen_and_never_rejected_at_the_limit(
-        self, comprobante_type, kind,
-    ):
-        adapter, repo = await _process(
-            kind, comprobante_type=comprobante_type, ambiente="produccion", attempts=9, **MARKED)
+            WSFEStubAdapter, comprobante_type=comprobante_type, ambiente="produccion",
+            attempts=9, **MARKED)
 
         adapter.reconcile_submitted.assert_not_awaited()
         assert repo.freeze_unconfirmed.await_args.kwargs["arca_requested_number"] == 7
-        assert RI_CODE in repo.freeze_unconfirmed.await_args.kwargs["detail"]
+        assert "STUB_FORBIDDEN_IN_PRODUCTION" in repo.freeze_unconfirmed.await_args.kwargs["detail"]
         repo.update_rejected.assert_not_awaited()
 
 
