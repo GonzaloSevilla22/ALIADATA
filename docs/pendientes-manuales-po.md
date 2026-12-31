@@ -39,7 +39,7 @@ Ya probados por vos y cerrados: `balanza-etiquetas-pos`, `presupuestos-modulo`, 
 
 ## 3. Decisiones de negocio abiertas
 
-- [x] **Cuenta `danielsevilla64`**: su plan Pro venció el 2026-10-09 y pasó a gratis por la regla general. Decidí si le das una cortesía (se configura desde `/admin`, exención o plan con vencimiento) o si queda en gratis.
+- [x] **Cuenta `usuario-redactado`**: su plan Pro venció el 2026-10-09 y pasó a gratis por la regla general. Decidí si le das una cortesía (se configura desde `/admin`, exención o plan con vencimiento) o si queda en gratis.
   - **Decidido 2026-11-06: queda en gratis** («dejalo así»), sin cortesía.
 - [x] **Candidatos de seguridad que dejó `multiusuario-operativo`** (ninguno es urgente; decidí si querés que los haga en un change chico): el token de invitación se guarda en claro en dos tablas; el dueño puede escribir invitaciones por PostgREST saltando la RPC (sólo en su propia cuenta); el token viaja en el path de la API; la lista no muestra entregas de email fallidas.
   - **Decidido 2026-11-06: hacerlo** («dale hacelo») → change `invitaciones-hardening` (propose en revisión; governance CRÍTICO, los cuatro candidatos en una sola tanda).
@@ -49,9 +49,9 @@ Ya probados por vos y cerrados: `balanza-etiquetas-pos`, `presupuestos-modulo`, 
 
 ## 4. Externos (paneles de terceros)
 
-- [x] **ARCA — homologación de la facturación electrónica** con el certificado real de producción (prerequisito para facturar de verdad a todos los clientes; hoy sólo Sumar factura real). (confirmado por el PO 2026-11-06)
+- [x] **ARCA — homologación de la facturación electrónica** con el certificado real de producción (prerequisito para facturar de verdad a todos los clientes; hoy sólo un cliente factura real). (confirmado por el PO 2026-11-06)
 - [x] **Supabase Auth — verificación de email**: revisar que «Confirm email» esté como lo querés en Authentication → Providers → Email (pendiente desde hace meses). (confirmado por el PO 2026-11-06)
-- [x] **MercadoPago — cobro de noviembre** de la suscripción `fa624f9b-…` (tubecoventas6): la cuota de octubre se reparó a mano el 2026-10-14; la de noviembre debería acreditarse sola. Si no aparece en `/admin/pagos` la primera semana de noviembre, avisame y lo investigo. (confirmado por el PO 2026-11-06)
+- [x] **MercadoPago — cobro de noviembre** de la suscripción `id-redactado` (usuario-redactado): la cuota de octubre se reparó a mano el 2026-10-14; la de noviembre debería acreditarse sola. Si no aparece en `/admin/pagos` la primera semana de noviembre, avisame y lo investigo. (confirmado por el PO 2026-11-06)
 
 ---
 
@@ -94,7 +94,7 @@ Este change hace que los tests contra una base real y los gates de dinero corran
 
 - [x] **Antes del apply**: OK dado el 2026-11-05 («apague la pc asi que continua y avanza con todo lo recomendado») — las cinco OQs por la recomendada.
 - [x] **Verificado post-merge en prod (orquestador, sólo lectura, 2026-11-05 22:13 UTC)**: migración `20261092000001` viva, job `subscription-reconcile-charges` activo y primera corrida real `succeeded` con respuesta 200. No hizo falta configurar nada: reutiliza los secretos del relay fiscal.
-- [x] **Humo real el 2026-12-04 (o al día siguiente)**: entrá a `/admin/pagos/ambiguas` → "Suscripciones recientes" y fijate en la fila de Aliadata Perfumes: **"Último cobro acreditado"** debe mostrar una fecha de diciembre y **"Plan vence"** ≈ 14/01/2027, **sin** que toques "Replicar cuotas". Anotá por qué camino se acreditó (barrido horario, notificación de la cuota o webhook `payment`). Si a las ~2 h del cobro no entró, tocá "Replicar cuotas" y avisame. Próximo cobro: 2026-12-04.
+- [x] **Humo real el 2026-12-04 (o al día siguiente)**: entrá a `/admin/pagos/ambiguas` → "Suscripciones recientes" y fijate en la fila de la suscripción real: **"Último cobro acreditado"** debe mostrar una fecha de diciembre y **"Plan vence"** ≈ 14/01/2027, **sin** que toques "Replicar cuotas". Anotá por qué camino se acreditó (barrido horario, notificación de la cuota o webhook `payment`). Si a las ~2 h del cobro no entró, tocá "Replicar cuotas" y avisame. Próximo cobro: 2026-12-04.
   - **PASÓ (PO, 2026-12-29)**: «el cobro de Mercado Pago se resolvió ya». Verificado en la base el mismo día (sólo lectura): las suscripciones autorizadas tienen el último pago aprobado en diciembre y el próximo vencimiento en enero; además hay suscripciones nuevas creadas en diciembre (cliente nuevo que ya pagó).
 
 ---
@@ -290,7 +290,7 @@ Se completa a medida que se mergea cada PR. Orden pactado: changes de a uno, sie
 | 00:45 ART (6-nov) | Fix ad-hoc, 2ª ronda: «Sin sucursal disponible» y caja cerrada al cambiar de negocio (el descarte de caché corría antes del commit de React; ahora va en un efecto; sin migración). Recargar la página antes de probar | #685 | mergeado |
 | 01:15 ART (6-nov) | Demo real de `multiusuario-operativo` PASÓ (7/7, segundo usuario real; `Enforce single session per user` activado por el PO) — sólo docs | PR de docs | mergeado |
 | 01:40 ART (6-nov) | Humos §2: 5/6 PASARON; `stock-movimientos-sucursal-origen` falló por panel sin sucursal → fix ad-hoc `stock-movimientos-sucursal-visible` (sucursal por movimiento + columna CSV; sin migración) | #688 | en revisión |
-| 12:21 ART (6-nov) | Propose invitaciones-hardening (token de invitación sólo como hash, `account_invitations` sólo por RPC, token fuera del path de la API (la URL pública se conserva por decisión del PO), estado de entrega del email en `/organizacion/invitar`; migración reservada 20261094000001; OQs por la recomendada, sign-off del PO «dale hacelo»). Docs: §3 decisiones del PO (danielsevilla64 queda en gratis; candidatos de seguridad → este change), §4 externos confirmados por el PO, §5 humo de `edicion-operaciones-con-dinero` PASÓ 5/5, §2 `stock-movimientos-sucursal-origen` PASÓ tras #688 | PR propose | en revisión |
+| 12:21 ART (6-nov) | Propose invitaciones-hardening (token de invitación sólo como hash, `account_invitations` sólo por RPC, token fuera del path de la API (la URL pública se conserva por decisión del PO), estado de entrega del email en `/organizacion/invitar`; migración reservada 20261094000001; OQs por la recomendada, sign-off del PO «dale hacelo»). Docs: §3 decisiones del PO (usuario-redactado queda en gratis; candidatos de seguridad → este change), §4 externos confirmados por el PO, §5 humo de `edicion-operaciones-con-dinero` PASÓ 5/5, §2 `stock-movimientos-sucursal-origen` PASÓ tras #688 | PR propose | en revisión |
 | 13:05 ART (6-nov) | Explore `mejora-ia`: inventario de las funciones de IA, causas de por qué el Copilot exige preguntas específicas, opciones de modelo con costo y plan en 3 changes (`openspec/explore/2026-11-06-mejora-ia.md`; sólo análisis) | #690 | en revisión |
 | 13:30 ART (6-nov) | Propose tablero-explicable (Tablero: gráfico de ventas con rango 7/30/90/personalizado y comparación desde la fuente canónica; las 9 tarjetas KPI abren «de dónde sale» con cruz; campana con descartar / ir a la alerta / cierre solo / marcar todas; Resumen IA con carga visible, error legible y sin gastar cuota por visita —el fix del campo va en el PR ad-hoc del orquestador—; 100 % frontend, sin migración; OQs por la recomendada) | PR propose | en revisión |
 | 17:10 ART (6-nov) | Humo real de `productos-padre-variantes` (§9) PASÓ 4/4 — sólo docs | PR de docs | mergeado |

@@ -179,7 +179,7 @@ Claves de payload verificadas para los event_type de (f): `CustomerAccountCharge
 | eventos (f) con `payload->>'account_id' <> e.account_id` | 0 | — |
 | `journal_entries` con `source_event_id` que **no existe** en `events` | **0** | es el detector real de la Familia 2 (`_journal_post_from_event` recibe un composite forjado que NO se persiste en `events`; un asiento así quedaría con `source_event_id` colgado) |
 | `journal_entries` con `je.account_id <> e.account_id` (vía `source_event_id`) | 0 | — |
-| `journal_entries` con `source_event_id IS NULL` | **1** | `33d55c61-7026-40ed-ba11-03116e8a27ef`, `source_doc_type='SaleOperation'`, `status='reversed'`, `reversal_of=d749e9b9-ebf5-4681-b231-627f39df1410`, creado 2026-08-21 — es un contra-asiento de edición de venta (`asiento-venta-formulario`), no relacionado con cuenta corriente. Se anota, no es daño. |
+| `journal_entries` con `source_event_id IS NULL` | **1** | `id-redactado`, `source_doc_type='SaleOperation'`, `status='reversed'`, `reversal_of=id-redactado`, creado 2026-08-21 — es un contra-asiento de edición de venta (`asiento-venta-formulario`), no relacionado con cuenta corriente. Se anota, no es daño. |
 
 **Resultado 8.6: 0 en los nueve conteos. No hay checkpoint 8.7 / OQ-5.**
 

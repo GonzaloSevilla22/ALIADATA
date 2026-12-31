@@ -81,7 +81,7 @@ el acceso.
   **todas** las notificaciones de suscripción fallan la firma. Hallazgo heredado de
   `v31-mp-upgrade-webhook-fix` D7.
 
-- **Migración de la cuenta pagadora actual** (`danielsevilla64`) con la decisión ya firmada:
+- **Migración de la cuenta pagadora actual** (`usuario-redactado`) con la decisión ya firmada:
   30 días desde la activación del sistema nuevo, el mes y medio transcurrido queda de
   cortesía. Coordinado con el PO, sin cobro automático retroactivo.
 

@@ -1,6 +1,6 @@
 ## Why
 
-El 2026-09-25 Sumar (CUIT 27213790337) emitió su primera factura real desde la app: **Factura C 0003-00000501**, $32.500, autorizada por ARCA con CAE. La app guarda el CAE y su vencimiento, pero **no hay forma de imprimirla ni de entregársela al cliente**: el único PDF que existe es el "Comprobante de venta" interno (sin CAE, sin QR, sin datos fiscales del emisor), y ninguna pantalla muestra el CAE. El PO lo pidió textualmente: *"quiero que se pueda imprimir la factura"* y *"¿cómo verifico que se hizo bien?"*. Es el candidato `comprobante-fiscal-visible` de `CHANGES.md` (anotado el 2026-09-21), que con la primera factura de un cliente real deja de ser opcional: el comprador tiene derecho a recibir la representación impresa, y ARCA exige que lleve el QR (RG 4892/2020).
+El 2026-09-25 un cliente emitió su primera factura real desde la app: **Factura C 0003-00000501**, autorizada por ARCA con CAE. La app guarda el CAE y su vencimiento, pero **no hay forma de imprimirla ni de entregársela al cliente**: el único PDF que existe es el "Comprobante de venta" interno (sin CAE, sin QR, sin datos fiscales del emisor), y ninguna pantalla muestra el CAE. El PO lo pidió textualmente: *"quiero que se pueda imprimir la factura"* y *"¿cómo verifico que se hizo bien?"*. Es el candidato `comprobante-fiscal-visible` de `CHANGES.md` (anotado el 2026-09-21), que con la primera factura de un cliente real deja de ser opcional: el comprador tiene derecho a recibir la representación impresa, y ARCA exige que lleve el QR (RG 4892/2020).
 
 ## What Changes
 

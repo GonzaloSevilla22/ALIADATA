@@ -4,7 +4,7 @@
 
 | Dato | Valor |
 |---|---|
-| Emisor | Sumar, CUIT 27213790337, `fiscal_profiles.iva_condition = 'monotributista'`, `iibb_condition = NULL`, `ambiente = 'produccion'`, PV activos 3 y 9999 |
+| Emisor | Un cliente, `fiscal_profiles.iva_condition = 'monotributista'`, `iibb_condition = NULL`, `ambiente = 'produccion'`, PV activos 3 y 9999 |
 | Comprobante | `fiscal_documents` `caaeccfd…`, `status = 'authorized'`, `comprobante_type = 'factura_c'`, `punto_de_venta = 3`, `number = 501` (= `arca_requested_number`: ARCA tenía 500 en ese PV por el sistema anterior; #580 adopta el número de ARCA) |
 | CAE | 14 dígitos (`7…`, no se transcribe acá), `cae_due_date = 2026-10-05` |
 | Importes | `total = 32500.00`, `neto`/`iva_amount`/`iva_alicuota_id` NULL (Factura C no discrimina IVA) |
@@ -15,7 +15,7 @@
 
 Con ese comprobante la Factura C impresa tiene que decir `FACTURA C — Cód. 011 — 0003-00000501 — Fecha de emisión 25/09/2026`, "Consumidor Final", $ 32.500,00, el CAE y "Vto. CAE 05/10/2026", y el QR tiene que codificar exactamente esos datos.
 
-En el resto de prod hay otras 2 Facturas C autorizadas, ambas de suscripciones de la plataforma (cuenta `9b52ebe0…`, `/admin/pagos`), sin `cae_submit_started_at` porque son anteriores a la marca previa.
+En el resto de prod hay otras 2 Facturas C autorizadas, ambas de suscripciones de la plataforma (cuenta `id-redactado`, `/admin/pagos`), sin `cae_submit_started_at` porque son anteriores a la marca previa.
 
 ### Qué hay hoy
 
@@ -23,7 +23,7 @@ En el resto de prod hay otras 2 Facturas C autorizadas, ambas de suscripciones d
 - **El CAE no se ve en ninguna pantalla.** `FiscalDocumentBadge` pinta el estado; `/ventas` muestra además `0003-00000501` (`op.fiscal.label`); el read model de ventas (`sales_repository.py` L114-131) no trae `cae` ni `cae_due_date`.
 - **`/ventas/ordenes` muestra mal el estado**: `FiscalDocumentBadge` recibe `initialStatus={"pending_cae"}` fijo (L162-166) y Realtime sólo avisa `UPDATE`s, así que una orden ya autorizada al cargar la página queda "En trámite" para siempre.
 - **La fecha del comprobante no se persiste.** `WSFEAdapter._call_wsfe` arma `CbteFch = (invoice_data.fecha_comprobante or datetime.date.today())` (L877) y el relay nunca pasa `fecha_comprobante`, así que es "hoy" según el reloj del servidor, que corre en UTC. Ni el request ni la respuesta se guardan (`fiscal_documents` **no tiene** columnas `payload`/`arca_response`). El QR exige la fecha exacta.
-- **Faltan datos del emisor**: `fiscal_profiles` tiene sólo `cuit`, `iva_condition`, `iibb_condition` (texto libre, NULL en Sumar), `ambiente`, `delegacion_autorizada`, `certificado_afip_path`. No hay razón social, domicilio comercial, número de IIBB ni inicio de actividades, que RG 1415 exige en la factura. `FiscalProfileRepository.upsert` pisa `iibb_condition` con lo que venga (sin semántica PATCH).
+- **Faltan datos del emisor**: `fiscal_profiles` tiene sólo `cuit`, `iva_condition`, `iibb_condition` (texto libre, NULL en la cuenta del cliente), `ambiente`, `delegacion_autorizada`, `certificado_afip_path`. No hay razón social, domicilio comercial, número de IIBB ni inicio de actividades, que RG 1415 exige en la factura. `FiscalProfileRepository.upsert` pisa `iibb_condition` con lo que venga (sin semántica PATCH).
 - **Ya existe y se reutiliza**: `FiscalDocumentRepository.get_by_id(doc_id, account_id)` (filtro explícito por cuenta, además de la RLS); `formatComprobante`/`comprobanteTypeLabel` en `frontend/lib/fiscal-comprobante.ts`; `_COMPROBANTE_AFIP_CODE` en `wsfe_adapter.py` (`factura_c → 11`); `_format_amount`/`_latin1` en `receipts.py`; `getAuthHeaders`/`redirectedOnUnauthorized` para el fetch autenticado; `buildWhatsAppUrl`/`normalizeWhatsAppPhone`; el share nativo de `SaleReceiptButton`.
 
 ### Normativa (fuentes consultadas el 2026-09-25)
@@ -90,14 +90,14 @@ Los tests de contenido atacan (1) y (2) sin PDF, y el render se prueba extrayend
 - `qrcode`: necesita Pillow para producir imagen (Pillow ya viene con `fpdf2`, pero es otra capa de imagen).
 - **`segno`** (elegida): puro Python, sin dependencias, BSD; expone la matriz de módulos. El renderer recorre la matriz y dibuja cada módulo con `pdf.rect(..., style="F")` → vectorial, nítido a cualquier escala, sin archivos temporales ni imágenes.
 
-Parámetros: `segno.make(url, error="m", micro=False)`, tamaño impreso ~30 mm (bien por encima del mínimo legible por una cámara de celular), zona de silencio de 4 módulos. El test verifica que el objeto QR se construye con **exactamente** la URL de `build_qr_url` (no se decodifica la imagen: no hay decoder puro Python sin dependencias nativas; la corrección del contenido la prueba el test del payload, y la lectura real por la cámara se verifica en la task manual con la factura de Sumar).
+Parámetros: `segno.make(url, error="m", micro=False)`, tamaño impreso ~30 mm (bien por encima del mínimo legible por una cámara de celular), zona de silencio de 4 módulos. El test verifica que el objeto QR se construye con **exactamente** la URL de `build_qr_url` (no se decodifica la imagen: no hay decoder puro Python sin dependencias nativas; la corrección del contenido la prueba el test del payload, y la lectura real por la cámara se verifica en la task manual con la factura del cliente).
 
 Costo: una dependencia de ~200 KB sin transitivas. Se agrega a `requirements.txt` y `pyproject.toml`.
 
 ### D4 — Payload del QR: sólo desde lo autorizado
 
 ```json
-{"ver":1,"fecha":"2026-09-25","cuit":27213790337,"ptoVta":3,"tipoCmp":11,"nroCmp":501,
+{"ver":1,"fecha":"2026-09-25","cuit":XXXXXXXXXXX,"ptoVta":3,"tipoCmp":11,"nroCmp":501,
  "importe":32500,"moneda":"PES","ctz":1,"tipoDocRec":99,"nroDocRec":0,
  "tipoCodAut":"E","codAut":7…(14 dígitos)}
 ```
@@ -119,9 +119,9 @@ Nueva columna `fiscal_documents.fecha_comprobante date NULL`. Mismo principio qu
 - La RPC se reescribe **desde el `pg_get_functiondef` vivo** (md5 `c8bc224d6f2767c6eb8d28031488e1f7`, 4.394 caracteres al 2026-09-25) con `DROP FUNCTION … (uuid,text,date,bigint)` + `CREATE` (nunca `CREATE OR REPLACE` con un parámetro nuevo: dejaría un overload vivo, gotcha `42725`), conservando `SECURITY DEFINER`, `search_path`, el `COMMENT` vivo y las ACL internas exactas (sin `EXECUTE` para `authenticated`/`anon`). El `DEFAULT NULL` mantiene compatible a un caller viejo de 4 argumentos durante la ventana de despliegue.
 - Sólo se escribe en la transición real a `authorized` (el mismo `UPDATE … WHERE status = 'pending_cae'`); los caminos de idempotencia y de colisión (7b) no la tocan.
 
-**Backfill de los comprobantes existentes** (al propose, 2026-09-25, eran 3: Sumar 0003-00000501 y los dos de la plataforma; re-medido el 2026-09-26 son **6**: Sumar 0003-00000501 a 0003-00000504 y los dos de la plataforma, 0003-00000001 y 0003-00000002): no se puede derivar con certeza de `created_at` (los dos de la plataforma no tienen marca de envío y pudieron salir un día después). Se completa con un script de una sola vez que consulta `FECompConsultar` por cada `authorized` con `fecha_comprobante IS NULL` y escribe la fecha vía una RPC interna `rpc_fiscal_document_set_fecha_comprobante(p_doc_id, p_fecha)` (sólo si está NULL; sin `EXECUTE` para roles de aplicación). Corre en el apply con OK explícito del PO porque escribe en prod. Hasta que corra, esos 3 responden 409 `invoice_date_unknown` con un mensaje claro — nunca un PDF con una fecha adivinada.
+**Backfill de los comprobantes existentes** (al propose, 2026-09-25, eran 3: el del cliente, 0003-00000501, y los dos de la plataforma; re-medido el 2026-09-26 son **6**: los del cliente, 0003-00000501 a 0003-00000504, y los dos de la plataforma, 0003-00000001 y 0003-00000002): no se puede derivar con certeza de `created_at` (los dos de la plataforma no tienen marca de envío y pudieron salir un día después). Se completa con un script de una sola vez que consulta `FECompConsultar` por cada `authorized` con `fecha_comprobante IS NULL` y escribe la fecha vía una RPC interna `rpc_fiscal_document_set_fecha_comprobante(p_doc_id, p_fecha)` (sólo si está NULL; sin `EXECUTE` para roles de aplicación). Corre en el apply con OK explícito del PO porque escribe en prod. Hasta que corra, esos 3 responden 409 `invoice_date_unknown` con un mensaje claro — nunca un PDF con una fecha adivinada.
 
-*Alternativa descartada*: derivar la fecha de `cae_submit_started_at`. Vale para Sumar (12:35 ART, mismo día en UTC y en ART) pero no para los documentos sin marca, y deja la correctitud atada a un detalle del reloj del servidor.
+*Alternativa descartada*: derivar la fecha de `cae_submit_started_at`. Vale para el cliente (12:35 ART, mismo día en UTC y en ART) pero no para los documentos sin marca, y deja la correctitud atada a un detalle del reloj del servidor.
 
 ### D6 — Foto del emisor congelada al autorizar (`emisor_snapshot jsonb`)
 
@@ -144,7 +144,7 @@ Columnas nuevas, todas NULLABLE (no rompen perfiles existentes ni la emisión): 
 
 A4 vertical, una página (el detalle hace salto de página con encabezado repetido si hay muchas líneas). Bloques, de arriba a abajo:
 1. **Leyenda de copia**: "ORIGINAL" centrado arriba (OQ-2 para DUPLICADO).
-2. **Encabezado en tres columnas**: izquierda, emisor (nombre de fantasía en grande si existe, debajo razón social, domicilio comercial, "IVA RESPONSABLE MONOTRIBUTO"); centro, recuadro con la letra **C** y "Cód. 011"; derecha, "FACTURA", "Punto de venta: 0003 Comp. Nro: 00000501", "Fecha de emisión: 25/09/2026", "CUIT: 27-21379033-7", "Ingresos Brutos: …", "Inicio de actividades: …".
+2. **Encabezado en tres columnas**: izquierda, emisor (nombre de fantasía en grande si existe, debajo razón social, domicilio comercial, "IVA RESPONSABLE MONOTRIBUTO"); centro, recuadro con la letra **C** y "Cód. 011"; derecha, "FACTURA", "Punto de venta: 0003 Comp. Nro: 00000501", "Fecha de emisión: 25/09/2026", "CUIT: XX-XXXXXXXX-X", "Ingresos Brutos: …", "Inicio de actividades: …".
 3. **Receptor**: "Consumidor Final" cuando `DocTipo` es 99; si no, "CUIT/DNI: …", "Razón social: {receptor_legal_name}", "Condición frente al IVA: {receptor_iva_condition legible}". Sólo lo que se declaró a ARCA (OQ-5).
 4. **Condición de venta**: "Cuenta Corriente" si la forma de pago de la orden (o, si la orden no la tiene, la de la operación de venta) es `kind = 'credit'`; en cualquier otro caso "Contado". Es lo que RG 1415 pide y lo que ya sabemos; no se imprime el medio de pago.
 5. **Detalle**: Descripción (`name_snapshot`), Cantidad (`quantity` sin ceros de más, coma decimal), Precio unitario, Subtotal. Sin columna de IVA (C no discrimina).
@@ -184,7 +184,7 @@ Read models que se extienden (sin columnas denormalizadas): `sales_repository.py
 
 ### D12 — Tests (TDD)
 
-- `backend/tests/test_invoice_pdf.py`: `build_invoice_view` con el caso de Sumar (textos exactos: "0003-00000501", "25/09/2026", "Consumidor Final", "$ 32.500,00", "RESPONSABLE MONOTRIBUTO", "C", "011"); receptor CUIT con razón social y condición; fallback de la foto al perfil campo por campo; cada `InvoiceNotPrintable` (sin fecha, emisor incompleto, líneas que no suman, tipo no soportado); homologación con marca de agua.
+- `backend/tests/test_invoice_pdf.py`: `build_invoice_view` con el caso del cliente (textos exactos: "0003-00000501", "25/09/2026", "Consumidor Final", "$ 32.500,00", "RESPONSABLE MONOTRIBUTO", "C", "011"); receptor CUIT con razón social y condición; fallback de la foto al perfil campo por campo; cada `InvoiceNotPrintable` (sin fecha, emisor incompleto, líneas que no suman, tipo no soportado); homologación con marca de agua.
 - `build_qr_url`: decodifica el Base64 del parámetro `p` y compara el JSON **con tipos** (números como números; `importe` 32500 entero y 32500.5 con decimales; `tipoDocRec` 99/0 y 80/CUIT); el prefijo de URL; round-trip con el ejemplo oficial de ARCA (el JSON del PDF de especificaciones produce su mismo Base64).
 - `render_invoice_pdf`: `%PDF`/`%%EOF`, una página, y el texto extraído con `pypdf` contiene los campos obligatorios y el CAE; el QR se construye con la URL exacta (se espía `segno.make`).
 - Endpoint: 200 `application/pdf` para uno propio; **404 para uno de otra cuenta** y para uno inexistente, con el mismo cuerpo; 409 para `pending_cae`/`rejected`/`voided`; 409 `issuer_data_incomplete`; 422 para un id no-UUID; 401 sin sesión.
@@ -194,10 +194,10 @@ Read models que se extienden (sin columnas denormalizadas): `sales_repository.py
 
 ## Risks / Trade-offs
 
-- **[Una factura impresa con un dato que no coincide con ARCA]** → todo lo que va al QR y al encabezado fiscal sale de la fila autorizada (número y fecha confirmados por ARCA, receptor declarado, total autorizado); ante un faltante se responde 409, nunca se completa con un valor "razonable". Verificación manual con la factura de Sumar: escanear el QR con un celular y confirmar que ARCA muestra el comprobante (task del humo).
+- **[Una factura impresa con un dato que no coincide con ARCA]** → todo lo que va al QR y al encabezado fiscal sale de la fila autorizada (número y fecha confirmados por ARCA, receptor declarado, total autorizado); ante un faltante se responde 409, nunca se completa con un valor "razonable". Verificación manual con la factura del cliente: escanear el QR con un celular y confirmar que ARCA muestra el comprobante (task del humo).
 - **[Tocar `rpc_fiscal_document_authorize`, una RPC crítica del relay]** → reescritura desde el cuerpo vivo con gate de integridad (md5 del cuerpo fuera de las líneas nuevas), parámetro con `DEFAULT NULL`, sin tocar el `WHERE` ni la lógica de colisión; el gate SQL la ejecuta en los tres caminos (transición, idempotente, colisión).
 - **[Los 3 comprobantes existentes no tienen fecha ni foto]** → backfill de la fecha con `FECompConsultar` (D5, con OK del PO) y foto completada desde el perfil actual (D6, declarado). Mientras tanto, 409 con mensaje claro.
-- **[El perfil del emisor está incompleto en todas las cuentas]** (Sumar no tiene ni IIBB) → la primera impresión lleva a completar los datos; el aviso en Configuración lo anticipa. La emisión no se bloquea por esto (Non-Goal), sólo la impresión.
+- **[El perfil del emisor está incompleto en todas las cuentas]** (el cliente no tiene ni IIBB) → la primera impresión lleva a completar los datos; el aviso en Configuración lo anticipa. La emisión no se bloquea por esto (Non-Goal), sólo la impresión.
 - **[Dependencia nueva]** `segno` → pura, sin transitivas, versión fijada con piso (`segno>=1.6`); si algún día se retira, el reemplazo es `qrcode` con el mismo contrato de `build_qr_url`.
 - **[`pypdf` sólo en CI]** → se agrega al `pip install` de `Backend_Tests.yml` y a `[project.optional-dependencies].dev`; producción no lo instala.
 - **[Pestañas bloqueadas en móvil]** → fallback a descarga, igual que el comprobante interno hoy.
@@ -207,9 +207,9 @@ Read models que se extienden (sin columnas denormalizadas): `sales_repository.py
 1. Migración única (número a confirmar al aplicar, `≥ 20261064000001` (20261062000001 = `ventas-unidades-conversion`, 20261063000001 = `punto-venta-seleccion`); revisar que ningún change en curso lo haya tomado): columnas nuevas en `fiscal_profiles` y `fiscal_documents` (`ADD COLUMN IF NOT EXISTS`, NULLABLE, sin defaults que reescriban la tabla), `DROP`+`CREATE` de `rpc_fiscal_document_authorize` con ACL/`COMMENT` re-aplicados, `rpc_fiscal_document_set_fecha_comprobante` interna, `DO` de introspección (un solo overload, ACL exacta). Idempotente.
 2. Deploy del backend: `update_authorized` pasa la fecha; hasta que el backend nuevo esté arriba, la RPC vieja-firma sigue funcionando por el `DEFAULT NULL` (y un documento autorizado en esa ventana queda sin fecha → cae en el backfill).
    **El orden inverso NO es seguro (red team, 2026-09-26)**: el backend nuevo contra la base vieja falla con `42883` (5 argumentos contra la firma de 4) y el guard M-1 congela el comprobante — un CAE real a resolver a mano —, y guardar el perfil fiscal da `42703`. Render tiene `autoDeploy` por commit y termina ~10-15 s antes de que `deploy.yml` corra la migración, así que el merge se hace **DB-first**: deploy de Render en pausa hasta ver `20261064000001` viva, después el backend (task 8.3). No se cubre con código.
-3. Backfill de fechas con `FECompConsultar` (script de una vez, con OK del PO): los 6 documentos autorizados medidos el 2026-09-26 (Sumar 0003-00000501 a 0003-00000504 y los dos de la plataforma) más cualquiera autorizado en la ventana del paso 2.
-4. El PO completa sus datos en `/configuracion/fiscal` y el de Sumar (o Sumar misma) los suyos.
-5. Humo real: imprimir la 0003-00000501 de Sumar, escanear el QR, constatar en ARCA, mandarla por WhatsApp.
+3. Backfill de fechas con `FECompConsultar` (script de una vez, con OK del PO): los 6 documentos autorizados medidos el 2026-09-26 (los del cliente, 0003-00000501 a 0003-00000504, y los dos de la plataforma) más cualquiera autorizado en la ventana del paso 2.
+4. El PO completa sus datos en `/configuracion/fiscal` y el del cliente (o el cliente mismo) los suyos.
+5. Humo real: imprimir la 0003-00000501 del cliente, escanear el QR, constatar en ARCA, mandarla por WhatsApp.
 
 Rollback: el frontend deja de ofrecer la factura (un revert); las columnas nuevas son NULLABLE e inertes para el resto del sistema; la RPC se puede volver a la firma de 4 parámetros con otra migración (el backend viejo no la llama con 5).
 
@@ -221,8 +221,8 @@ Todas necesitan sign-off del PO antes del apply (governance fiscal). La recomend
 - **OQ-2 — ¿"ORIGINAL" único o también DUPLICADO?** Recomendado: por defecto una sola copia "ORIGINAL"; opción "Descargar duplicado" en el menú (`?copia=duplicado`, misma factura con la leyenda "DUPLICADO"). Alternativa: sólo ORIGINAL.
 - **OQ-3 — Nombre de fantasía vs. razón social en el encabezado.** Recomendado: si hay nombre de fantasía, va grande arriba y la razón social debajo (la razón social es la obligatoria y nunca se omite); si no, sólo la razón social.
 - **OQ-4 — Logo.** Recomendado: fuera de este change (exige Storage y moderación de imágenes); candidato aparte si el PO lo quiere.
-- **OQ-5 — Nombre del cliente cuando la factura fue a "Consumidor Final" sin identificar (el caso de Sumar).** Recomendado: **no** imprimirlo — la factura dice lo que se declaró a ARCA (DocTipo 99). Alternativa: imprimir "Cliente: {nombre}" como dato informativo aparte del bloque del receptor.
-- **OQ-6 — Facturas de suscripción en `/admin/pagos`.** Hoy son de la cuenta de la plataforma (`9b52ebe0…`), distinta de la cuenta del PO; imprimirlas exige decidir con qué cuenta se opera esa pantalla. Recomendado: fuera de este change (candidato `admin-pagos-factura-imprimible`); el endpoint ya sirve si el admin opera con la cuenta de la plataforma.
+- **OQ-5 — Nombre del cliente cuando la factura fue a "Consumidor Final" sin identificar (el caso del cliente).** Recomendado: **no** imprimirlo — la factura dice lo que se declaró a ARCA (DocTipo 99). Alternativa: imprimir "Cliente: {nombre}" como dato informativo aparte del bloque del receptor.
+- **OQ-6 — Facturas de suscripción en `/admin/pagos`.** Hoy son de la cuenta de la plataforma (`id-redactado`), distinta de la cuenta del PO; imprimirlas exige decidir con qué cuenta se opera esa pantalla. Recomendado: fuera de este change (candidato `admin-pagos-factura-imprimible`); el endpoint ya sirve si el admin opera con la cuenta de la plataforma.
 - **OQ-7 — Fecha en hora argentina (D11).** Recomendado: sí, en este change (un cambio chico, con test, que evita que una factura de la noche salga con la fecha de mañana impresa). Alternativa: candidato aparte.
 - **OQ-8 — Dominio del QR.** Recomendado: `https://www.afip.gob.ar/fe/qr/` (el del ejemplo oficial y el que ya leen todas las apps de cámara). Alternativa: `https://www.arca.gob.ar/fe/qr/` (el del texto de la especificación). Los dos funcionan hoy.
 - **OQ-9 — Backfill con `FECompConsultar` en prod (D5).** Recomendado: sí, por script con OK del PO en el momento, para los 3 documentos existentes. Alternativa: dejarlos sin imprimir.
@@ -259,6 +259,6 @@ El PO firmó el 2026-09-26, textual: *"arrancá la implementación con lo recome
 
 ## Nota sobre el resto del pedido del PO (2026-09-25)
 
-- *"Verificá que todo esté bien"*: el comprobante de Sumar está `authorized` en producción con CAE de 14 dígitos, número 501 tomado de ARCA (continúa la numeración del sistema anterior), vencimiento del CAE 05/10/2026, importe igual a la línea de la orden. No hay nada que corregir en ese documento.
+- *"Verificá que todo esté bien"*: el comprobante del cliente está `authorized` en producción con CAE de 14 dígitos, número 501 tomado de ARCA (continúa la numeración del sistema anterior), vencimiento del CAE 05/10/2026, importe igual a la línea de la orden. No hay nada que corregir en ese documento.
 - *"¿Cómo verifico que se hizo bien?"*: hoy, en la constatación pública de ARCA (`servicioscf.afip.gob.ar/publico/comprobantes/cae.aspx`: CUIT emisor, tipo 11, PV 3, número 501, fecha, importe, CAE) o en "Mis Comprobantes" (tarda ~1 día). Con este change, escaneando el QR de la factura o con el enlace "Verificar en ARCA" junto al CAE.
 - *"Elegir el punto de venta en la venta o al facturar"*: fuera de este change (Non-Goal), va por separado.

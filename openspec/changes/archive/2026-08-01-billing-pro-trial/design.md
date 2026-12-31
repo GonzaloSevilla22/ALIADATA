@@ -29,9 +29,9 @@ El sign-off nombra tres exenciones. Contra prod, **colapsan en dos cuentas**, y 
 
 | # del sign-off | Identificador | Resultado de la verificación |
 |---|---|---|
-| (1) la cuenta que PAGA | — | **`0f627a85-7d01-4323-8b3f-122bd834a4ab`** · owner `danielsevilla64@gmail.com` · `pro`/`active`. Único `billing_events` con `event_type='plan_upgraded'`: *"pago aprobado en MercadoPago pero el webhook no impactó… Honrado por el PO 2026-06-13"*. Identificación **inequívoca**. |
-| (2) `susanacavagno@gmail.com` | email en `auth.users` | **Ese email NO existe en prod.** La única coincidencia cercana es `susanacavagnola@gmail.com` (una `la` de más), user `9e34ea10-5908-4f20-85ff-e344b6ce1f95`. |
-| (3) "sumarropadeportiva" | nombre de negocio | `profiles.business_name = 'Sumar Ropa Deportiva'` → **el mismo user `9e34ea10…`**, cuenta **`3834e5d7-f3a9-4496-8fdd-84edf8a8b252`**, `pro`/`active`. |
+| (1) la cuenta que PAGA | — | **`id-redactado`** · owner `correo-redactado@example.com` · `pro`/`active`. Único `billing_events` con `event_type='plan_upgraded'`: *"pago aprobado en MercadoPago pero el webhook no impactó… Honrado por el PO 2026-06-13"*. Identificación **inequívoca**. |
+| (2) `correo-redactado@example.com` | email en `auth.users` | **Ese email NO existe en prod.** La única coincidencia cercana es `correo-redactado@example.com` (una `la` de más), user `id-redactado`. |
+| (3) "nombre-de-negocio-redactado" | nombre de negocio | `profiles.business_name = 'nombre de negocio redactado'` → **el mismo user `id-redactado`**, cuenta **`id-redactado`**, `pro`/`active`. |
 
 Es decir: **(2) y (3) son la misma cuenta**, y el email del sign-off tiene un typo. La coincidencia es fuerte (nombre de negocio + email casi idéntico + único candidato en 34 cuentas), pero **quién queda exento de pagar es una decisión comercial, no una inferencia** → **OQ-1**, con la lista de dos cuentas para que el PO la confirme por UUID antes del backfill.
 
@@ -43,11 +43,11 @@ Las 32 cuentas no exentas caen a `gratis` (`max_products = 100`, `max_clients = 
 
 | Cuenta | Recurso | Tiene | Límite `gratis` | Excedente |
 |---|---|---|---|---|
-| `5503bd07…` · *Big Box, la casa del pescador* | productos | **2372** | 100 | **+2272** |
-| `b6005a59…` · `tubecoventas6@gmail.com` | clientes | **513** | 50 | **+463** |
-| `f715d4f0…` · `rominaaguero96@gmail.com` | productos | **123** | 100 | **+23** |
+| `id-redactado` · *un comercio* | productos | **2372** | 100 | **+2272** |
+| `id-redactado` · `correo-redactado@example.com` | clientes | **513** | 50 | **+463** |
+| `id-redactado` · `correo-redactado@example.com` | productos | **123** | 100 | **+23** |
 
-**Total: 3 cuentas de 32 quedarían en excedente**, en dos dimensiones (productos y clientes). Ninguna otra cuenta supera ningún límite: la cuarta más cargada es `luzmin.petshop@gmail.com` con **99 productos** — a **uno** del límite, y por eso vale la pena que el aviso exista antes de que choque. Proveedores: 0 en las 34 cuentas. Sucursales: todas en 1 salvo la cuenta pagadora (2, exenta). Miembros: 1 en las 34.
+**Total: 3 cuentas de 32 quedarían en excedente**, en dos dimensiones (productos y clientes). Ninguna otra cuenta supera ningún límite: la cuarta más cargada es `correo-redactado@example.com` con **99 productos** — a **uno** del límite, y por eso vale la pena que el aviso exista antes de que choque. Proveedores: 0 en las 34 cuentas. Sucursales: todas en 1 salvo la cuenta pagadora (2, exenta). Miembros: 1 en las 34.
 
 ### Restricciones del proyecto que acotan el diseño
 
@@ -241,7 +241,7 @@ Ambos puntos se escriben en el spec de `billing-trial-lifecycle` para que `v3-rb
 ## Migration Plan
 
 1. **Preparación (agente)** — migración idempotente + código backend + frontend + tests. Merge a `main` dispara `db push`. Al terminar este paso, `get_effective_plan` existe y es correcta, pero **el trial todavía no se otorgó a nadie**: el backfill va detrás del gate del PO (paso 2). El claim `plan` sigue sin viajar (depende de `v31-authz-token-hook`), así que el enforcement sigue siendo el actual.
-2. **Gate OQ-1 (PO)** — confirmar por UUID las dos cuentas exentas (`0f627a85…` pagadora, `3834e5d7…` cortesía) y el typo del email del sign-off. **Bloquea el paso 3.**
+2. **Gate OQ-1 (PO)** — confirmar por UUID las dos cuentas exentas (`id-redactado` pagadora, `id-redactado` cortesía) y el typo del email del sign-off. **Bloquea el paso 3.**
 3. **Backfill (agente, migración aparte)** — exenciones + trial PRO de 30 días para las 32 restantes + `billing_events` de auditoría. Verificar en prod: 2 cuentas exentas, 32 con `trial_plan='pro'` y `trial_expires_at` a 30 días, 34 filas nuevas en `billing_events`.
 4. **Activación real del enforcement** — ocurre cuando el PO activa el hook de `v31-authz-token-hook` (su tarea 8.3). Hasta ese momento el trial existe en los datos y no cambia el comportamiento de nadie.
 5. **Día 30 (o antes, para las que ya estén en excedente)** — el barrido de D9 emite los avisos. Verificar que las 3 cuentas dimensionadas reciben exactamente una notificación cada una.
@@ -251,6 +251,6 @@ Ambos puntos se escriben en el spec de `billing-trial-lifecycle` para que `v3-rb
 
 ## Open Questions
 
-- **OQ-1 (bloquea el backfill, no el merge) — confirmación de las cuentas exentas.** El sign-off nombra tres exenciones que en prod son **dos cuentas**, y uno de los identificadores no existe tal cual: **(a)** `susanacavagno@gmail.com` **no existe** en `auth.users`; la coincidencia más cercana es `susanacavagnola@gmail.com` (`9e34ea10-5908-4f20-85ff-e344b6ce1f95`); **(b)** esa misma cuenta es la que tiene `business_name = 'Sumar Ropa Deportiva'`, o sea que las exenciones (2) y (3) del sign-off **son la misma cuenta**: `3834e5d7-f3a9-4496-8fdd-84edf8a8b252`; **(c)** la cuenta pagadora es `0f627a85-7d01-4323-8b3f-122bd834a4ab` (`danielsevilla64@gmail.com`), identificada por el único `billing_events.plan_upgraded` con el pago de MercadoPago reconciliado por el PO el 2026-06-13. Se pide confirmación **por UUID** de que la lista de exentas es exactamente esas dos, y que no hay una tercera cuenta que el sign-off haya querido nombrar. *Quién no paga es una decisión comercial; el agente no la infiere de un typo.*
+- **OQ-1 (bloquea el backfill, no el merge) — confirmación de las cuentas exentas.** El sign-off nombra tres exenciones que en prod son **dos cuentas**, y uno de los identificadores no existe tal cual: **(a)** `correo-redactado@example.com` **no existe** en `auth.users`; la coincidencia más cercana es `correo-redactado@example.com` (`id-redactado`); **(b)** esa misma cuenta es la que tiene `business_name = 'nombre de negocio redactado'`, o sea que las exenciones (2) y (3) del sign-off **son la misma cuenta**: `id-redactado`; **(c)** la cuenta pagadora es `id-redactado` (`correo-redactado@example.com`), identificada por el único `billing_events.plan_upgraded` con el pago de MercadoPago reconciliado por el PO el 2026-06-13. Se pide confirmación **por UUID** de que la lista de exentas es exactamente esas dos, y que no hay una tercera cuenta que el sign-off haya querido nombrar. *Quién no paga es una decisión comercial; el agente no la infiere de un typo.*
 - **OQ-2 — ¿el excedente se enforcea también sobre operaciones/mes y exportaciones/mes?** D7 decide que **no**, porque "borrá el excedente o subí de plan" no es una salida posible para ventas ya registradas, y bloquear la carga de ventas de una cuenta `gratis` el día 100 del mes frena la operación del negocio. Se eleva para que el PO lo objete si su intención al decir "u otros recursos limitados" incluía los contadores mensuales.
 - **OQ-3 — ¿qué pasa con las 5 cuentas que hoy tienen un trial `avanzado` a mitad de camino?** El backfill les da 30 días de PRO desde la activación, lo que **alarga** su prueba (3 de ellas ya vencidas, 2 con días restantes) y les mejora el plan. Es la lectura literal del sign-off ("TODAS las cuentas reciben 30 días de PRO"), y beneficia al usuario, por lo que se implementa así. Se anota por si el PO prefiere respetar la fecha de vencimiento original de esas 5.

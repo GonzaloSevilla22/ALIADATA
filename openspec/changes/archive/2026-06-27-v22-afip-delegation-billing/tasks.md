@@ -4,12 +4,12 @@
 > NINGUNA tarea de implementación (grupos 1+) puede empezar hasta que el PO firme estas decisiones.
 > El agente NO escribe código antes de este sign-off.
 
-- [x] 0.1 OQ-1 — Certificado/CUIT representante: confirmar reusar `AliadataProd` (CUIT 20422662457, ya validado en prod) vs. CUIT/cert de empresa dedicado.
+- [x] 0.1 OQ-1 — Certificado/CUIT representante: confirmar reusar `AliadataProd` (CUIT XXXXXXXXXXX, ya validado en prod) vs. CUIT/cert de empresa dedicado.
 - [x] 0.2 OQ-2 — Reemplazo total del cert por usuario vs. conservarlo como opción avanzada/fallback (define el árbol de decisión de la factory).
 - [x] 0.3 OQ-3 — Custodia de la private key de plataforma: env/secret manager (Render) vs. bucket de plataforma restringido (`service_role`). Definir ubicación + rotación + quién tiene acceso.
 - [x] 0.4 OQ-4 — Estrategia ante delegación no autorizada: confirmar que NO se gatea la emisión por el flag (solo se advierte) y que el error de AFIP se trata como reintentable. Confirmar el código/forma del error esperado.
 - [x] 0.5 OQ-5 — Botón "Enviar al ARCA" en la venta: ¿scope de este change o follow-up?
-- [x] 0.6 OQ-6 — Transición de la cuenta del PO (CUIT 20422662457): confirmar que se representa a sí misma con el mismo cert representante; destino de los objetos ya subidos a `afip-certs`.
+- [x] 0.6 OQ-6 — Transición de la cuenta del PO (CUIT XXXXXXXXXXX): confirmar que se representa a sí misma con el mismo cert representante; destino de los objetos ya subidos a `afip-certs`.
 - [x] 0.7 Registrar el sign-off (decisiones + responsable + fecha) en engram y en `design.md` (Open Questions → Resueltas) antes de continuar.
 
 ## 1. Migración DB (aditiva; archivos en supabase/migrations/, aplica CI)

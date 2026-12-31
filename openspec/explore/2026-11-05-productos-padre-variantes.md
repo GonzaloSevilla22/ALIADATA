@@ -78,7 +78,7 @@ Hallazgo que reordena el problema: **el formulario no puede crear un padre `vari
 
 | Medida | Valor |
 |---|---|
-| Padres `variant_only` con precio ≠ 0 o costo cargado | 17, en **2 cuentas**: 16 en `3834e5d7…` (suma de precios 599.400, **ninguno con ventas**) y 1 en `c4145451…` (precio 39.900, **con 1 línea de venta histórica**) |
+| Padres `variant_only` con precio ≠ 0 o costo cargado | 17, en **2 cuentas**: 16 en `id-redactado` (suma de precios 599.400, **ninguno con ventas**) y 1 en `id-redactado` (precio 39.900, **con 1 línea de venta histórica**) |
 | Esos 17 padres con hijos vivos | 17 de 17 (las variantes llevan su propio precio, así que ningún lector pierde información al limpiar el padre) |
 | Productos con precio ≠ 0 / con costo / con ambos (raíz no `variant_only`) | 1.087 / 787 / 782 |
 | Relación precio/costo entre 1,3 y 1,7 | 65 de 782 (exactamente 1,5: 4). **El markup real es muy disperso: 1,5 sólo puede ser una sugerencia, nunca un valor aplicado en silencio** |
@@ -130,7 +130,7 @@ Decisión del PO: el padre `variant_only` no tiene precio ni costo. Qué pasa co
 
 **Recomendación: P1 + P3 en la misma migración**, con el backfill de los 17 antes del CHECK (idempotente, con gate que verifique 0 padres con precio/costo). Lectores:
 - **Vista `v_products_with_stock`:** sin cambio (devuelve 0 y NULL del padre).
-- **Ranking, rentabilidad, estadísticas:** leen `sale_items` y el snapshot de costo de la línea, no el precio del padre; sin impacto. La única venta de un padre (cuenta `c4145451…`) conserva su línea.
+- **Ranking, rentabilidad, estadísticas:** leen `sale_items` y el snapshot de costo de la línea, no el precio del padre; sin impacto. La única venta de un padre (cuenta `id-redactado`) conserva su línea.
 - **POS, ventas, balanza:** el padre no se vende ni se exporta (`scale-export.ts:109`, RN-25).
 - **Importador:** la fila Padre ya no lee precio ni costo (`importer.ts:92-110`); en el servidor se deja de aceptarlos.
 - **Formulario y listado:** el padre no muestra ni edita precio/costo; el listado muestra en el padre un rango "desde $X" tomado de los hijos.
