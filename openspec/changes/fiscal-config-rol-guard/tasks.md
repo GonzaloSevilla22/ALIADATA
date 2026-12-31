@@ -2,7 +2,7 @@ Governance CRÍTICO. Nada de esto empieza sin la aprobación del PO (0.1). Cada 
 
 ## 0. Antes de escribir código
 
-- [ ] 0.1 Aprobación escrita del PO y respuesta a OQ-1 a OQ-6, anotadas en `proposal.md`. Si alguna va por la alternativa, ajustar design, specs y tasks con la tabla «Open Questions» del design antes de empezar
+- [x] 0.1 Aprobación escrita del PO y respuesta a OQ-1 a OQ-6, anotadas en `proposal.md`. Si alguna va por la alternativa, ajustar design, specs y tasks con la tabla «Open Questions» del design antes de empezar. **PO 2026-12-31: «apruebo», las seis por la recomendada**
 - [ ] 0.2 Re-medir en producción, sólo con `SELECT`: privilegios, policies y disparadores de `fiscal_profiles` y `points_of_sale`; ACL y md5 del cuerpo de `rpc_emit_pending_cae` y `rpc_next_document_number`; policies y objetos del bucket `afip-certs`; asignaciones de rol activas por rol. Guardar la salida en `evidence/`
 - [ ] 0.3 Elegir el número de migración mirando `main`, los PRs abiertos y las ramas en curso
 

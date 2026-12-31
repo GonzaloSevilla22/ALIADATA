@@ -103,6 +103,8 @@ No hace falta ninguna credencial ni trámite.
 
 ## Open Questions
 
+**Respuesta (2026-12-31).** El PO aprobó el proposal («apruebo») con OQ-1 a OQ-6 por la opción recomendada. Design, specs y tasks no cambian. Queda pendiente de su parte la prueba real con un segundo usuario Vendedor o Cajero, después de la Entrega A.
+
 | # | Pregunta | Recomendación |
 |---|---|---|
 | OQ-1 | ¿Quién puede cambiar la configuración fiscal? | **Dueño y administrador.** Es lo que ya dice la spec y lo que usa el resto de Configuración. La alternativa es que CUIT, ambiente y delegación sean sólo del dueño: suma una regla distinta para una sola pantalla |
