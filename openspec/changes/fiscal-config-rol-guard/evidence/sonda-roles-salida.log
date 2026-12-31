@@ -1,0 +1,12 @@
+# Sonda de roles sobre la configuración fiscal y la emisión
+# Stack local, migraciones hasta 20261099000001 (346). Transacción revertida: no deja datos.
+# 2026-12-31. filas=N: la sentencia afectó N filas. Un código es el SQLSTATE del rechazo.
+#
+owner       | perfil UPDATE: filas=1  | upsert API: filas=1  | PV INSERT: filas=1  | PV UPDATE: filas=1  | PV DELETE: filas=0  | emitir: emitió   | número suelto: reservó
+admin       | perfil UPDATE: filas=1  | upsert API: filas=1  | PV INSERT: filas=1  | PV UPDATE: filas=1  | PV DELETE: filas=0  | emitir: emitió   | número suelto: reservó
+seller      | perfil UPDATE: filas=1  | upsert API: filas=1  | PV INSERT: filas=1  | PV UPDATE: filas=1  | PV DELETE: filas=0  | emitir: emitió   | número suelto: reservó
+cashier     | perfil UPDATE: filas=1  | upsert API: filas=1  | PV INSERT: filas=1  | PV UPDATE: filas=1  | PV DELETE: filas=0  | emitir: emitió   | número suelto: reservó
+stock       | perfil UPDATE: filas=1  | upsert API: filas=1  | PV INSERT: filas=1  | PV UPDATE: filas=1  | PV DELETE: filas=0  | emitir: emitió   | número suelto: reservó
+purchases   | perfil UPDATE: filas=1  | upsert API: filas=1  | PV INSERT: filas=1  | PV UPDATE: filas=1  | PV DELETE: filas=0  | emitir: emitió   | número suelto: reservó
+accountant  | perfil UPDATE: filas=1  | upsert API: filas=1  | PV INSERT: filas=1  | PV UPDATE: filas=1  | PV DELETE: filas=0  | emitir: emitió   | número suelto: reservó
+viewer      | perfil UPDATE: 42501    | upsert API: 42501    | PV INSERT: 42501    | PV UPDATE: 42501    | PV DELETE: filas=0  | emitir: P0401    | número suelto: P0401

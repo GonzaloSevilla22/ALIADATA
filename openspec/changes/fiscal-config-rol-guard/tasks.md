@@ -1,0 +1,111 @@
+Governance CRÍTICO. Nada de esto empieza sin la aprobación del PO (0.1). Cada entrega va en su PR, con CI en verde antes del merge y verificación en producción antes de la siguiente. Toda reescritura de una función parte de su `pg_get_functiondef` vivo. Las migraciones llegan a producción por el pipeline, nunca por el MCP.
+
+## 0. Antes de escribir código
+
+- [ ] 0.1 Aprobación escrita del PO y respuesta a OQ-1 a OQ-6, anotadas en `proposal.md`. Si alguna va por la alternativa, ajustar design, specs y tasks con la tabla «Open Questions» del design antes de empezar
+- [ ] 0.2 Re-medir en producción, sólo con `SELECT`: privilegios, policies y disparadores de `fiscal_profiles` y `points_of_sale`; ACL y md5 del cuerpo de `rpc_emit_pending_cae` y `rpc_next_document_number`; policies y objetos del bucket `afip-certs`; asignaciones de rol activas por rol. Guardar la salida en `evidence/`
+- [ ] 0.3 Elegir el número de migración mirando `main`, los PRs abiertos y las ramas en curso
+
+## 1. Entrega A: base
+
+- [ ] 1.1 (RED) Gate `supabase/tests/test_fiscal_config_rol_guard.sql`, a partir de `evidence/sonda-roles.sql`. Con cada uno de los ocho roles como `authenticated`: `UPDATE` y upsert del perfil, alta y baja de punto de venta, predeterminado, cambio de `account_id` y de `fiscal_profile_id`. Esperado: dueño y administrador escriben; vendedor, cajero, depósito, compras y contable reciben `P0403`; el observador es rechazado; un administrador con el rol vencido recibe `P0403`. Guardar la corrida en rojo en `evidence/`
+- [ ] 1.2 (RED) En el mismo gate: una sesión privilegiada escribe aunque le queden los claims de un caso anterior; `authenticated` sin claims no escribe; una función `SECURITY DEFINER` invocada por un vendedor no escribe; `anon` no tiene ningún privilegio; `authenticated` no tiene `DELETE` ni `TRUNCATE` y un borrado directo se rechaza; eliminar una cuenta sigue borrando en cascada su perfil y sus puntos de venta; las funciones de disparador no tienen `EXECUTE` para `PUBLIC`, `anon` ni `authenticated`
+- [ ] 1.3 (RED) En el mismo gate, el rastro: alta del perfil, cambio de ambiente con valor anterior y nuevo, guardado idéntico sin fila nueva, baja de punto de venta, y la misma fila cuando el cambio entra sin pasar por la API
+- [ ] 1.4 Revisar las fixtures de los quince gates y los dos tests de integración que siembran estas tablas: ninguna puede hacerlo bajo `SET LOCAL ROLE authenticated` con un usuario que no sea dueño o administrador (design D3). Confirmar con PostgREST y con el backend locales que `current_setting('role', true)` vale `authenticated` en una escritura real
+- [ ] 1.5 Migración: control de escritura en `fiscal_profiles` (`BEFORE INSERT OR UPDATE`, sin `DELETE`: design D2) con `_account_assert_capability` y `account_id` inmutable. Comparar contra `OLD` sólo en `UPDATE`. `REVOKE` de la función y `COMMENT`
+- [ ] 1.6 Migración: reemplazar `trg_points_of_sale_guard_default` y `points_of_sale_guard_default_owner_admin` por el control de toda escritura en `points_of_sale`, con `account_id` y `fiscal_profile_id` inmutables
+- [ ] 1.7 Migración: `REVOKE ALL` a `anon` y `REVOKE DELETE, TRUNCATE, REFERENCES, TRIGGER` a `authenticated` en las dos tablas
+- [ ] 1.8 Migración: disparador de rastro `AFTER INSERT OR UPDATE` sobre las dos tablas (design D8)
+- [ ] 1.9 Migración: retirar las policies `afip_certs_select`, `afip_certs_insert` y `afip_certs_update`
+- [ ] 1.10 Script de rollback en `evidence/` y ensayo en el stack local
+- [ ] 1.11 `test_punto_venta_predeterminado.sql`: (i-a) e (i-b) esperan `P0403`; (i-c) se invierte (el vendedor ya no escribe ningún campo)
+- [ ] 1.12 `supabase db reset` limpio, gate nuevo en verde, los gates fiscales existentes y `test_function_acl_gate.sql` en verde. Cablear el gate nuevo en `KPI_Validation.yml` con `run_gate_strict.py`
+
+## 2. Entrega A: backend
+
+- [ ] 2.1 (RED) Tests de `upsert_fiscal_profile`, `create_point_of_sale` y `deactivate_point_of_sale`: 403 con `code = insufficient_role` para cada rol que no configura; éxito para dueño y administrador; un token que declara administrador cuando la base ya no lo tiene recibe 403
+- [ ] 2.2 Los tres servicios reciben la conexión y llaman `require_account_capability(conn, auth, CAN_CONFIGURE)`; el router agrega `Depends(get_db_conn)`
+- [ ] 2.3 (RED) Tests del retiro del certificado: las dos rutas no existen y `certificado_afip_path` en el cuerpo de `POST /fiscal/profile` no se guarda
+- [ ] 2.4 Quitar los dos endpoints, `create_cert_upload_url`, `set_cert_path`, `get_storage_service_client`, `CertUploadUrlRequest`, `CertUploadUrlOut`, `CertPathUpdate`, `_read_cert_from_storage` y el campo de entrada. Ajustar `test_c31_wsfe_homologacion_wiring.py`
+- [ ] 2.5 Test de integración contra Postgres real (`-m "integration and not arca"`): un vendedor y un administrador por HTTP sobre el perfil y los puntos de venta
+- [ ] 2.6 Suite del backend completa, con la cobertura por encima del umbral
+
+## 3. Entrega A: frontend
+
+- [ ] 3.1 (RED) Tests de `FiscalSettings`: como vendedor, campos deshabilitados, sin acciones y con el aviso; como administrador, todo editable; con los roles sin resolver, igual que hoy
+- [ ] 3.2 `FiscalSettings` y sus secciones leen `hasCapability(roles, CAN_CONFIGURE, rolesResolved)`. Aviso con los tokens del design system
+- [ ] 3.3 Quitar `SingleCertUpload` y `CertUploadSection`
+- [ ] 3.4 (RED y GREEN) Los avisos que enlazan a `/configuracion/fiscal` (`EmitInvoiceButton`, `EmitirComprobanteDialog`, `RiInvoiceDialog`, `ArcaObservations`, `sale-receipt-button`) le dicen a quien no configura que se lo pida al dueño o a un administrador
+- [ ] 3.5 Verificación visual como dueño y como vendedor, en desktop y mobile, tema claro y oscuro. Capturas en `evidence/`
+- [ ] 3.6 `pnpm vitest run` y `tsc` sin errores nuevos
+
+## 4. Entrega A: cierre
+
+- [ ] 4.1 PR con el análisis de las dos combinaciones de despliegue (design D12). CI en verde. Merge
+- [ ] 4.2 Verificar el deploy de Render y, en producción, la versión de la migración, los disparadores, los privilegios de las dos tablas y la ausencia de policies del bucket
+- [ ] 4.3 Sumar a `docs/pendientes-manuales-po.md` la prueba real con un segundo usuario Vendedor: ve la pestaña en sólo lectura, no puede guardar, el dueño sí
+- [ ] 4.4 `knowledge-base/03_actores_y_roles.md` (quién configura lo fiscal) y `CHANGES.md`
+
+## 5. Entrega B: base
+
+- [ ] 5.1 Precondición: `20261099000001` está en producción. Tomar el `pg_get_functiondef` vivo de `rpc_emit_pending_cae` (md5 sin CR) y guardarlo en `evidence/` como cuerpo de partida y de rollback
+- [ ] 5.2 (RED) Gate de emisión por rol: dueño, administrador, vendedor y cajero emiten; depósito, compras y contable reciben `P0403` y la secuencia no avanza; el observador recibe `P0401`. Lo mismo llamando `rpc_emit_sale_invoice`. Una confirmación del POS con comprobante hecha por compras se rechaza completa. La emisión de suscripción no cambia
+- [ ] 5.3 (RED) En el mismo gate: `rpc_next_document_number` llamada como `authenticated` se rechaza por falta de privilegio, y la emisión sigue reservando su número
+- [ ] 5.4 Migración: `rpc_emit_pending_cae` desde el cuerpo vivo. Cambian sólo el bloque del guard, su comentario y su mensaje. Preflight por md5, `REVOKE` y `GRANT` repetidos, `COMMENT` conservado
+- [ ] 5.5 Migración: `REVOKE EXECUTE` de `rpc_next_document_number` a `PUBLIC`, `anon` y `authenticated`
+- [ ] 5.6 `KPI_Validation.yml`: rebasar el paso de idempotencia y sumar el gate. `test_function_acl_gate.sql` en verde
+- [ ] 5.7 Buscar gates y tests que emitan con un rol fuera de `CAN_INVOICE` y ajustarlos
+
+## 6. Entrega B: backend y frontend
+
+- [ ] 6.1 (RED) Test que lee el `ARRAY[...]` de la migración, `CAN_INVOICE` de `backend/core/rbac.py` y `CAN_INVOICE` de `frontend/lib/rbac-capabilities.ts`, y falla si divergen
+- [ ] 6.2 (RED) Tests de `emit_invoice`, `get_invoice_preview`, `promote_to_order` y `emit_pending_cae`: 403 con `code = insufficient_role` para depósito, compras, contable y observador; éxito para los cuatro roles que emiten
+- [ ] 6.3 `CAN_INVOICE` en `backend/core/rbac.py` y `require_account_capability` en los cuatro servicios
+- [ ] 6.4 (RED y GREEN) `CAN_INVOICE` en `frontend/lib/rbac-capabilities.ts`. `EmitInvoiceButton` y el botón «Facturar» de `sale-operations-list` se ofrecen sólo con esa capacidad
+- [ ] 6.5 Test de integración contra Postgres real: un cajero factura y un usuario de depósito recibe 403
+- [ ] 6.6 Verificación visual de `/ventas`, `/ventas/ordenes` y el panel «Venta registrada» como vendedor y como depósito, en desktop y mobile, tema claro y oscuro
+- [ ] 6.7 Suites de backend y frontend completas
+
+## 7. Entrega B: cierre
+
+- [ ] 7.1 PR, CI en verde, merge
+- [ ] 7.2 Verificar en producción el cuerpo vivo de `rpc_emit_pending_cae`, su ACL y la de `rpc_next_document_number`. Emitir una Factura C de prueba con la cuenta de homologación
+- [ ] 7.3 `knowledge-base/03_actores_y_roles.md` (quién emite), `CHANGES.md` y el paso de humo del PO (un vendedor factura)
+
+## 8. Entrega C1: la función
+
+- [ ] 8.1 Precondición: OQ-4 aceptada y Entrega A verificada en producción
+- [ ] 8.2 (RED) Gate que **ejecuta** `rpc_upsert_fiscal_profile` con cada rol: dueño y administrador guardan; los demás reciben `P0403` o `P0401`. Casos: alta sin CUIT, guardado parcial que conserva el ambiente, `null` en campo obligatorio, clave fuera de la lista, CUIT inválido, fecha de confirmación de la modalidad puesta por el servidor, cuenta activa distinta de la del perfil que se quiere tocar
+- [ ] 8.3 Migración: la función (design D11), con su helper de validación de CUIT, `REVOKE` a `PUBLIC` y `anon`, `GRANT` a `authenticated` y `COMMENT`. Todavía no la llama nadie
+- [ ] 8.4 Test que compara con los mismos casos la validación de CUIT de la interfaz, del backend y de la base
+- [ ] 8.5 Gate cableado en `KPI_Validation.yml`. PR, CI en verde, merge. Verificar en producción la función y su ACL
+
+## 9. Entrega C2: backend
+
+- [ ] 9.1 Precondición: C1 verificada en producción. Anotar la evidencia en la descripción del PR
+- [ ] 9.2 (RED) Tests del repository y del service: el guardado llama a la función con sólo las claves enviadas; `cuit` e `iva_condition` son opcionales cuando el perfil existe; un CUIT inválido responde 422; un cuerpo sin ambiente no lo cambia
+- [ ] 9.3 `FiscalProfileRepository.upsert` llama a la función. Schema con `cuit` e `iva_condition` opcionales y validador de CUIT con `is_valid_cuit`
+- [ ] 9.4 Test de integración contra Postgres real: guardado completo, guardado parcial y rechazo por rol
+- [ ] 9.5 PR sólo de backend, CI en verde, merge. Verificar el deploy de Render y guardar un perfil de la cuenta de homologación
+
+## 10. Entrega C3: retiro de la escritura directa
+
+- [ ] 10.1 Precondición: C2 desplegada y verificada. Anotar el deploy y la prueba en la descripción del PR
+- [ ] 10.2 (RED) Gate: `INSERT` y `UPDATE` directos sobre `fiscal_profiles` como `authenticated` se rechazan por falta de privilegio, también para el dueño; la función sigue guardando; la tabla no tiene policies de escritura
+- [ ] 10.3 Migración: `REVOKE INSERT, UPDATE` a `authenticated` y `DROP POLICY` de `fiscal_profiles_writer_insert` y `fiscal_profiles_writer_update`
+- [ ] 10.4 `test_is_account_writer_pivot.sql`: el conteo baja dos policies y una tabla, con la explicación en su cabecera
+- [ ] 10.5 PR sólo de migración, CI en verde, merge. Verificar en producción privilegios y policies, y guardar un perfil desde la pantalla
+
+## 11. Entrega C4: guardado parcial en la pantalla
+
+- [ ] 11.1 Precondición: C2 en producción
+- [ ] 11.2 (RED) Tests: cada sección de `FiscalSettings` envía sólo los campos que edita; guardar los datos para imprimir con una copia vieja del perfil no envía ambiente, CUIT ni condición
+- [ ] 11.3 `FiscalProfileForm`, `IssuerPrintDataSection`, `DelegationSection` e `IvaFacturaASection` dejan de reenviar lo que no editan. Tipos de `use-fiscal-profile.ts`
+- [ ] 11.4 Verificación visual y suites. PR, CI en verde, merge
+
+## 12. Cierre del change
+
+- [ ] 12.1 `CLAUDE.md`: regla dura «`is_account_writer` separa escritura de lectura; nunca es el guard de una acción reservada a dueño y administrador», y `python scripts/ci/check_docs_sync.py --fix`
+- [ ] 12.2 `CHANGES.md`: estado final y los candidatos `config-catalogos-rol-en-la-base`, el guard de rol del POS y la titularidad del CUIT
+- [ ] 12.3 Humo real del PO registrado en `docs/pendientes-manuales-po.md`
+- [ ] 12.4 `openspec validate --specs --strict` y `/opsx:archive`
