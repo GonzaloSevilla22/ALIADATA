@@ -1,0 +1,7 @@
+# Qué manda upsert_fiscal_profile a la base (service y repository reales, conexión falsa).
+# 2026-12-31, rama main en 75b49877. No toca ninguna base.
+#
+sin ambiente en el payload               -> el service acepta; a la base va cuit='20-12345678-6' ambiente='homologacion'
+con ambiente=produccion                  -> el service acepta; a la base va cuit='20-12345678-6' ambiente='produccion'
+CUIT con dígito verificador inválido     -> el service acepta; a la base va cuit='20-12345678-0' ambiente='produccion'
+CUIT que no es un CUIT                   -> el service acepta; a la base va cuit='cualquier cosa' ambiente='produccion'

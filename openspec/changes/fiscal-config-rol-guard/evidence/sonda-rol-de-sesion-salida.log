@@ -1,0 +1,8 @@
+# Qué ve una función SECURITY DEFINER: usuario efectivo, rol de la sesión y usuario del token.
+# Stack local, 2026-12-31. Transacción revertida (la función de la sonda no queda creada).
+#
+postgres, sin claims            -> current_user=postgres | role GUC=none | uid=NULL
+postgres, con claims residuales -> current_user=postgres | role GUC=none | uid=<usuario del caso>
+authenticated (dentro DEFINER)  -> current_user=postgres | role GUC=authenticated | uid=<usuario del caso>
+tras RESET ROLE, claims siguen  -> current_user=postgres | role GUC=none | uid=<usuario del caso>
+service_role                    -> current_user=postgres | role GUC=service_role | uid=<usuario del caso>
