@@ -11,6 +11,12 @@ from backend.core.client_activity import (
 )
 from backend.repositories.base import BaseRepository
 
+# Columnas que un NULL explícito LIMPIA en la edición (el service sólo las manda si el caller las
+# nombró). El resto conserva el filtro histórico `v is not None`.
+CLEARABLE_CLIENT_FIELDS = (
+    "payment_terms_days", "fiscal_address", "tax_id", "iva_condition", "legal_name",
+)
+
 
 class ClientRepository(BaseRepository):
     """v3-soft-delete-policy: las lecturas excluyen filas borradas (RN-B1) y
@@ -91,16 +97,14 @@ class ClientRepository(BaseRepository):
         )
 
     async def update(self, client_id: str, account_id: str, data: dict) -> asyncpg.Record | None:
-        # cobranzas-vencimientos (D14): payment_terms_days es tri-estado — el
-        # service solo lo incluye cuando el caller lo informo explicitamente
-        # (model_fields_set), y un None explicito LIMPIA la columna (vuelve a
-        # heredar el default de la cuenta). El filtro v is not None historico
-        # se conserva para el resto de los campos (BE-1 de suppliers quedo
-        # como candidato para clients; no se cambia la semantica acA).
+        # cobranzas-vencimientos (D14) / receptor-cuit-padron-arca: las columnas
+        # tri-estado llegan sólo cuando el caller las informó (model_fields_set)
+        # y un None explícito las LIMPIA. El filtro `v is not None` histórico se
+        # conserva para el resto.
         fields = {
             k: v
             for k, v in data.items()
-            if v is not None or k in ("payment_terms_days", "fiscal_address")
+            if v is not None or k in CLEARABLE_CLIENT_FIELDS
         }
         if not fields:
             return await self.get_by_id(client_id, account_id)

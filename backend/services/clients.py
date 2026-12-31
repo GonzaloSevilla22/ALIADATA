@@ -3,7 +3,7 @@ from __future__ import annotations
 from fastapi import HTTPException
 
 from backend.core.guards import require_role
-from backend.repositories.client_repository import ClientRepository
+from backend.repositories.client_repository import CLEARABLE_CLIENT_FIELDS, ClientRepository
 from backend.repositories.plan_limits_repository import PlanLimitsRepository
 from backend.schemas.clients import ClientCreate, ClientUpdate
 
@@ -58,10 +58,11 @@ async def update_client(
     # caller lo informo (model_fields_set), incluido el None explicito para
     # limpiarlo (volver a heredar). Omitirlo en el PUT NUNCA lo borra: es el
     # bug exacto de metodos-pago-operaciones/edicion-preserva-contexto.
-    if "payment_terms_days" in payload.model_fields_set:
-        patch["payment_terms_days"] = payload.payment_terms_days
-    if "fiscal_address" in payload.model_fields_set:
-        patch["fiscal_address"] = payload.fiscal_address
+    # receptor-cuit-padron-arca (D14): los datos fiscales siguen el mismo criterio — vaciar el CUIT
+    # tiene que tener efecto (es una de las salidas del freno por CUIT observado).
+    for field in CLEARABLE_CLIENT_FIELDS:
+        if field in payload.model_fields_set:
+            patch[field] = getattr(payload, field)
     record = await repo.update(client_id, account_id, patch)
     if record is None:
         raise HTTPException(status_code=404, detail="Cliente no encontrado")
