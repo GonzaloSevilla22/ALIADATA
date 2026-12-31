@@ -13,6 +13,7 @@
  *   conversion → el panel «Venta registrada» de presupuesto → venta y remito → venta;
  *   observado → vista previa frenada por el CUIT (receptor-cuit-padron-arca);
  *   c-observado → emisor monotributista: «Facturar» se rechaza por el CUIT.
+ *     `&freno=c` hace lo mismo en ventas, ordenes y conversion.
  * `window.fetch` hacia el backend y Supabase se intercepta.
  *
  * fiscal-config-rol-guard: `&rol=seller|owner|…` fija el rol de cuenta que ve
@@ -119,6 +120,8 @@ const CUIT_BLOCK = "ARCA avisó que el CUIT de este cliente no existe."
 function installFetchIntercept(caso: string) {
   const original = window.fetch.bind(window)
   let confirmed = false
+  const isFacturaC =
+    caso === "c-observado" || new URLSearchParams(window.location.search).get("freno") === "c"
   window.fetch = async (input: RequestInfo | URL, init?: RequestInit) => {
     const url = typeof input === "string" ? input : input instanceof URL ? input.toString() : input.url
     if (url.includes("/rest/v1/")) return json([])
@@ -129,7 +132,7 @@ function installFetchIntercept(caso: string) {
     if (url.endsWith("/fiscal/profile")) {
       return json({
         id: "fp-h", account_id: "acc-h", cuit: "30000000007",
-        iva_condition: caso === "c-observado" ? "monotributista" : "responsable_inscripto",
+        iva_condition: isFacturaC ? "monotributista" : "responsable_inscripto",
         iibb_condition: null, certificado_afip_path: null, ambiente: "homologacion", created_at: STAMP,
         delegacion_autorizada: true, platform_representante_cuit: null, iva_rate_default: "21.00",
         factura_a_modalidad: caso === "config" ? "sin_leyenda" : null,
@@ -154,7 +157,7 @@ function installFetchIntercept(caso: string) {
       confirmed = true
       return new Response(null, { status: 204 })
     }
-    if (method === "POST" && url.endsWith("/emit-invoice") && caso === "c-observado") {
+    if (method === "POST" && url.endsWith("/emit-invoice") && isFacturaC) {
       return json({ status: 409, code: "client_cuit_observed", detail: `Conflicto: client_cuit_observed: ${CUIT_BLOCK}` }, 409)
     }
     if (method === "POST" && url.includes("/promote-to-order")) {
@@ -206,7 +209,7 @@ function Case({ caso }: { caso: string }) {
   if (caso === "conversion") {
     return (
       <div className="max-w-md rounded-lg border border-border bg-card p-4">
-        <SaleCheckoutSuccess salesOrderId="so-h" total={1210} onClose={() => {}} />
+        <SaleCheckoutSuccess salesOrderId="so-h" total={1210} clientId={CLIENT.id} onClose={() => {}} />
       </div>
     )
   }
