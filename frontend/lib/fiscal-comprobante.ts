@@ -135,35 +135,76 @@ export function hasPrintableInvoice(fiscal?: SaleFiscalState | null): fiscal is 
 /** La habilitación del emisor está pendiente: la A emitida se anula y no salen más. */
 export const ARCA_HABILITATION_PENDING_CODE = 10234
 
-const ARCA_OBSERVATION_TEXTS: Record<number, string> = {
-  [ARCA_HABILITATION_PENDING_CODE]:
-    "ARCA autorizó esta Factura A pero indica que tu habilitación de comprobantes está pendiente: " +
-    "hay que anularla con una nota de crédito desde ARCA.",
-  10217: "ARCA informa que el receptor es monotributista: la factura impresa incluye la leyenda sobre el crédito fiscal.",
-  10063: "ARCA avisa que el receptor de una Factura A tiene que estar activo en IVA o en el monotributo. Revisá sus datos.",
-  10188: "ARCA avisa que a esta operación le correspondía una Factura de Crédito Electrónica MiPyME.",
+/** El CUIT del receptor no existe para ARCA: autoriza igual, pero hay que anular. */
+export const ARCA_RECEPTOR_NOT_FOUND_CODE = 10238
+
+/** La app todavía no emite notas de crédito (candidato `nc-real-emision`). */
+const HOW_TO_CANCEL =
+  "Hay que anularla con una nota de crédito: por ahora se hace desde ARCA, en «Comprobantes en línea»."
+
+/** Qué puede hacer el usuario desde la propia alerta. */
+export type FiscalNoticeAction = "fiscal_settings" | "edit_client"
+
+interface ArcaObservationRule {
+  text: string
+  /** `alert`: obliga a anular; `warning`: informa. */
+  severity: "alert" | "warning"
+  action?: FiscalNoticeAction
 }
 
-export interface FiscalNotice {
+/** Un código de ARCA con texto propio es una fila de esta tabla. */
+const ARCA_OBSERVATION_RULES: Record<number, ArcaObservationRule> = {
+  [ARCA_HABILITATION_PENDING_CODE]: {
+    severity: "alert",
+    action: "fiscal_settings",
+    text:
+      "ARCA autorizó esta Factura A, pero indica que tu habilitación de comprobantes está pendiente. " +
+      HOW_TO_CANCEL,
+  },
+  [ARCA_RECEPTOR_NOT_FOUND_CODE]: {
+    severity: "alert",
+    action: "edit_client",
+    text:
+      "ARCA autorizó esta factura, pero avisa que el CUIT del cliente no existe en sus registros. " +
+      `${HOW_TO_CANCEL} Corregí el CUIT del cliente antes de volver a facturarle.`,
+  },
+  10217: {
+    severity: "warning",
+    text: "ARCA informa que el receptor es monotributista: la factura impresa incluye la leyenda sobre el crédito fiscal.",
+  },
+  10063: {
+    severity: "warning",
+    text: "ARCA avisa que el receptor de una Factura A tiene que estar activo en IVA o en el monotributo. Revisá sus datos.",
+  },
+  10188: {
+    severity: "warning",
+    text: "ARCA avisa que a esta operación le correspondía una Factura de Crédito Electrónica MiPyME.",
+  },
+}
+
+export interface FiscalNotice extends ArcaObservationRule {
   code: number
-  severity: "alert" | "warning"
-  text: string
 }
 
 /**
- * Los textos a mostrar, con la alerta primero. Sólo en Factura A y B: en una C
- * no aparece nada nuevo, aunque ARCA haya observado algo.
+ * Los textos a mostrar, con las alertas primero. Los avisos salen sólo en
+ * Factura A y B; las alertas, en cualquier factura (también C): una orden de
+ * anular no se puede esconder. En notas de crédito no se muestra nada.
  */
 export function fiscalNotices(
   comprobanteType: string | null | undefined,
   observations: readonly ArcaObservation[] | null | undefined,
 ): FiscalNotice[] {
-  if (comprobanteType !== "factura_a" && comprobanteType !== "factura_b") return []
+  const letter = comprobanteLetter(comprobanteType)
+  if (!letter) return []
   return (observations ?? [])
     .map(({ code, message }): FiscalNotice => ({
       code,
-      severity: code === ARCA_HABILITATION_PENDING_CODE ? "alert" : "warning",
-      text: ARCA_OBSERVATION_TEXTS[code] ?? `ARCA observó (código ${code}): ${message}`,
+      ...(ARCA_OBSERVATION_RULES[code] ?? {
+        severity: "warning",
+        text: `ARCA observó (código ${code}): ${message}`,
+      }),
     }))
+    .filter((notice) => notice.severity === "alert" || letter !== "C")
     .sort((a, b) => Number(b.severity === "alert") - Number(a.severity === "alert"))
 }

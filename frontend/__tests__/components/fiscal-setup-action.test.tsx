@@ -16,6 +16,9 @@ vi.mock("@/hooks/useOrgRole", () => ({
   useOrgRole: () => ({ roles: state.roles, rolesResolved: state.rolesResolved }),
 }))
 
+// El diálogo de cliente arrastra `python-client`, que aborta al importarse sin backend.
+vi.mock("@/components/fiscal/ClientFixDialog", () => ({ ClientFixDialog: () => null }))
+
 import { ASK_OWNER_FISCAL_SETUP, FiscalSetupAction } from "@/components/fiscal/FiscalSetupAction"
 import { ArcaObservations } from "@/components/fiscal/ArcaObservations"
 import { EmitirComprobanteDialog } from "@/components/fiscal/EmitirComprobanteDialog"

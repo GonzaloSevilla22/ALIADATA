@@ -17,6 +17,8 @@ import type { Purchase, Sale } from "@/lib/types"
 import type { PaginationMeta } from "@/lib/pagination-utils"
 
 // edicion-operaciones-con-dinero (tanda C): el detalle expandido monta el historial de cambios, que consulta por react-query + python-client.
+// La alerta 10238 importa el formulario de cliente, que arrastra el cliente del backend.
+vi.mock("@/components/fiscal/ClientFixDialog", () => ({ ClientFixDialog: () => null }))
 vi.mock("@/hooks/data/use-operation-edit", () => ({
   useOperationEditHistory: () => ({ data: [], isLoading: false, isError: false, refetch: vi.fn() }),
 }))

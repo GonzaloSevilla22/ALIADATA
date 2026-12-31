@@ -171,6 +171,7 @@ function ConvertQuoteDialogBody({ quote, open, onOpenChange }: ConvertQuoteDialo
         <SaleCheckoutSuccess
           salesOrderId={result.sales_order_id}
           total={Number(result.total)}
+          clientId={quote.client_id}
           replayed={result.replayed}
           onClose={close}
         />

@@ -32,9 +32,11 @@ interface FiscalInvoiceSummaryProps {
   fiscal: SaleFiscalState
   /** Cuando Realtime trae un estado nuevo (p. ej. se autorizó): el contenedor refresca. */
   onStatusChange?: (status: FiscalDocumentStatus) => void
+  /** Cliente de la venta: la alerta de ARCA permite corregirlo. */
+  clientId?: string | null
 }
 
-export function FiscalInvoiceSummary({ fiscal, onStatusChange }: FiscalInvoiceSummaryProps) {
+export function FiscalInvoiceSummary({ fiscal, onStatusChange, clientId }: FiscalInvoiceSummaryProps) {
   const [copied, setCopied] = useState(false)
   // Lo que llega en vivo manda sobre la lectura, sólo para el mismo comprobante.
   const [live, setLive] = useState<{ documentId: string; observations: ArcaObservation[] } | null>(null)
@@ -93,7 +95,7 @@ export function FiscalInvoiceSummary({ fiscal, onStatusChange }: FiscalInvoiceSu
           </a>
         </span>
       )}
-      <ArcaObservations comprobanteType={fiscal.comprobanteType} observations={observations} />
+      <ArcaObservations comprobanteType={fiscal.comprobanteType} observations={observations} clientId={clientId} />
     </span>
   )
 }

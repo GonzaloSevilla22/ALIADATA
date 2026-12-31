@@ -86,6 +86,8 @@ interface EmitInvoiceButtonProps {
    * "Facturar" re-prepara la venta (re-sincroniza una orden desactualizada).
    */
   onEmitFailed?: () => void
+  /** Cliente de la venta: la alerta de ARCA permite corregirlo. */
+  clientId?: string | null
 }
 
 // ── Component ─────────────────────────────────────────────────────────────────
@@ -98,6 +100,7 @@ export function EmitInvoiceButton({
   className,
   label = "Facturar",
   onEmitFailed,
+  clientId,
 }: EmitInvoiceButtonProps) {
   // Estado local del documento fiscal (se actualiza al emitir)
   const [fiscalDocumentId, setFiscalDocumentId] = useState<string | null>(
@@ -136,7 +139,7 @@ export function EmitInvoiceButton({
           verbose
           onArcaObservations={setObservations}
         />
-        <ArcaObservations comprobanteType={comprobanteType} observations={observations} />
+        <ArcaObservations comprobanteType={comprobanteType} observations={observations} clientId={clientId} />
       </span>
     )
   }
