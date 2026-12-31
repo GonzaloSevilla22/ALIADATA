@@ -169,40 +169,47 @@ Cuando el PR esté mergeado y desplegado:
 
 Sin esto, una cuenta en `homologacion` no puede pedir CAE desde la app: el comprobante queda pendiente y su error dice qué variables faltan. No me pases ningún valor por chat.
 
-- [ ] En Render, en el servicio del backend → **Environment**, agregá tres variables con el certificado, la clave y el CUIT del representante de **homologación** (el que se generó en WSASS), en el mismo formato que las de producción (el PEM completo, con sus líneas `BEGIN` y `END`): `AFIP_PLATFORM_CERT_HOMO`, `AFIP_PLATFORM_KEY_HOMO`, `AFIP_PLATFORM_CUIT_HOMO`.
-- [ ] **No toques** `AFIP_PLATFORM_CERT`, `AFIP_PLATFORM_KEY` ni `AFIP_PLATFORM_CUIT`: son las de producción y siguen facturando.
-- [ ] Guardá con **redeploy** y esperá a que el deploy termine en verde.
-- [ ] Comprobación: con la cuenta de prueba en `homologacion`, abrí **Configuración → Fiscal**. **Qué esperar**: el CUIT del representante que muestra es el de homologación. Si no aparece ninguno, falta `AFIP_PLATFORM_CUIT_HOMO`.
+- [x] En Render, en el servicio del backend → **Environment**, agregá tres variables con el certificado, la clave y el CUIT del representante de **homologación** (el que se generó en WSASS), en el mismo formato que las de producción (el PEM completo, con sus líneas `BEGIN` y `END`): `AFIP_PLATFORM_CERT_HOMO`, `AFIP_PLATFORM_KEY_HOMO`, `AFIP_PLATFORM_CUIT_HOMO`. Hecho 2026-12-31.
+- [x] **No toques** `AFIP_PLATFORM_CERT`, `AFIP_PLATFORM_KEY` ni `AFIP_PLATFORM_CUIT`: son las de producción y siguen facturando. Hecho 2026-12-31.
+- [x] Guardá con **redeploy** y esperá a que el deploy termine en verde. Hecho 2026-12-31.
+- [x] Comprobación: con la cuenta de prueba en `homologacion`, abrí **Configuración → Fiscal**. **Qué esperar**: el CUIT del representante que muestra es el de homologación. Si no aparece ninguno, falta `AFIP_PLATFORM_CUIT_HOMO`. Comprobado 2026-12-31 con las emisiones.
 - Cada comprobante sale por el ambiente en el que se emitió, aunque después cambies el del perfil (desde la migración `20261099000001`).
-- [ ] La prueba completa es la primera emisión de homologación (grupo 10 de las tareas, abajo): tiene que terminar con CAE. Si queda pendiente con un aviso de variables sin configurar, falta alguna de las tres.
+- [x] La prueba completa es la primera emisión de homologación (grupo 10 de las tareas, abajo): tiene que terminar con CAE. Si queda pendiente con un aviso de variables sin configurar, falta alguna de las tres. Hecho 2026-12-31: terminó con CAE.
 
 ### 15.b Prueba en homologación desde la app (antes de abrir producción)
+
+**Lo que te queda de esta prueba:**
+
+- [ ] Leé con el teléfono el código QR de una de las facturas de prueba. **Qué esperar**: se lee y abre una dirección de ARCA. Como la factura es de prueba, ARCA puede decir que no la encuentra, y está bien.
+- [ ] Abrí el PDF de la **Factura B con DNI** (la B número 4). **Qué esperar**: abre, muestra el DNI del cliente, dice «(HOMOLOGACION)» y tiene la marca de prueba.
+- [ ] Opcional: cargá en el cliente de prueba el CUIT de un Responsable Inscripto real y avisame para repetir esa factura.
+- [ ] Traé las respuestas de la primera cuenta Responsable Inscripto y las del contador.
 
 Hacelo cuando las pantallas de Factura A y B estén desplegadas. Todo es de prueba: no sale ningún comprobante con validez fiscal.
 
 **La cuenta de prueba** (una sola vez):
 
-- [ ] En la app, con una cuenta **distinta de tu negocio y de la de la primera cuenta Responsable Inscripto**, abrí **Configuración → Fiscal** y cargá: condición «Responsable Inscripto», ambiente **Homologación**, el CUIT de la plataforma y un punto de venta que ninguna otra cuenta con ese CUIT tenga activo.
-- [ ] En la sección **«IVA y Factura A»**: dejá la alícuota en 21 % y en «Factura A habilitada por ARCA» elegí **Sin leyenda**.
+- [x] En la app, con una cuenta **distinta de tu negocio y de la de la primera cuenta Responsable Inscripto**, abrí **Configuración → Fiscal** y cargá: condición «Responsable Inscripto», ambiente **Homologación**, el CUIT de la plataforma y un punto de venta que ninguna otra cuenta con ese CUIT tenga activo. Hecho 2026-12-31.
+- [x] En la sección **«IVA y Factura A»**: dejá la alícuota en 21 % y en «Factura A habilitada por ARCA» elegí **Sin leyenda**. Hecho 2026-12-31.
 
 **Tres clientes** (en Clientes, con «Datos fiscales»):
 
-- [ ] Un **Responsable Inscripto** con CUIT real y activo (ARCA lo controla: uno inventado no sirve), razón social y **domicilio fiscal**.
-- [ ] Un **monotributista** con CUIT real y activo, razón social y domicilio fiscal.
-- [ ] Un **consumidor final** con DNI.
+- [x] Un **Responsable Inscripto** con razón social y **domicilio fiscal**. Hecho 2026-12-31 con un CUIT inventado: ARCA autoriza la factura igual y avisa que ese CUIT no existe (observación 10238).
+- [x] Un **monotributista** con CUIT real y activo, razón social y domicilio fiscal. Hecho 2026-12-31.
+- [x] Un **consumidor final** con DNI. Hecho 2026-12-31.
 
 **Las cinco emisiones.** En cada una: cargá la venta, tocá **«Facturar»**, mirá la vista previa y confirmá.
 
-- [ ] 1. **Factura B a consumidor final**: venta sin cliente.
-- [ ] 2. **Factura B con DNI**: venta al consumidor final con DNI.
-- [ ] 3. **Factura A a Responsable Inscripto**.
-- [ ] 4. **Factura A a monotributista**: el PDF tiene que traer la leyenda sobre el crédito fiscal.
-- [ ] 5. **Una con dos alícuotas**: dos productos, uno con «Alícuota de IVA» 10,5 % y otro 21 %.
+- [x] 1. **Factura B a consumidor final**: venta sin cliente. Hecho 2026-12-31.
+- [x] 2. **Factura B con DNI**: venta al consumidor final con DNI. Hecho 2026-12-31.
+- [x] 3. **Factura A a Responsable Inscripto**. Hecho 2026-12-31.
+- [x] 4. **Factura A a monotributista**: el PDF tiene que traer la leyenda sobre el crédito fiscal. Hecho 2026-12-31.
+- [x] 5. **Una con dos alícuotas**: dos productos, uno con «Alícuota de IVA» 10,5 % y otro 21 %. Hecho 2026-12-31.
 
 **Qué esperar en cada una:** pasa de «En trámite» a «Autorizado por AFIP» con su CAE; el PDF abre, dice «(HOMOLOGACION)» y la marca de prueba; el QR se puede leer; el total es exactamente lo cobrado.
 
-- [ ] Si en el comprobante aparece una **alerta o un aviso de ARCA**, sacale captura y mandámela (sin datos de terceros). Si la alerta dice que tu habilitación está pendiente, no sigas con las Facturas A.
-- [ ] Si ARCA rechaza porque el emisor no es Responsable Inscripto, pará y avisame: hay que decidir cómo probar (proposal, punto 4).
+- [x] Avisos de ARCA: la factura al monotributista trajo el aviso de la leyenda y la del Responsable Inscripto inventado, la alerta de CUIT inexistente. Ninguna habla de habilitación pendiente. Anotado 2026-12-31.
+- [x] ARCA no rechazó al emisor. 2026-12-31.
 
 ### 15.c Primera emisión real (recién después de que se abra producción)
 
