@@ -1,0 +1,238 @@
+Sonda de sólo lectura contra WSFE de ARCA (tareas 10.2 y 10.4)
+Fecha y hora (UTC): 2026-12-31 21:05:39
+Ambiente: homologacion
+CUIT del emisor: coincide con el esperado
+Ticket de acceso: ingreso nuevo
+
+== Catálogos del código entre sí ==
+  [OK]           CASE de _fiscal_sale_invoice_plan: igual al literal de producción
+  [OK]           cuerpo de _fiscal_sale_invoice_plan: md5 igual al de producción
+  [OK]           par (id, alícuota) de _fiscal_iva_breakdown_error: igual al CASE
+  [OK]           CHECK de iva_rate: mismas alícuotas que el CASE
+  [OK]           CHECK de iva_rate_default: mismas alícuotas que el CASE
+  [OK]           IVA_RATES (backend/schemas/common.py): mismas alícuotas que el CASE
+  [OK]           IVA_RATE_OPTIONS (frontend/lib/iva.ts): subconjunto del CASE (la pantalla no ofrece todas)
+
+== FEParamGetTiposIva (tarea 10.2) ==
+  Catálogo de ARCA TiposIva:
+    id 3 | 0% | desde 2009-02-20 hasta sin fin
+    id 4 | 10.5% | desde 2009-02-20 hasta sin fin
+    id 5 | 21% | desde 2009-02-20 hasta sin fin
+    id 6 | 27% | desde 2009-02-20 hasta sin fin
+    id 8 | 5% | desde 2014-10-20 hasta sin fin
+    id 9 | 2.5% | desde 2014-10-20 hasta sin fin
+  [OK]           TiposIva 2.5% → id 9: «2.5%», vigente
+  [OK]           TiposIva 5% → id 8: «5%», vigente
+  [OK]           TiposIva 10.5% → id 4: «10.5%», vigente
+  [OK]           TiposIva 21% → id 5: «21%», vigente
+  [OK]           TiposIva 27% → id 6: «27%», vigente
+  Ids de ARCA que el código no usa: 3 (0%)
+
+== FEParamGetCondicionIvaReceptor (tarea 10.2) ==
+  Catálogo de ARCA CondicionIvaReceptor (id | descripción | Cmp_Clase | consultas):
+    id 1 | IVA Responsable Inscripto | A, A/ALEY/C, C | A, C
+    id 4 | IVA Sujeto Exento | B, B/C, C | B, C
+    id 5 | Consumidor Final | B, C, C/49 | B, C
+    id 6 | Responsable Monotributo | A, A/ALEY/C, C | A, C
+    id 7 | Sujeto No Categorizado | B, B/C, C | B, C
+    id 8 | Proveedor del Exterior | B, B/C, C | B, C
+    id 9 | Cliente del Exterior | B, B/C, C | B, C
+    id 10 | IVA Liberado – Ley N° 19.640 | B, B/C, C | B, C
+    id 13 | Monotributista Social | A, A/ALEY/C, C | A, C
+    id 15 | IVA No Alcanzado | B, B/C, C | B, C
+    id 16 | Monotributo Trabajador Independiente Promovido | A, A/ALEY/C, C | A, C
+  [OK]           CondicionIvaReceptor responsable_inscripto → id 1: «IVA Responsable Inscripto», admite la clase A
+  [OK]           CondicionIvaReceptor exento → id 4: «IVA Sujeto Exento», admite la clase B
+  [OK]           CondicionIvaReceptor consumidor_final → id 5: «Consumidor Final», admite la clase B
+  [OK]           CondicionIvaReceptor monotributista → id 6: «Responsable Monotributo», admite la clase A
+  Condiciones de ARCA que el código no contempla: 7 (Sujeto No Categorizado), 8 (Proveedor del Exterior), 9 (Cliente del Exterior), 10 (IVA Liberado – Ley N° 19.640), 13 (Monotributista Social), 15 (IVA No Alcanzado), 16 (Monotributo Trabajador Independiente Promovido)
+
+== FEParamGetTiposCbte ==
+  Catálogo de ARCA TiposCbte:
+    id 1 | Factura A | desde 2010-09-17 hasta sin fin
+    id 2 | Nota de Débito A | desde 2010-09-17 hasta sin fin
+    id 3 | Nota de Crédito A | desde 2010-09-17 hasta sin fin
+    id 6 | Factura B | desde 2010-09-17 hasta sin fin
+    id 7 | Nota de Débito B | desde 2010-09-17 hasta sin fin
+    id 8 | Nota de Crédito B | desde 2010-09-17 hasta sin fin
+    id 4 | Recibos A | desde 2010-09-17 hasta sin fin
+    id 5 | Notas de Venta al contado A | desde 2010-09-17 hasta sin fin
+    id 9 | Recibos B | desde 2010-09-17 hasta sin fin
+    id 10 | Notas de Venta al contado B | desde 2010-09-17 hasta sin fin
+    id 63 | Liquidacion A | desde 2010-09-17 hasta sin fin
+    id 64 | Liquidacion B | desde 2010-09-17 hasta sin fin
+    id 34 | Cbtes. A del Anexo I, Apartado A,inc.f),R.G.Nro. 1415 | desde 2010-09-17 hasta sin fin
+    id 35 | Cbtes. B del Anexo I,Apartado A,inc. f),R.G. Nro. 1415 | desde 2010-09-17 hasta sin fin
+    id 39 | Otros comprobantes A que cumplan con R.G.Nro. 1415 | desde 2010-09-17 hasta sin fin
+    id 40 | Otros comprobantes B que cumplan con R.G.Nro. 1415 | desde 2010-09-17 hasta sin fin
+    id 60 | Cta de Vta y Liquido prod. A | desde 2010-09-17 hasta sin fin
+    id 61 | Cta de Vta y Liquido prod. B | desde 2010-09-17 hasta sin fin
+    id 11 | Factura C | desde 2011-03-30 hasta sin fin
+    id 12 | Nota de Débito C | desde 2011-03-30 hasta sin fin
+    id 13 | Nota de Crédito C | desde 2011-03-30 hasta sin fin
+    id 15 | Recibo C | desde 2011-03-30 hasta sin fin
+    id 49 | Comprobante de Compra de Bienes Usados a Consumidor Final | desde 2013-04-01 hasta sin fin
+    id 51 | Factura A con Leyenda "Operación Sujeta a Retención" | desde 2015-05-22 hasta sin fin
+    id 52 | Nota de Débito A con Leyenda "Operación Sujeta a Retención" | desde 2015-05-22 hasta sin fin
+    id 53 | Nota de Crédito A con Leyenda "Operación Sujeta a Retención" | desde 2015-05-22 hasta sin fin
+    id 54 | Recibo A con Leyenda "Operación Sujeta a Retención" | desde 2015-05-22 hasta sin fin
+    id 201 | Factura de Crédito electrónica MiPyMEs (FCE) A | desde 2018-12-26 hasta sin fin
+    id 202 | Nota de Débito electrónica MiPyMEs (FCE) A | desde 2018-12-26 hasta sin fin
+    id 203 | Nota de Crédito electrónica MiPyMEs (FCE) A | desde 2018-12-26 hasta sin fin
+    id 206 | Factura de Crédito electrónica MiPyMEs (FCE) B | desde 2018-12-26 hasta sin fin
+    id 207 | Nota de Débito electrónica MiPyMEs (FCE) B | desde 2018-12-26 hasta sin fin
+    id 208 | Nota de Crédito electrónica MiPyMEs (FCE) B | desde 2018-12-26 hasta sin fin
+    id 211 | Factura de Crédito electrónica MiPyMEs (FCE) C | desde 2018-12-26 hasta sin fin
+    id 212 | Nota de Débito electrónica MiPyMEs (FCE) C | desde 2018-12-26 hasta sin fin
+    id 213 | Nota de Crédito electrónica MiPyMEs (FCE) C | desde 2018-12-26 hasta sin fin
+  [OK]           TiposCbte factura_a → 1: existe y está vigente
+  [OK]           TiposCbte factura_b → 6: existe y está vigente
+  [OK]           TiposCbte factura_c → 11: existe y está vigente
+  [OK]           TiposCbte nota_debito_a → 2: existe y está vigente
+  [OK]           TiposCbte nota_credito_a → 3: existe y está vigente
+  [OK]           TiposCbte nota_debito_b → 7: existe y está vigente
+  [OK]           TiposCbte nota_credito_b → 8: existe y está vigente
+
+== FEParamGetTiposDoc ==
+  Catálogo de ARCA TiposDoc:
+    id 80 | CUIT | desde 2008-07-25 hasta sin fin
+    id 86 | CUIL | desde 2008-07-25 hasta sin fin
+    id 87 | CDI | desde 2008-07-25 hasta sin fin
+    id 89 | LE | desde 2008-07-25 hasta sin fin
+    id 90 | LC | desde 2008-07-25 hasta sin fin
+    id 91 | CI Extranjera | desde 2008-07-25 hasta sin fin
+    id 92 | en trámite | desde 2008-07-25 hasta sin fin
+    id 93 | Acta Nacimiento | desde 2008-07-25 hasta sin fin
+    id 95 | CI Bs. As. RNP | desde 2008-07-25 hasta sin fin
+    id 96 | DNI | desde 2008-07-25 hasta sin fin
+    id 94 | Pasaporte | desde 2008-07-25 hasta sin fin
+    id 0 | CI Policía Federal | desde 2008-07-25 hasta sin fin
+    id 1 | CI Buenos Aires | desde 2008-07-25 hasta sin fin
+    id 2 | CI Catamarca | desde 2008-07-25 hasta sin fin
+    id 3 | CI Córdoba | desde 2008-07-25 hasta sin fin
+    id 4 | CI Corrientes | desde 2008-07-28 hasta sin fin
+    id 5 | CI Entre Ríos | desde 2008-07-28 hasta sin fin
+    id 6 | CI Jujuy | desde 2008-07-28 hasta sin fin
+    id 7 | CI Mendoza | desde 2008-07-28 hasta sin fin
+    id 8 | CI La Rioja | desde 2008-07-28 hasta sin fin
+    id 9 | CI Salta | desde 2008-07-28 hasta sin fin
+    id 10 | CI San Juan | desde 2008-07-28 hasta sin fin
+    id 11 | CI San Luis | desde 2008-07-28 hasta sin fin
+    id 12 | CI Santa Fe | desde 2008-07-28 hasta sin fin
+    id 13 | CI Santiago del Estero | desde 2008-07-28 hasta sin fin
+    id 14 | CI Tucumán | desde 2008-07-28 hasta sin fin
+    id 16 | CI Chaco | desde 2008-07-28 hasta sin fin
+    id 17 | CI Chubut | desde 2008-07-28 hasta sin fin
+    id 18 | CI Formosa | desde 2008-07-28 hasta sin fin
+    id 19 | CI Misiones | desde 2008-07-28 hasta sin fin
+    id 20 | CI Neuquén | desde 2008-07-28 hasta sin fin
+    id 21 | CI La Pampa | desde 2008-07-28 hasta sin fin
+    id 22 | CI Río Negro | desde 2008-07-28 hasta sin fin
+    id 23 | CI Santa Cruz | desde 2008-07-28 hasta sin fin
+    id 24 | CI Tierra del Fuego | desde 2008-07-28 hasta sin fin
+    id 99 | Doc. (Otro) | desde 2008-07-28 hasta sin fin
+  [OK]           TiposDoc 80: existe y está vigente
+  [OK]           TiposDoc 96: existe y está vigente
+  [OK]           TiposDoc 99: existe y está vigente
+
+== Comprobante B-0003: factura_b 1-3, fecha 2026-12-31, total 1210.00, neto 1000.00, IVA 210.00 ==
+  [OK]           CbteTipo: coincide (6)
+  [OK]           PtoVta: coincide (1)
+  [OK]           CbteDesde: coincide (3)
+  [OK]           CbteHasta: coincide (3)
+  [OK]           CbteFch: coincide (2026-12-31)
+  [OK]           Concepto: coincide (1)
+  [OK]           MonId: coincide (PES)
+  [OK]           MonCotiz: coincide (1.0)
+  [OK]           ImpTotal: coincide (1210.0)
+  [OK]           ImpNeto: coincide (1000.0)
+  [OK]           ImpIVA: coincide (210.0)
+  [OK]           ImpTotConc: coincide (0.0)
+  [OK]           ImpOpEx: coincide (0.0)
+  [OK]           ImpTrib: coincide (0.0)
+  [OK]           Iva: coincide [id 5 base 1000.00 importe 210.00]
+  [OK]           DocTipo: coincide (99)
+  [OK]           DocNro: coincide
+  [OK]           CondicionIVAReceptorId: coincide (5)
+  [OK]           Resultado: coincide (A)
+  [OK]           CodAutorizacion (CAE): coincide
+  [OK]           FchVto: coincide (2027-01-10)
+  [OK]           Observaciones: mismos códigos []
+  (informativo) EmisionTipo: CAE
+
+== Comprobante A-0001: factura_a 1-1, fecha 2026-12-31, total 1210.00, neto 1000.00, IVA 210.00 ==
+  [OK]           CbteTipo: coincide (1)
+  [OK]           PtoVta: coincide (1)
+  [OK]           CbteDesde: coincide (1)
+  [OK]           CbteHasta: coincide (1)
+  [OK]           CbteFch: coincide (2026-12-31)
+  [OK]           Concepto: coincide (1)
+  [OK]           MonId: coincide (PES)
+  [OK]           MonCotiz: coincide (1.0)
+  [OK]           ImpTotal: coincide (1210.0)
+  [OK]           ImpNeto: coincide (1000.0)
+  [OK]           ImpIVA: coincide (210.0)
+  [OK]           ImpTotConc: coincide (0.0)
+  [OK]           ImpOpEx: coincide (0.0)
+  [OK]           ImpTrib: coincide (0.0)
+  [OK]           Iva: coincide [id 5 base 1000.00 importe 210.00]
+  [OK]           DocTipo: coincide (80)
+  [OK]           DocNro: coincide
+  [OK]           CondicionIVAReceptorId: coincide (6)
+  [OK]           Resultado: coincide (A)
+  [OK]           CodAutorizacion (CAE): coincide
+  [OK]           FchVto: coincide (2027-01-10)
+  [OK]           Observaciones: mismos códigos [10217]
+  (informativo) EmisionTipo: CAE
+
+== Comprobante B-0004: factura_b 1-4, fecha 2026-12-31, total 1210.00, neto 1000.00, IVA 210.00 ==
+  [OK]           CbteTipo: coincide (6)
+  [OK]           PtoVta: coincide (1)
+  [OK]           CbteDesde: coincide (4)
+  [OK]           CbteHasta: coincide (4)
+  [OK]           CbteFch: coincide (2026-12-31)
+  [OK]           Concepto: coincide (1)
+  [OK]           MonId: coincide (PES)
+  [OK]           MonCotiz: coincide (1.0)
+  [OK]           ImpTotal: coincide (1210.0)
+  [OK]           ImpNeto: coincide (1000.0)
+  [OK]           ImpIVA: coincide (210.0)
+  [OK]           ImpTotConc: coincide (0.0)
+  [OK]           ImpOpEx: coincide (0.0)
+  [OK]           ImpTrib: coincide (0.0)
+  [OK]           Iva: coincide [id 5 base 1000.00 importe 210.00]
+  [OK]           DocTipo: coincide (96)
+  [OK]           DocNro: coincide
+  [OK]           CondicionIVAReceptorId: coincide (5)
+  [OK]           Resultado: coincide (A)
+  [OK]           CodAutorizacion (CAE): coincide
+  [OK]           FchVto: coincide (2027-01-10)
+  [OK]           Observaciones: mismos códigos []
+  (informativo) EmisionTipo: CAE
+
+== Comprobante A-0002: factura_a 1-2, fecha 2026-12-31, total 2315.00, neto 2000.00, IVA 315.00 ==
+  [OK]           CbteTipo: coincide (1)
+  [OK]           PtoVta: coincide (1)
+  [OK]           CbteDesde: coincide (2)
+  [OK]           CbteHasta: coincide (2)
+  [OK]           CbteFch: coincide (2026-12-31)
+  [OK]           Concepto: coincide (1)
+  [OK]           MonId: coincide (PES)
+  [OK]           MonCotiz: coincide (1.0)
+  [OK]           ImpTotal: coincide (2315.0)
+  [OK]           ImpNeto: coincide (2000.0)
+  [OK]           ImpIVA: coincide (315.0)
+  [OK]           ImpTotConc: coincide (0.0)
+  [OK]           ImpOpEx: coincide (0.0)
+  [OK]           ImpTrib: coincide (0.0)
+  [OK]           Iva: coincide [id 4 base 1000.00 importe 105.00; id 5 base 1000.00 importe 210.00]
+  [OK]           DocTipo: coincide (80)
+  [OK]           DocNro: coincide
+  [OK]           CondicionIVAReceptorId: coincide (1)
+  [OK]           Resultado: coincide (A)
+  [OK]           CodAutorizacion (CAE): coincide
+  [OK]           FchVto: coincide (2027-01-10)
+  [OK]           Observaciones: mismos códigos [10238]
+  (informativo) EmisionTipo: CAE
+
+RESUMEN: 114 coinciden, 0 difieren, 0 no comparados, 0 errores

@@ -1,0 +1,34 @@
+AUTOPRUEBA de la sonda (sin red ni certificado, datos inventados)
+  PASA   datos que coinciden: 48 coinciden, 0 difieren, 0 sin comparar
+  PASA   control negativo: importe total: detectado en ImpTotal
+  PASA   control negativo: importe neto: detectado en ImpNeto
+  PASA   control negativo: IVA: detectado en ImpIVA
+  PASA   control negativo: otros importes: detectado en ImpOpEx
+  PASA   control negativo: alícuota de más: detectado en Iva
+  PASA   control negativo: DocNro: detectado en DocNro
+  PASA   control negativo: DocTipo: detectado en DocTipo
+  PASA   control negativo: CAE: detectado en CodAutorizacion
+  PASA   control negativo: vencimiento del CAE: detectado en FchVto
+  PASA   control negativo: fecha: detectado en CbteFch
+  PASA   control negativo: número: detectado en CbteDesde
+  PASA   control negativo: punto de venta: detectado en PtoVta
+  PASA   control negativo: concepto: detectado en Concepto
+  PASA   control negativo: moneda: detectado en MonId
+  PASA   control negativo: resultado: detectado en Resultado
+  PASA   control negativo: condición enviada: detectado en CondicionIVAReceptorId
+  PASA   control negativo: observaciones: detectado en Observaciones
+  PASA   control negativo: id de alícuota mal mapeado: detectado en TiposIva 10.5
+  PASA   control negativo: alícuota dada de baja: detectado en TiposIva 21
+  PASA   control negativo: condición faltante en ARCA: detectado en CondicionIvaReceptor exento
+  PASA   control negativo: clase no admitida: detectado en CondicionIvaReceptor monotributista
+  PASA   campo ausente: CondicionIVAReceptorId y Observaciones ausentes quedan como no comparados
+  PASA   comprobante que ARCA no tiene: el 602 se informa como diferencia
+  PASA   salida sin datos sensibles: 89 líneas sin CUIT, DNI, CAE, hashes, sal ni token
+  PASA   saneado: CUIT *** / ***, DNI ***, CAE ***, token *** sign ***, importe 2315.00, fecha 2026-12-31
+  PASA   CASE de la migración: literal y md5 iguales a producción; sin CASE falla con error
+  PASA   hash con sal: sha256(sal ':' dígitos), con y sin guiones
+  PASA   validación de argumentos: 4 combinaciones inválidas rechazadas y 3 válidas aceptadas
+  PASA   ticket de acceso: un solo ingreso con la caché vigente; el TA ya emitido sale con código 3
+  PASA   corrida completa sin red: CUIT leído del certificado, firma del adaptador, un ingreso, salida 0
+  PASA   CUIT del emisor que no es el esperado: error de uso sin llamar a WSAA ni a WSFEv1
+Resumen: 32 pasan, 0 fallan

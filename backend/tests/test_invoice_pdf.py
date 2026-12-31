@@ -1424,6 +1424,15 @@ class TestVistaFacturaB:
 
         assert (payload["tipoCmp"], payload["tipoDocRec"], payload["nroDocRec"]) == (6, 99, 0)
 
+    def test_el_qr_a_consumidor_final_con_dni(self):
+        v = _view_b(receptor_doc_tipo=96, receptor_doc_nro="12345678",
+                    receptor_legal_name="Persona Inventada", receptor_iva_condition="consumidor_final",
+                    receptor_address="Pasaje Imaginario 9")
+
+        payload, _ = _qr_json(v.qr_url)
+
+        assert (payload["tipoCmp"], payload["tipoDocRec"], payload["nroDocRec"]) == (6, 96, 12345678)
+
 
 class TestLaFacturaCNoSumaCampos:
 
