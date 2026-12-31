@@ -331,8 +331,10 @@ async def process_pending_cae_cron(
     Anti-double-CAE: claim_pending garantiza que cada doc es procesado por exactamente
     un caller (fire-and-forget vs pg_cron no duplican la llamada a request_cae).
 
-    TODO: inyectar WSFEAdapter real por cuenta/ambiente cuando el cert AFIP esté
-    disponible (ARCA homologación). El stub es seguro — no llama a AFIP real.
+    El adapter es el del representante de la plataforma, uno para todo el tick,
+    con la caché del TA sobre la misma conexión de servicio
+    (`build_cae_adapter_from_settings`). Sin credencial de plataforma es el stub,
+    que no llama a ARCA.
     """
     # ── Auth: shared secret vía `require_relay_secret` (backend/core/guards.py,
     # mp-cuota-acreditacion-resiliente D5): la misma dependencia que el barrido
@@ -345,7 +347,9 @@ async def process_pending_cae_cron(
     doc_repo = FiscalDocumentRepository(conn)
 
     # v22: build desde settings (AFIP_PLATFORM_CERT/KEY/CUIT) — no per-account
-    platform_adapter = build_cae_adapter_from_settings()
+    # v31-wsaa-ticket-cache: con la conexión de servicio, que es la única que
+    # alcanza la tabla del TA; la comparte con el repository del relay.
+    platform_adapter = build_cae_adapter_from_settings(conn)
     summary = await svc.process_all_pending_documents(doc_repo, adapter=platform_adapter)
     logger.info("[process_pending_cae_cron] %s", summary)
     return summary

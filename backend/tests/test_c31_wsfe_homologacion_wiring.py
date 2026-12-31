@@ -257,10 +257,11 @@ class TestBuildCaeAdapterFactory:
         """
         from backend.services.fiscal.adapter_factory import build_cae_adapter
         from backend.services.fiscal.wsfe_adapter import WSFEAdapter
+        from backend.services.fiscal.ticket_cache_port import TicketCache
 
         mock_provider = MagicMock()
         mock_provider.is_configured.return_value = True
-        mock_cache = MagicMock()
+        mock_cache = MagicMock(spec=TicketCache)
 
         adapter = build_cae_adapter(platform_provider=mock_provider, ticket_cache=mock_cache)
 

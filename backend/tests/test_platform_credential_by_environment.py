@@ -19,7 +19,7 @@ from backend.services.fiscal import wsfe_adapter as wsfe_module
 from backend.services.fiscal.adapter_factory import build_cae_adapter
 from backend.services.fiscal.fiscal_document_port import CAERequest
 from backend.services.fiscal.platform_credential_provider import PlatformCredentialProvider
-from backend.services.fiscal.ticket_cache_port import TicketCache
+from backend.services.fiscal.ticket_cache_port import TicketCache, WsaaTicket
 from backend.services.fiscal.wsfe_adapter import WSFEAdapter
 from backend.services.fiscal.wsfe_stub_adapter import WSFEStubAdapter
 
@@ -64,13 +64,13 @@ def _request(ambiente: str, hook=None) -> CAERequest:
 
 class _MemoryCache(TicketCache):
     def __init__(self):
-        self.entries: dict[str, tuple] = {}
+        self.entries: dict[str, WsaaTicket] = {}
 
-    def get(self, key):
+    async def get(self, key):
         return self.entries.get(key)
 
-    def set(self, key, token, sign, expires_at):
-        self.entries[key] = (token, sign, expires_at)
+    async def set(self, key, ticket):
+        self.entries[key] = ticket
 
 
 # ── Provider ─────────────────────────────────────────────────────────────────
@@ -236,7 +236,7 @@ class TestAccessTicketByEnvironment:
     async def test_cached_production_ticket_is_not_used_without_homologation_set(self):
         cache = _MemoryCache()
         expires = datetime.datetime.now(datetime.timezone.utc) + datetime.timedelta(hours=12)
-        cache.set(f"{PROD_CUIT}:wsfe:produccion", "tok-prod", "s1", expires)
+        await cache.set(f"{PROD_CUIT}:wsfe:produccion", WsaaTicket("tok-prod", "s1", expires))
         adapter = WSFEAdapter(
             platform_provider=_provider(COMBINATIONS["solo_produccion"]), ticket_cache=cache,
         )

@@ -24,9 +24,15 @@ sin zeep. El ImportError solo se levanta si se llama al path real (_get_wsaa_tok
 
 Design refs: D3 (cert plataforma), D4 (port/adapter ACL), D5 (cache TA plataforma),
              D7 (retiro del cert per-account), OQ-3 (env vars Render).
+
+v31-wsaa-ticket-cache: el TA se reutiliza mientras dure (vigencia en
+`_get_wsaa_token`). La caché nunca cambia el resultado de un comprobante: ante
+600/601 con un TA guardado se renueva una sola vez y SÓLO en consultas, nunca en
+`FECAESolicitar`.
 """
 from __future__ import annotations
 
+import base64
 import datetime
 import logging
 from decimal import Decimal
@@ -42,7 +48,7 @@ from backend.services.fiscal.fiscal_document_port import (
     ReconcileResponse,
 )
 from backend.services.fiscal.platform_credential_provider import PlatformCredentialMissingError
-from backend.services.fiscal.ticket_cache_port import TicketCache
+from backend.services.fiscal.ticket_cache_port import TicketCache, WsaaTicket
 
 if TYPE_CHECKING:
     from backend.services.fiscal.platform_credential_provider import PlatformCredentialProvider
@@ -92,7 +98,27 @@ _SOAP_OPERATION_TIMEOUT_SECONDS = 45
 # bajo los 300s del lease (test_presupuesto_total_peor_caso_queda_bajo_el_lease
 # lo fija como regresión: cualquier cambio futuro a estas dos constantes que
 # rompa el presupuesto total falla el gate, no sólo "está seteado").
+#
+# v31-wsaa-ticket-cache (D10): con la caché del TA el peor caso pasa a ser un
+# ticket rechazado y renovado — 2 builds + 4 operaciones (consulta, loginCms,
+# consulta, FECAESolicitar) + 2 consultas de caché = 2×20 + 4×45 + 2×2 = 224s.
+# `test_wsfe_ticket_policy.py` cuenta las llamadas reales de cada rama.
 _SOAP_WSDL_LOAD_TIMEOUT_SECONDS = 20
+
+# v31-wsaa-ticket-cache (D6): vigencia del TA guardado. Por encima del margen se
+# usa; entre el piso y el margen se intenta un ingreso y, si falla, se usa; del
+# piso para abajo no se usa nunca. El piso (10 min) es mayor que el lease
+# (300 s) y que el peor caso de una invocación.
+_TICKET_REFRESH_MARGIN = datetime.timedelta(minutes=30)
+_TICKET_FLOOR = datetime.timedelta(minutes=10)
+
+# D7: códigos de WSFEv1 para «el TA no vale» (600) y «la CUIT representada no
+# está en el token» (601).
+_TICKET_REJECTED_CODES = frozenset({600, 601})
+
+# Un token o sign real mide cientos de caracteres. No se redacta nada más corto
+# que esto para no destrozar un mensaje de error con un reemplazo accidental.
+_MIN_REDACTABLE_SECRET = 16
 
 
 _SIN_DATO = object()
@@ -236,7 +262,70 @@ class WSFEUltimoAutorizadoIlegibleError(Exception):
         `unknown` → la marca se conserva y no se emite nada;
       * en `_call_wsfe`, cae ANTES del hook que escribe la marca y antes del
         `FECAESolicitar` → no sale un byte y es un retry normal.
+
+    `codes` lleva los códigos de `Errors` (v31-wsaa-ticket-cache: 600 y 601
+    habilitan renovar el TA y repetir la consulta).
     """
+
+    def __init__(self, message: str, codes: list[int] | tuple[int, ...] = ()) -> None:
+        super().__init__(message)
+        self.codes = tuple(codes)
+
+
+class _TicketSession:
+    """Estado del TA durante UNA invocación (un pedido de CAE o una consulta).
+
+    Sostiene las dos cotas de D7: a lo sumo un `loginCms` por invocación, y
+    renovación sólo de un TA que vino de la caché. Guarda además los valores
+    vistos para sacarlos de todo mensaje que salga del adapter (D12).
+    """
+
+    def __init__(self) -> None:
+        self.from_cache = False
+        self.login_attempted = False
+        self._secrets: set[str] = set()
+
+    def remember(self, *secrets: object) -> None:
+        self._secrets.update(
+            s for s in secrets if isinstance(s, str) and len(s) >= _MIN_REDACTABLE_SECRET
+        )
+
+    def redact(self, text: object) -> str:
+        clean = str(text)
+        for secret in self._secrets:
+            clean = clean.replace(secret, "[ticket]")
+        return clean
+
+
+def _ticket_usable(ticket: WsaaTicket | None) -> bool:
+    return ticket is not None and _ticket_remaining(ticket) > _TICKET_FLOOR
+
+
+def _ticket_remaining(ticket: WsaaTicket) -> datetime.timedelta:
+    return ticket.expires_at - datetime.datetime.now(datetime.timezone.utc)
+
+
+def _relation_count(token: str) -> int | None:
+    """Cantidad de CUIT relacionados que declara el token, o None si no se lee.
+
+    Sólo para el rastro del ingreso (D12): la autoridad sobre una delegación es
+    ARCA, no este XML.
+    """
+    try:
+        import xml.etree.ElementTree as ET
+
+        relations = ET.fromstring(base64.b64decode(token, validate=True)).find(".//relations")
+        return None if relations is None else len(relations.findall("relation"))
+    except Exception:
+        return None
+
+
+def _ticket_rejected(resp: object) -> bool:
+    """¿La respuesta rechaza el TA? Un nodo ilegible no es una afirmación."""
+    try:
+        return bool(_TICKET_REJECTED_CODES.intersection(_wsfe_error_codes(resp)))
+    except Exception:
+        return False
 
 
 def _wsfe_error_codes(resp) -> list[int]:
@@ -444,7 +533,8 @@ class WSFEAdapter(FiscalDocumentPort):
                 del representante de la plataforma (v22). Si es None, _get_wsaa_token
                 falla (runtime error). Inyectar desde la factory o tests.
             ticket_cache: puerto de cache del TA de WSAA (D5). Si es None, cada llamada
-                hace un loginCms nuevo (sin cache). Inyectar PlatformPostgresTicketCache en prod.
+                hace un loginCms nuevo (sin cache). En producción lo arma la factory
+                (`build_cae_adapter_from_settings`) con PlatformPostgresTicketCache.
             supabase_service_client: (backward-compat, ignorado en v22 para el cert).
                 Sigue aceptándose para no romper tests legacy de C-27/C-31. No se usa
                 para leer el cert en el flujo de delegación.
@@ -501,12 +591,16 @@ class WSFEAdapter(FiscalDocumentPort):
              DELEGATION_NOT_AUTHORIZED (reintentable — D7, OQ-4).
           4. Retornar CAEResponse normalizado.
         """
+        session = _TicketSession()
         try:
             # 1. Obtener TA del representante (cache hit o loginCms)
-            token, sign = await self._get_wsaa_token(invoice_data)
+            token, sign = await self._get_wsaa_token(invoice_data, session)
+            session.remember(token, sign)
 
             # 2. Llamar WSFEv1 (Auth.Cuit = cuit_emisor ya estaba correcto en C-31)
-            result = await self._call_wsfe(invoice_data, token, sign)
+            result = await self._call_wsfe(invoice_data, token, sign, session)
+            if result.error_detail:
+                result.error_detail = session.redact(result.error_detail)
             return result
 
         except WSFESubmitInFlightError as exc:
@@ -516,7 +610,7 @@ class WSFEAdapter(FiscalDocumentPort):
                 "WSFEAdapter: envío NO CONFIRMADO del doc %s (numero pedido %s): %s",
                 invoice_data.fiscal_document_id,
                 exc.cbte_numero,
-                exc.detail,
+                session.redact(exc.detail),
             )
             return CAEResponse(
                 cae=None,
@@ -524,7 +618,7 @@ class WSFEAdapter(FiscalDocumentPort):
                 is_approved=False,
                 error_code="CAE_SUBMIT_UNCONFIRMED",
                 error_detail=(
-                    f"{exc.detail}. El comprobante PUEDE existir en ARCA con el número "
+                    f"{session.redact(exc.detail)}. El comprobante PUEDE existir en ARCA con el número "
                     f"{exc.cbte_numero}: NO se reintenta automáticamente (se emitiría una "
                     "segunda factura). Verificar en ARCA antes de resolver a mano."
                 ),
@@ -561,7 +655,7 @@ class WSFEAdapter(FiscalDocumentPort):
                     invoice_data.fiscal_document_id,
                     invoice_data.cuit_emisor,
                     representante_cuit,
-                    exc,
+                    session.redact(exc),
                 )
                 return CAEResponse(
                     cae=None,
@@ -577,42 +671,42 @@ class WSFEAdapter(FiscalDocumentPort):
                     ),
                 )
 
+            detail = session.redact(exc)
             logger.warning(
                 "WSFEAdapter.request_cae error for doc %s: %s",
                 invoice_data.fiscal_document_id,
-                exc,
+                detail,
             )
             return CAEResponse(
                 cae=None,
                 cae_due_date=None,
                 is_approved=False,
                 error_code="WSFE_ERROR",
-                error_detail=str(exc),
+                error_detail=detail,
             )
 
-    async def _get_wsaa_token(self, invoice_data: CAERequest) -> tuple[str, str]:
-        """Obtiene el ticket de acceso WSAA (token + sign), con cache.
+    async def _get_wsaa_token(
+        self, invoice_data: CAERequest, session: _TicketSession | None = None,
+    ) -> tuple[str, str]:
+        """Obtiene el ticket de acceso WSAA (token + sign).
 
-        v22 — Modelo de delegación:
-          La cache key usa el CUIT del REPRESENTANTE (del platform_provider), no el del
-          emisor: todos los CUIT representados comparten el mismo TA en un ambiente dado.
+        v22 — Modelo de delegación: la key usa el CUIT del REPRESENTANTE, no el
+        del emisor: todos los CUIT representados comparten el mismo TA en un
+        ambiente dado.
 
-        Flujo (D5 — v22 modelo delegación):
-          1. Resolver el CUIT del representante (del platform_provider).
-          2. Construir cache key "{representante_cuit}:wsfe:{ambiente}".
-          3. Si hay TA vigente en cache -> retornarlo SIN llamar a loginCms.
-          4. Si no (cache miss / expirado) -> leer cert/key del provider, firmar TRA, loginCms.
-          5. Guardar TA en cache.
-
-        Returns:
-            (token, sign) — credenciales para autenticar en WSFEv1.
+        v31-wsaa-ticket-cache (D6): la caché nunca cambia el resultado.
+          1. Exigir el juego de credenciales del ambiente (antes de la caché).
+          2. TA guardado con más de 30 min → se usa.
+          3. Si no, un `loginCms`. Si falla, se relee la caché una vez y, si
+             hay un TA con más de 10 min, se usa; si no, sale el error del
+             ingreso, como sin caché.
 
         Raises:
-            ImportError: si zeep no esta instalado.
+            PlatformCredentialMissingError: falta el juego del ambiente.
             RuntimeError: si el platform_provider no está configurado.
-            Exception: si WSAA no responde.
+            Exception: si WSAA no responde y no hay un TA utilizable.
         """
-        # ── Resolver CUIT del representante (D5 — una entrada de cache por ambiente) ──
+        session = session if session is not None else _TicketSession()
         if self._platform_provider is None:
             raise RuntimeError(
                 "WSFEAdapter requiere un PlatformCredentialProvider configurado. "
@@ -622,22 +716,60 @@ class WSFEAdapter(FiscalDocumentPort):
         # D17: el juego del ambiente del comprobante, o nada. Antes de la cache,
         # de firmar y de la red.
         self._platform_provider.require_configured(invoice_data.ambiente)
-        representante_cuit = self._platform_provider.get_cuit(invoice_data.ambiente)
+        key = self._ticket_key(invoice_data)
 
-        # ── (D5) Verificar cache primero — keyada por representante+ambiente ────
-        cache_key = f"{representante_cuit}:wsfe:{invoice_data.ambiente}"
-        if self._ticket_cache is not None:
-            cached = self._ticket_cache.get(cache_key)
-            if cached is not None:
-                token, sign, _ = cached
-                logger.debug(
-                    "_get_wsaa_token: TA vigente en cache (representante=%s, ambiente=%s) — saltando loginCms",
-                    representante_cuit,
-                    invoice_data.ambiente,
-                )
-                return token, sign
+        cached = await self._cached_ticket(key, session)
+        if cached is not None and _ticket_remaining(cached) > _TICKET_REFRESH_MARGIN:
+            session.from_cache = True
+            return cached.token, cached.sign
 
-        # ── Cache miss: autenticar vía WSAA con cert del representante ───────────
+        try:
+            token, sign = await self._login(
+                invoice_data, key, session,
+                reason="sin_ticket" if cached is None else "por_vencer",
+            )
+        except Exception as exc:
+            # Otro proceso pudo haber guardado el suyo: es la explicación más
+            # probable de un rechazo por «ya posee un TA válido». No se mira el
+            # texto del error.
+            fallback = await self._cached_ticket(key, session)
+            if fallback is None and _ticket_usable(cached):
+                fallback = cached
+            if fallback is None:
+                raise
+            logger.warning(
+                "WSFEAdapter: el ingreso a WSAA de %s falló (%s); se usa el TA guardado (vence=%s).",
+                invoice_data.ambiente, type(exc).__name__, fallback.expires_at.isoformat(),
+            )
+            session.from_cache = True
+            return fallback.token, fallback.sign
+
+        session.from_cache = False
+        return token, sign
+
+    def _ticket_key(self, invoice_data: CAERequest) -> str:
+        """"{representante_cuit}:wsfe:{ambiente}" — una entrada por ambiente (D5)."""
+        cuit = self._platform_provider.get_cuit(invoice_data.ambiente)
+        return f"{cuit}:wsfe:{invoice_data.ambiente}"
+
+    async def _cached_ticket(self, key: str, session: _TicketSession) -> WsaaTicket | None:
+        """El TA guardado si está por encima del piso; si no, None."""
+        if self._ticket_cache is None:
+            return None
+        ticket = await self._ticket_cache.get(key)
+        if ticket is not None:
+            session.remember(ticket.token, ticket.sign)
+        return ticket if _ticket_usable(ticket) else None
+
+    async def _login(
+        self, invoice_data: CAERequest, key: str, session: _TicketSession, *, reason: str,
+    ) -> tuple[str, str]:
+        """Un `loginCms` nuevo; guarda el TA si su vencimiento se conoce.
+
+        Marca la invocación ANTES de intentarlo: un ingreso fallido también
+        cuenta para la cota de uno por invocación.
+        """
+        session.login_attempted = True
         try:
             # zeep es opcional — solo se instala cuando se necesita el adapter real
             import zeep  # noqa: F401
@@ -654,23 +786,52 @@ class WSFEAdapter(FiscalDocumentPort):
         # Firmar TRA con el cert del representante y obtener CMS
         cms = self._sign_tra(cert_content, key_content, invoice_data.ambiente)
 
-        # Llamar WSAA — retorna (token, sign, expires_at)
-        wsaa_url = _WSAA_URLS[invoice_data.ambiente]
-        result = await self._call_wsaa(wsaa_url, cms)
+        result = await self._call_wsaa(_WSAA_URLS[invoice_data.ambiente], cms)
+        token, sign = result[0], result[1]
+        expires_at = result[2] if len(result) == 3 else None  # ya con huso, o None
+        session.remember(token, sign)
 
-        # _call_wsaa puede retornar (token, sign) o (token, sign, expires_at)
-        if len(result) == 3:
-            token, sign, expires_at = result
-        else:
-            token, sign = result
-            # Default TA validity ~12h (WSAA standard)
-            expires_at = datetime.datetime.now(datetime.timezone.utc) + datetime.timedelta(hours=12)
+        relations = _relation_count(token)
+        logger.info(
+            "WSFEAdapter: ingreso a WSAA (ambiente=%s, motivo=%s, vence=%s%s)",
+            invoice_data.ambiente, reason,
+            "desconocido" if expires_at is None else expires_at.isoformat(),
+            "" if relations is None else f", relaciones={relations}",
+        )
 
-        # Guardar en cache para reusar en próximas invocaciones (D5)
-        if self._ticket_cache is not None:
-            self._ticket_cache.set(cache_key, token, sign, expires_at)
+        # Sin vencimiento conocido el TA sirve sólo en esta invocación (D6).
+        if expires_at is not None and self._ticket_cache is not None:
+            await self._ticket_cache.set(key, WsaaTicket(token, sign, expires_at))
 
         return token, sign
+
+    async def _renovar_ticket(
+        self, invoice_data: CAERequest, session: _TicketSession, auth: dict,
+    ) -> bool:
+        """D7: ante un TA de la caché rechazado, ingresar y pisar `auth`.
+
+        True si `auth` quedó con OTRO ticket y vale repetir la consulta. Nunca
+        levanta y nunca borra lo guardado: puede servirle a las demás cuentas.
+        Sólo lo llaman las CONSULTAS; `FECAESolicitar` jamás.
+        """
+        if not session.from_cache or session.login_attempted:
+            return False
+        rejected = (auth["Token"], auth["Sign"])
+        key = self._ticket_key(invoice_data)
+        try:
+            token, sign = await self._login(invoice_data, key, session, reason="rechazado")
+            session.from_cache = False
+        except Exception as exc:
+            other = await self._cached_ticket(key, session)
+            if other is None or (other.token, other.sign) == rejected:
+                logger.warning(
+                    "WSFEAdapter: ARCA rechazó el TA guardado de %s y no se pudo renovar (%s).",
+                    invoice_data.ambiente, type(exc).__name__,
+                )
+                return False
+            token, sign = other.token, other.sign
+        auth["Token"], auth["Sign"] = token, sign
+        return True
 
     def _sign_tra(self, cert: bytes, key: bytes, ambiente: str) -> str:
         """Firma la TRA (CMS PKCS#7) con el certificado AFIP.
@@ -714,12 +875,14 @@ class WSFEAdapter(FiscalDocumentPort):
         )
         return base64.b64encode(signed).decode()
 
-    async def _call_wsaa(self, wsaa_url: str, cms: str) -> tuple[str, str, datetime.datetime]:
+    async def _call_wsaa(
+        self, wsaa_url: str, cms: str,
+    ) -> tuple[str, str, datetime.datetime | None]:
         """Llama al web service WSAA para obtener el ticket de acceso.
 
         Returns:
             (token, sign, expires_at) — el expires_at se extrae del TA XML para
-            permitir que _get_wsaa_token lo guarde en la cache (D5).
+            permitir que `_login` lo guarde en la cache (D5); None si no se lee.
         """
         client = _build_zeep_client(wsaa_url)
         response = client.service.loginCms(in0=cms)
@@ -730,20 +893,17 @@ class WSFEAdapter(FiscalDocumentPort):
         token = credentials.find("token").text
         sign  = credentials.find("sign").text
 
-        # Extraer expirationTime del header del TA (D5: para calcular TTL de la cache)
+        # Extraer expirationTime del header del TA (D5: para calcular TTL de la cache).
+        # Si no se puede leer o viene sin huso, la vigencia es DESCONOCIDA (None):
+        # ese TA no se guarda (v31-wsaa-ticket-cache, D6). Nunca se supone.
         try:
             header = root.find("header")
-            expiration_text = header.find("expirationTime").text if header is not None else None
-            if expiration_text:
-                # AFIP formato: "2026-06-23T12:00:00.000-03:00" o similar ISO 8601
-                expires_at = datetime.datetime.fromisoformat(expiration_text)
-                if expires_at.tzinfo is None:
-                    expires_at = expires_at.replace(tzinfo=datetime.timezone.utc)
-            else:
-                # Fallback: 12h desde ahora (duracion estandar del TA de AFIP)
-                expires_at = datetime.datetime.now(datetime.timezone.utc) + datetime.timedelta(hours=12)
+            # AFIP formato: "2026-06-23T12:00:00.000-03:00" o similar ISO 8601
+            expires_at = datetime.datetime.fromisoformat(header.find("expirationTime").text)
+            if expires_at.tzinfo is None:
+                expires_at = None
         except Exception:
-            expires_at = datetime.datetime.now(datetime.timezone.utc) + datetime.timedelta(hours=12)
+            expires_at = None
 
         return token, sign, expires_at
 
@@ -795,7 +955,8 @@ class WSFEAdapter(FiscalDocumentPort):
         if codes:
             raise WSFEUltimoAutorizadoIlegibleError(
                 f"FECompUltimoAutorizado({punto_de_venta}, {cbte_tipo}) devolvió los "
-                f"códigos de error {codes}: su CbteNro no es una afirmación de ARCA."
+                f"códigos de error {codes}: su CbteNro no es una afirmación de ARCA.",
+                codes,
             )
 
         ultimo_cbte = getattr(ultimo_resp, "CbteNro", None)
@@ -812,6 +973,25 @@ class WSFEAdapter(FiscalDocumentPort):
                 f"FECompUltimoAutorizado({punto_de_venta}, {cbte_tipo}) devolvió un "
                 f"CbteNro ilegible ({ultimo_cbte!r})."
             ) from exc
+
+    async def _ultimo_autorizado_renovando(
+        self,
+        invoice_data: CAERequest,
+        session: _TicketSession,
+        client,
+        auth: dict,
+        cbte_tipo: int,
+    ) -> int:
+        """`_ultimo_autorizado` con la renovación única de D7."""
+        punto_de_venta = invoice_data.punto_de_venta
+        try:
+            return self._ultimo_autorizado(client, auth, punto_de_venta, cbte_tipo)
+        except WSFEUltimoAutorizadoIlegibleError as exc:
+            if not _TICKET_REJECTED_CODES.intersection(exc.codes):
+                raise
+            if not await self._renovar_ticket(invoice_data, session, auth):
+                raise
+        return self._ultimo_autorizado(client, auth, punto_de_venta, cbte_tipo)
 
     async def reconcile_submitted(
         self,
@@ -884,22 +1064,31 @@ class WSFEAdapter(FiscalDocumentPort):
                 error_detail=str(exc),
             )
 
+        session = _TicketSession()
         try:
-            token, sign = await self._get_wsaa_token(invoice_data)
+            token, sign = await self._get_wsaa_token(invoice_data, session)
+            session.remember(token, sign)
             client = _build_zeep_client(_WSFEV1_URLS[invoice_data.ambiente])
             auth = {
                 "Token": token,
                 "Sign": sign,
                 "Cuit": int(invoice_data.cuit_emisor.replace("-", "")),
             }
-            resp = client.service.FECompConsultar(
-                Auth=auth,
-                FeCompConsReq={
-                    "CbteTipo": cbte_tipo,
-                    "CbteNro": requested_number,
-                    "PtoVta": invoice_data.punto_de_venta,
-                },
-            )
+
+            def consultar():
+                return client.service.FECompConsultar(
+                    Auth=auth,
+                    FeCompConsReq={
+                        "CbteTipo": cbte_tipo,
+                        "CbteNro": requested_number,
+                        "PtoVta": invoice_data.punto_de_venta,
+                    },
+                )
+
+            resp = consultar()
+            # v31 (D7): TA guardado rechazado → uno nuevo y la consulta una vez más.
+            if _ticket_rejected(resp) and await self._renovar_ticket(invoice_data, session, auth):
+                resp = consultar()
         except Exception as exc:
             logger.warning(
                 "WSFEAdapter.reconcile_submitted: la consulta del comprobante %s-%s "
@@ -910,7 +1099,7 @@ class WSFEAdapter(FiscalDocumentPort):
             return ReconcileResponse(
                 outcome="unknown",
                 error_code="RECONCILE_CALL_FAILED",
-                error_detail=f"{type(exc).__name__}: {exc}",
+                error_detail=f"{type(exc).__name__}: {session.redact(exc)}",
             )
 
         # ── Errores del cuerpo de la respuesta ───────────────────────────────
@@ -920,7 +1109,7 @@ class WSFEAdapter(FiscalDocumentPort):
             return ReconcileResponse(
                 outcome="unknown",
                 error_code="RECONCILE_ERRORS_ILEGIBLES",
-                error_detail=f"{type(exc).__name__}: {exc}",
+                error_detail=f"{type(exc).__name__}: {session.redact(exc)}",
             )
 
         if 602 in codes:
@@ -932,8 +1121,8 @@ class WSFEAdapter(FiscalDocumentPort):
             # ataca exactamente esa mentira. Si el cross-check no se puede
             # hacer, no hay nada demostrado: `unknown`.
             try:
-                ultimo = self._ultimo_autorizado(
-                    client, auth, invoice_data.punto_de_venta, cbte_tipo,
+                ultimo = await self._ultimo_autorizado_renovando(
+                    invoice_data, session, client, auth, cbte_tipo,
                 )
             except Exception as exc:
                 logger.warning(
@@ -947,7 +1136,7 @@ class WSFEAdapter(FiscalDocumentPort):
                     error_code="RECONCILE_602_SIN_CROSSCHECK",
                     error_detail=(
                         "ARCA respondió 602 pero no se pudo verificar contra "
-                        f"FECompUltimoAutorizado ({type(exc).__name__}: {exc})"
+                        f"FECompUltimoAutorizado ({type(exc).__name__}: {session.redact(exc)})"
                     ),
                 )
 
@@ -1034,6 +1223,7 @@ class WSFEAdapter(FiscalDocumentPort):
         invoice_data: CAERequest,
         token: str,
         sign: str,
+        session: _TicketSession | None = None,
     ) -> CAEResponse:
         """Llama a WSFEv1.FECAESolicitar y retorna CAEResponse normalizado.
 
@@ -1094,8 +1284,11 @@ class WSFEAdapter(FiscalDocumentPort):
         # ARCA es la fuente de verdad del numero. Ignoramos invoice_data.number
         # al momento del CAE y usamos ultimo+1.
         # Si hay mismatch con el numero local reservado, lo detectamos (Code 10016).
-        ultimo_arca = self._ultimo_autorizado(
-            client, auth, invoice_data.punto_de_venta, cbte_tipo,
+        # v31: es la ÚNICA llamada de la emisión que puede renovar el TA. Va
+        # antes de la marca; `FECAESolicitar` sale con el mismo `auth` que ARCA
+        # acaba de aceptar acá y no se repite nunca.
+        ultimo_arca = await self._ultimo_autorizado_renovando(
+            invoice_data, session or _TicketSession(), client, auth, cbte_tipo,
         )
         cbte_numero = ultimo_arca + 1
 
