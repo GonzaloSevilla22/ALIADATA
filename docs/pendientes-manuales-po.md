@@ -213,6 +213,17 @@ Producción sigue cerrada para Responsables Inscriptos hasta que lo apruebes por
 - [ ] Avisale que las ventas viejas sin facturar salen con la fecha del día en que se emiten.
 - [ ] Recordale que la app **todavía no hace notas de crédito**: una factura mal hecha se anula en ARCA, «Comprobantes en línea».
 
+## 16. `fiscal-config-rol-guard`, Entrega A — prueba real con un segundo usuario (después del merge)
+
+La configuración fiscal (perfil y puntos de venta) pasa a ser sólo del dueño y del administrador. Hoy todos los miembros con rol son dueños, así que nadie nota el cambio; la prueba necesita un segundo usuario.
+
+- [ ] En una cuenta de prueba, invitar a un segundo usuario con rol **Vendedor** (o Cajero) desde Configuración → Equipo.
+- [ ] Entrar como ese usuario a **Configuración → Fiscal**: se ve todo, con el aviso «Sólo el dueño o un administrador pueden cambiar la configuración fiscal», los campos deshabilitados y sin botones de guardar, agregar ni desactivar puntos de venta.
+- [ ] Como ese usuario, en una venta sin datos fiscales completos, el aviso dice «Pedile al dueño o a un administrador que complete la configuración fiscal».
+- [ ] Entrar como dueño: guardar el perfil y dar de alta y de baja un punto de venta funciona igual que antes.
+
+Si algo de esto falla, avisame con la pantalla y el rol del usuario.
+
 ## Registro de la corrida autónoma del 2026-11-04 (lo que hizo el agente)
 
 Se completa a medida que se mergea cada PR. Orden pactado: changes de a uno, siempre con la opción recomendada en cada OQ.

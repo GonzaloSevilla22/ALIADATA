@@ -20,6 +20,8 @@ Governance CRÍTICO. Nada de esto empieza sin la aprobación del PO (0.1). Cada 
 - [x] 1.10 Script de rollback en `supabase/migrations_bak/rollback_20261100000001_fiscal_config_rol_guard.sql` (lo ejecuta y comprueba `KPI_Validation` antes de reaplicar `20261063000001`) y ensayo en el stack local (`evidence/ensayo-rollback.log`)
 - [x] 1.11 `test_punto_venta_predeterminado.sql`: (i-a) e (i-b) esperan `P0403`; (i-c) se invierte (el vendedor ya no escribe ningún campo)
 - [ ] 1.12 `supabase db reset` limpio, gate nuevo en verde, los gates fiscales existentes y `test_function_acl_gate.sql` en verde. Cablear el gate nuevo en `KPI_Validation.yml` con `run_gate_strict.py`
+- [x] 1.13 `KPI_Validation.yml`: rebasar el paso que reaplica `20261063000001` (rollback comprobado, reaplicación y `20261100000001` dos veces) y `test_gate_strict_detector.py` de 40 a 41 gates
+- [x] 1.14 El rastro resuelve el usuario contra `auth.users` (producción tiene una clave foránea en `audit_logs.user_id` que la historia de migraciones no crea); el gate agrega esa clave dentro de su transacción
 
 ## 2. Entrega A: backend
 
@@ -27,7 +29,7 @@ Governance CRÍTICO. Nada de esto empieza sin la aprobación del PO (0.1). Cada 
 - [x] 2.2 Los tres servicios reciben la conexión y llaman `require_account_capability(conn, auth, CAN_CONFIGURE)`; el router agrega `Depends(get_db_conn)`
 - [x] 2.3 (RED) Tests del retiro del certificado: las dos rutas no existen y `certificado_afip_path` en el cuerpo de `POST /fiscal/profile` no se guarda
 - [x] 2.4 Quitar los dos endpoints, `create_cert_upload_url`, `set_cert_path`, `get_storage_service_client`, `CertUploadUrlRequest`, `CertUploadUrlOut`, `CertPathUpdate`, `_read_cert_from_storage` y el campo de entrada. Ajustar `test_c31_wsfe_homologacion_wiring.py`
-- [ ] 2.5 Test de integración contra Postgres real (`-m "integration and not arca"`): un vendedor y un administrador por HTTP sobre el perfil y los puntos de venta
+- [x] 2.5 Test de integración contra Postgres real (`-m "integration and not arca"`): un vendedor y un administrador por HTTP sobre el perfil y los puntos de venta
 - [x] 2.6 Suite del backend completa, con la cobertura por encima del umbral
 
 ## 3. Entrega A: frontend
@@ -43,8 +45,8 @@ Governance CRÍTICO. Nada de esto empieza sin la aprobación del PO (0.1). Cada 
 
 - [ ] 4.1 PR con el análisis de las dos combinaciones de despliegue (design D12). CI en verde. Merge
 - [ ] 4.2 Verificar el deploy de Render y, en producción, la versión de la migración, los disparadores, los privilegios de las dos tablas y la ausencia de policies del bucket
-- [ ] 4.3 Sumar a `docs/pendientes-manuales-po.md` la prueba real con un segundo usuario Vendedor: ve la pestaña en sólo lectura, no puede guardar, el dueño sí
-- [ ] 4.4 `knowledge-base/03_actores_y_roles.md` (quién configura lo fiscal) y `CHANGES.md`
+- [x] 4.3 Sumar a `docs/pendientes-manuales-po.md` la prueba real con un segundo usuario Vendedor: ve la pestaña en sólo lectura, no puede guardar, el dueño sí
+- [x] 4.4 `knowledge-base/03_actores_y_roles.md` (quién configura lo fiscal) y `CHANGES.md`
 
 ## 5. Entrega B: base
 
