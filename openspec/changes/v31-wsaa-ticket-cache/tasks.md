@@ -14,7 +14,7 @@ Governance CRÍTICO. Nada de esto empieza sin la aprobación del PO (0.1). Cada 
 - [x] 1.3 Migración, en el orden del design (Migration Plan): `REVOKE` primero; abortar si `wsaa_access_tickets` tiene filas; columnas y clave; eliminar la tabla vieja; `COMMENT` que nombre la clase real y a quién le corresponde el acceso
 - [x] 1.4 Aplicarla dos veces en el stack local: la segunda no falla ni borra un ticket cifrado — `evidence/verde-y-rollback-entrega-a-2026-12-31.txt`
 - [x] 1.5 Rollback en `supabase/migrations_bak/`, sin devolver privilegios, y ensayo local — ídem (dos veces, y reaplicada la migración después)
-- [ ] 1.6 `supabase db reset` limpio. Gate en verde, y en verde los existentes de ACL (`test_function_acl_gate.sql`, `test_anon_table_writes_revoked.sql`) — **parcial**: gate nuevo y los dos de ACL en verde sobre el stack local; `supabase db reset` diferido por stack local compartido; lo corre el orquestador
+- [x] 1.6 `supabase db reset` limpio. Gate en verde, y en verde los existentes de ACL (`test_function_acl_gate.sql`, `test_anon_table_writes_revoked.sql`) — corrido el 2026-12-31 con el stack local ya libre: reset limpio desde esta rama, gate nuevo (8 bloques) y los dos de ACL en verde
 - [x] 1.7 Cablear el gate en `KPI_Validation.yml` con `run_gate_strict.py` y sumarlo a `MONEY_GATES` en `test_gate_strict_detector.py` — 42 gates; `test_gate_strict_detector.py` 120 passed
 - [x] 1.8 `frontend/lib/database.types.ts`: actualizar `platform_wsaa_tickets` y quitar `wsaa_access_tickets`. Si la regeneración trae diferencias ajenas, dejar sólo esos dos bloques. `tsc` sin errores nuevos — sólo los dos bloques; `tsc` con la misma salida que la línea base (10 errores preexistentes)
 
