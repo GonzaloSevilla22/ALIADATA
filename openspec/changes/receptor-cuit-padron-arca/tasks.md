@@ -34,19 +34,19 @@
 
 ## 4. Entrega A — backend
 
-- [ ] 4.1 RED y GREEN: `CAN_CONFIRM_RECEPTOR` en `core/rbac.py`, con su espejo en el frontend y el test que compara base, backend y frontend
-- [ ] 4.2 RED y GREEN: `POST /fiscal/receptor-checks/confirm`, con `client_id` como único dato. 403, 404 y 409 en formato RFC 7807
-- [ ] 4.3 RED y GREEN: la emisión devuelve el código del freno también en la Factura C
-- [ ] 4.4 RED y GREEN: `PUT /clients/{id}` borra `tax_id`, `iva_condition` y `legal_name` cuando llegan en NULL explícito y los conserva si no se nombran. Revisar **todos** los que llaman a ese endpoint
+- [ ] 4.1 RED y GREEN: `CAN_CONFIRM_RECEPTOR` en `core/rbac.py`, con su espejo en el frontend y el test que compara base, backend y frontend (hecho backend ↔ frontend; **falta** atarlo a la base, con la migración)
+- [x] 4.2 RED y GREEN: `POST /fiscal/receptor-checks/confirm`, con `client_id` como único dato. 403, 404 y 409 en formato RFC 7807
+- [x] 4.3 RED y GREEN: la emisión devuelve el código del freno también en la Factura C (con la base simulada; el `RAISE` llega con la migración)
+- [x] 4.4 RED y GREEN: `PUT /clients/{id}` borra `tax_id`, `iva_condition` y `legal_name` cuando llegan en NULL explícito y los conserva si no se nombran. Revisar **todos** los que llaman a ese endpoint
 - [ ] 4.5 Integración contra Postgres real: vista previa frenada, confirmación y emisión
 
 ## 5. Entrega A — frontend
 
-- [ ] 5.1 RED y GREEN: contenido compartido del freno, con corregir y confirmar según el rol
-- [ ] 5.2 RED y GREEN: los dos códigos en `CLIENT_BLOCKERS` y sus textos en `use-sales-orders`; la vista previa se recalcula al corregir y al confirmar
-- [ ] 5.3 RED y GREEN: diálogo de la Factura C desde `EmitInvoiceButton`, sin llamar a `onEmitFailed`. Probarlo en `/ventas`, `/ventas/ordenes` y las conversiones
-- [ ] 5.4 RED y GREEN: el formulario de cliente manda NULL al vaciar un dato fiscal
-- [ ] 5.5 Verificación visual en desktop y mobile, claro y oscuro; foco, teclado y contraste
+- [x] 5.1 RED y GREEN: contenido compartido del freno, con corregir y confirmar según el rol
+- [x] 5.2 RED y GREEN: los dos códigos en `CLIENT_BLOCKERS` y sus textos en `use-sales-orders`; la vista previa se recalcula al corregir y al confirmar
+- [x] 5.3 RED y GREEN: diálogo de la Factura C desde `EmitInvoiceButton`, sin llamar a `onEmitFailed`. Probarlo en `/ventas`, `/ventas/ordenes` y las conversiones
+- [x] 5.4 RED y GREEN: el formulario de cliente manda NULL al vaciar un dato fiscal
+- [x] 5.5 Verificación visual en desktop y mobile, claro y oscuro; foco, teclado y contraste
 
 ## 6. Entrega A — cierre
 

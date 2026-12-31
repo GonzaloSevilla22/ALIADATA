@@ -1,34 +1,40 @@
 # Estado de la Entrega A (2026-12-31)
 
-**Detenida antes de escribir código.** Hechas sólo 0.1 y 0.3. Pendientes: 1.1 a 6.4.
+**Parcial.** Hecho lo que no depende de la base. Falta la base, la integración y el cierre.
 
-## Bloqueo: la base local compartida tiene otra entrega aplicada
+## Decisión de orden
 
-| Qué | Medido (sólo lectura) |
+La Entrega B de `fiscal-config-rol-guard` va primero. La parte de base de esta entrega espera a que
+esté en `main`, usa la migración `20261102000001` y parte del cuerpo vivo que deje esa entrega.
+
+**Esta rama no se mergea sin la migración:** `POST /fiscal/receptor-checks/confirm` llama a una
+función que todavía no existe.
+
+## Falta
+
+- 1.2 a 1.4 y la línea base SQL de 1.3.
+- 2.1 a 2.6 y 3.1 a 3.4 (gate, migración, `KPI_Validation`).
+- 4.1: el test contra la base. 4.5: integración contra Postgres real.
+- 6.1 a 6.4 (KB 05 y `CHANGES.md` incluidos).
+
+## Contrato que la base tiene que respetar
+
+| Pieza | Contrato |
 |---|---|
-| `max(version)` en `schema_migrations` local | `20261099000001` (346 filas) |
-| Objetos de `20261100000001` | Aplicados sin registrar (disparadores presentes) |
-| md5 vivo de `rpc_emit_pending_cae` | `814222c746281618e49e5b5fe5b824c7` (11.431 caracteres) |
-| md5 en producción | `e2df79b7e589fb80ba29d973e676ea61` |
-| Diferencia con el cuerpo de `main` | Un solo bloque: el control de rol de `fiscal-config-rol-guard`, Entrega B (`_account_assert_capability`) |
+| `rpc_confirm_receptor_cuit(p_client_id uuid)` | El backend ignora lo que devuelva y responde 204. `P0403` rol, `P0404` cliente, `P0409` sin freno. Mensajes con literal al principio (`insufficient_role:`, `client_not_found:`, `receptor_block_not_active:`): es el `code` del 7807 |
+| Rechazo de la emisión | `P0422` con el mensaje empezando en `client_cuit_observed` o `client_cuit_not_in_padron` |
+| Vista previa | Bloqueos con esos mismos dos códigos |
+| Capacidad | `ARRAY['owner','admin']`, espejo de `CAN_CONFIRM_RECEPTOR` |
+| Cliente sin CUIT | `tax_id` puede quedar en `NULL` desde la edición |
 
-`_fiscal_sale_invoice_plan` (`4c961570…`), `rpc_emit_sale_invoice` (`5c81cf59…`), `rpc_preview_sale_invoice`
-(`acb7afa7…`) y `_fiscal_invoice_a_block` (`5ddf9f3a…`) coinciden con producción.
+## Para la base
 
-El cuerpo de `main` está bien: al reemplazar en la definición local ese cuerpo por el de
-`20261099000001` se obtiene exactamente el md5 de producción, `e2df79b7…`.
+- `rpc_emit_pending_cae` la llaman `rpc_emit_sale_invoice` y `_c29_confirm_order_core`. Un confirm o
+  un quick-sale por API con `comprobante_type` a un CUIT frenado rechaza la venta entera. La app no
+  manda `comprobante_type`.
+- El stack local tiene aplicada la migración de la otra entrega sin registrar en `schema_migrations`.
 
-## Choques con la Entrega B de `fiscal-config-rol-guard`
+## Hallazgo fuera de alcance, sin corregir
 
-- Su migración se llama `20261101000001_fiscal_emision_rol_guard.sql` (rama local
-  `opsx/fiscal-config-rol-guard-apply-b-db`, commit `787b9340`, sin publicar). El número que este
-  brief daba por libre está tomado.
-- Las dos entregas reescriben `rpc_emit_pending_cae`. Su control previo sólo admite el md5 de `prosrc`
-  `a289c8f9…` (main) o `34dc10e0…` (el suyo): si esta Entrega A se mergea antes, su migración aborta.
-
-## Qué hace falta para retomar
-
-1. Decidir el orden: A antes que B (orden del proposal) o B antes que A.
-2. Una base para esta entrega que no pise la de la otra sesión: que la otra sesión termine y la base
-   vuelva a `main`, o una base aislada (otro stack u otra base de datos).
-3. Elegir el número de migración: `20261102000001` si B conserva `20261101000001`.
+`/clientes` edita desde la lista de actividad, que no trae el plazo de pago: el formulario manda
+`paymentTermsDays: null` y borra el plazo propio del cliente al guardar. Es anterior a este change.
