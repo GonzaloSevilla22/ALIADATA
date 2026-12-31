@@ -19,7 +19,7 @@ Governance CRÍTICO. Nada de esto empieza sin la aprobación del PO (0.1). Cada 
 - [x] 1.9 Migración: retirar las policies `afip_certs_select`, `afip_certs_insert` y `afip_certs_update`
 - [x] 1.10 Script de rollback en `supabase/migrations_bak/rollback_20261100000001_fiscal_config_rol_guard.sql` (lo ejecuta y comprueba `KPI_Validation` antes de reaplicar `20261063000001`) y ensayo en el stack local (`evidence/ensayo-rollback.log`)
 - [x] 1.11 `test_punto_venta_predeterminado.sql`: (i-a) e (i-b) esperan `P0403`; (i-c) se invierte (el vendedor ya no escribe ningún campo)
-- [ ] 1.12 `supabase db reset` limpio, gate nuevo en verde, los gates fiscales existentes y `test_function_acl_gate.sql` en verde. Cablear el gate nuevo en `KPI_Validation.yml` con `run_gate_strict.py`
+- [x] 1.12 `supabase db reset` limpio, gate nuevo en verde, los gates fiscales existentes y `test_function_acl_gate.sql` en verde. Cablear el gate nuevo en `KPI_Validation.yml` con `run_gate_strict.py` **Hecho: la migración se aplicó a mano sobre el stack recién reseteado y CI la aplicó por el camino real (`supabase start`) en #723**
 - [x] 1.13 `KPI_Validation.yml`: rebasar el paso que reaplica `20261063000001` (rollback comprobado, reaplicación y `20261100000001` dos veces) y `test_gate_strict_detector.py` de 40 a 41 gates
 - [x] 1.14 El rastro resuelve el usuario contra `auth.users` (producción tiene una clave foránea en `audit_logs.user_id` que la historia de migraciones no crea); el gate agrega esa clave dentro de su transacción
 
@@ -39,12 +39,12 @@ Governance CRÍTICO. Nada de esto empieza sin la aprobación del PO (0.1). Cada 
 - [x] 3.3 Quitar `SingleCertUpload` y `CertUploadSection`
 - [x] 3.4 (RED y GREEN) Los avisos que enlazan a `/configuracion/fiscal` (`EmitInvoiceButton`, `EmitirComprobanteDialog`, `RiInvoiceDialog`, `ArcaObservations`, `sale-receipt-button`) le dicen a quien no configura que se lo pida al dueño o a un administrador
 - [x] 3.5 Verificación visual como dueño y como vendedor, en desktop y mobile, tema claro y oscuro. Capturas en `evidence/`
-- [ ] 3.6 `pnpm vitest run` y `tsc` sin errores nuevos
+- [x] 3.6 `pnpm vitest run` y `tsc` sin errores nuevos **vitest y tsc en verde en CI (#723)**
 
 ## 4. Entrega A: cierre
 
-- [ ] 4.1 PR con el análisis de las dos combinaciones de despliegue (design D12). CI en verde. Merge
-- [ ] 4.2 Verificar el deploy de Render y, en producción, la versión de la migración, los disparadores, los privilegios de las dos tablas y la ausencia de policies del bucket
+- [x] 4.1 PR con el análisis de las dos combinaciones de despliegue (design D12). CI en verde. Merge **PR #723, mergeado 2026-12-31 (`a16bb22e`)**
+- [x] 4.2 Verificar el deploy de Render y, en producción, la versión de la migración, los disparadores, los privilegios de las dos tablas y la ausencia de policies del bucket **Verificado 2026-12-31: `20261100000001` / 347, disparadores, privilegios, bucket sin policies, deploy del pipeline en verde y backend respondiendo**
 - [x] 4.3 Sumar a `docs/pendientes-manuales-po.md` la prueba real con un segundo usuario Vendedor: ve la pestaña en sólo lectura, no puede guardar, el dueño sí
 - [x] 4.4 `knowledge-base/03_actores_y_roles.md` (quién configura lo fiscal) y `CHANGES.md`
 
