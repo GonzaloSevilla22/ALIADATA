@@ -10,6 +10,12 @@ esté en `main`, usa la migración `20261102000001` y parte del cuerpo vivo que 
 **Esta rama no se mergea sin la migración:** `POST /fiscal/receptor-checks/confirm` llama a una
 función que todavía no existe.
 
+## Otro change que toca lo mismo
+
+`receptor-condiciones-iva-restantes` (propose #728) reescribe `_fiscal_sale_invoice_plan`,
+`rpc_emit_pending_cae` y `RiInvoiceDialog`. La base de esta entrega parte del cuerpo que esté vivo
+ese día, con control de md5.
+
 ## Falta
 
 - 1.2 a 1.4 y la línea base SQL de 1.3.
