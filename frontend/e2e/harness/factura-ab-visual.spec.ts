@@ -211,3 +211,35 @@ for (const size of SIZES) {
     })
   }
 }
+
+// El diálogo de la Factura C desde las tres entradas reales: se queda abierto
+// (en /ventas la fila no se desmonta ni se colapsa al tocar adentro).
+for (const size of SIZES) {
+  test.describe(`freno Factura C por entrada ${size.width}`, () => {
+    test.use({ viewport: size })
+
+    for (const caso of ["ventas", "ordenes", "conversion"]) {
+      test(caso, async ({ page }) => {
+        await open(page, `${caso}&freno=c&rol=owner`, "claro")
+        if (caso === "ventas") {
+          await page.getByText("Libro de cocina").filter({ visible: true }).first().click()
+          await page.getByRole("button", { name: "Facturar esta venta en AFIP" }).filter({ visible: true }).first().click()
+        }
+        const emit = page.getByRole("button", { name: /Emitir comprobante AFIP/ }).filter({ visible: true }).first()
+        await expect(emit).toBeEnabled()
+        await emit.click()
+
+        const dialog = page.getByRole("dialog", { name: "No se puede facturar todavía" })
+        await expect(dialog).toBeVisible()
+        await dialog.getByRole("button", { name: "El CUIT es correcto" }).click()
+        await dialog.getByRole("button", { name: "Volver" }).click()
+        await expect(dialog).toBeVisible()
+        await noHorizontalOverflow(page)
+        await shot(page, `freno-factura-c-entrada-${caso}`, size.width, "claro")
+        await dialog.getByRole("button", { name: "Cerrar" }).first().click()
+        await expect(page.getByRole("dialog")).toHaveCount(0)
+        await expect(emit).toBeVisible()
+      })
+    }
+  })
+}

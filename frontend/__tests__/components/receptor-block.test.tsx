@@ -161,11 +161,11 @@ describe("Factura C frenada", () => {
     await clickEmit(user)
     await user.click(await screen.findByRole("button", { name: "Corregir el CUIT del cliente" }))
     await user.clear(await screen.findByLabelText("CUIT / DNI"))
-    await user.type(screen.getByLabelText("CUIT / DNI"), "20-33333333-4")
+    await user.type(screen.getByLabelText("CUIT / DNI"), "20-12345678-6")
     await user.click(screen.getByRole("button", { name: "Actualizar cliente" }))
 
     await waitFor(() => expect(putMock).toHaveBeenCalledWith(
-      "/clients/c-1", expect.objectContaining({ tax_id: "20-33333333-4" })))
+      "/clients/c-1", expect.objectContaining({ tax_id: "20-12345678-6" })))
     await waitFor(() => expect(screen.queryByRole("dialog")).toBeNull())
     expect(toastMock.success).toHaveBeenCalledWith("Datos guardados. Tocá «Facturar» de nuevo.")
   })

@@ -52,17 +52,17 @@ describe("ClientForm — datos fiscales al editar", () => {
 
   it("lo que se cambia viaja", async () => {
     render(<ClientForm onSuccess={() => {}} initialData={client} />)
-    fireEvent.change(screen.getByLabelText("CUIT / DNI"), { target: { value: "20-33333333-4" } })
-    expect((await save()).taxId).toBe("20-33333333-4")
+    fireEvent.change(screen.getByLabelText("CUIT / DNI"), { target: { value: "20-12345678-6" } })
+    expect((await save()).taxId).toBe("20-12345678-6")
   })
 
   it("en el alta, lo cargado viaja y lo vacío no", async () => {
     render(<ClientForm onSuccess={() => {}} />)
     fireEvent.change(screen.getByLabelText("Nombre"), { target: { value: "Juan" } })
-    fireEvent.change(screen.getByLabelText("CUIT / DNI"), { target: { value: "20-33333333-4" } })
+    fireEvent.change(screen.getByLabelText("CUIT / DNI"), { target: { value: "20-12345678-6" } })
     fireEvent.click(screen.getByRole("button", { name: /crear cliente/i }))
     await waitFor(() => expect(addClientMock).toHaveBeenCalled())
-    expect(addClientMock.mock.calls[0][0].taxId).toBe("20-33333333-4")
+    expect(addClientMock.mock.calls[0][0].taxId).toBe("20-12345678-6")
     expect(addClientMock.mock.calls[0][0]).not.toHaveProperty("legalName")
   })
 })
