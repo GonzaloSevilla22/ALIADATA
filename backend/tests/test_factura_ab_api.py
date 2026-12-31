@@ -25,7 +25,15 @@ from backend.schemas.fiscal import FiscalProfileCreate, FiscalProfileOut
 from backend.schemas.products import ProductCreate, ProductOut, ProductUpdate
 from backend.schemas.sales import SaleItemOut
 from backend.schemas.sales_orders import SalesOrderOut
-from backend.tests.conftest import TEST_ACCOUNT_ID, make_token
+from backend.tests.conftest import TEST_ACCOUNT_ID, account_roles_fetchval, make_token
+
+
+def _owner_conn() -> AsyncMock:
+    """La base confirma que el actor es dueño (`CAN_CONFIGURE` se resuelve contra ella)."""
+    conn = AsyncMock()
+    conn.fetchval = account_roles_fetchval(["owner"])
+    return conn
+
 
 ORDER_ID = "eeeeeeee-eeee-eeee-eeee-eeeeeeeeeeee"
 DOC_ID = "dddddddd-dddd-dddd-dddd-dddddddddddd"
@@ -466,7 +474,7 @@ class TestFiscalProfileIvaSettings:
         repo = MagicMock()
         repo.upsert = AsyncMock(return_value={})
 
-        await svc.upsert_fiscal_profile(repo, {"role": "user"}, "a", _profile(**extra))
+        await svc.upsert_fiscal_profile(repo, {"role": "user"}, "a", _profile(**extra), conn=_owner_conn())
 
         data = repo.upsert.await_args.args[1]
         keys = ("factura_a_modalidad", "iva_rate_default")

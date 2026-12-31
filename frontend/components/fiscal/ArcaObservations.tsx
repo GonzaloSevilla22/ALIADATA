@@ -9,10 +9,10 @@
  * Todo en `<span>`: el bloque vive dentro de filas que ya son de línea.
  */
 
-import Link from "next/link"
 import { useQueryClient } from "@tanstack/react-query"
 import { AlertTriangle, Info } from "lucide-react"
 
+import { FiscalSetupAction } from "@/components/fiscal/FiscalSetupAction"
 import { fiscalNotices, type FiscalNotice } from "@/lib/fiscal-comprobante"
 import { queryKeys } from "@/lib/query-keys"
 import type { ArcaObservation } from "@/lib/types"
@@ -28,13 +28,11 @@ function HabilitationAlert({ notice }: { notice: FiscalNotice }) {
       <AlertTriangle className="mt-0.5 h-4 w-4 shrink-0 text-destructive" aria-hidden="true" />
       <span className="flex min-w-0 flex-col items-start gap-1">
         <span>{notice.text}</span>
-        <Link
-          href="/configuracion/fiscal"
-          onClick={() => void queryClient.invalidateQueries({ queryKey: queryKeys.fiscalProfile.all() })}
-          className="rounded-sm font-medium underline underline-offset-2 focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-ring"
-        >
-          Ir a la configuración fiscal
-        </Link>
+        <FiscalSetupAction
+          label="Ir a la configuración fiscal"
+          linkClassName="font-medium"
+          onNavigate={() => void queryClient.invalidateQueries({ queryKey: queryKeys.fiscalProfile.all() })}
+        />
       </span>
     </span>
   )

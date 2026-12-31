@@ -8,6 +8,11 @@ import type { SaleFiscalState } from "@/lib/types"
 vi.mock("@/components/fiscal/FiscalDocumentBadge", () => ({ FiscalDocumentBadge: () => <span>badge</span> }))
 vi.mock("sonner", () => ({ toast: { success: vi.fn(), error: vi.fn() } }))
 
+// fiscal-config-rol-guard: los avisos que mandan a configurar miran el rol de la cuenta.
+vi.mock("@/hooks/useOrgRole", () => ({
+  useOrgRole: () => ({ roles: ["owner"], rolesResolved: true }),
+}))
+
 import { FiscalInvoiceSummary } from "@/components/fiscal/FiscalInvoiceSummary"
 
 const fiscal = (comprobanteType: string, codes: number[]): SaleFiscalState => ({

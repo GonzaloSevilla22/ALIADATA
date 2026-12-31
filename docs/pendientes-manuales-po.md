@@ -45,7 +45,7 @@ Ya probados por vos y cerrados: `balanza-etiquetas-pos`, `presupuestos-modulo`, 
   - **Decidido 2026-11-06: hacerlo** («dale hacelo») → change `invitaciones-hardening` (propose en revisión; governance CRÍTICO, los cuatro candidatos en una sola tanda).
 - [x] **`fiscal-config-rol-guard` (propose PR #719, governance CRÍTICO)**: aprobar el proposal y responder sus seis preguntas (`openspec/changes/fiscal-config-rol-guard/proposal.md`, «Open Questions»). Hoy cualquier rol de carga (vendedor, cajero, depósito, compras, contable) puede cambiar el ambiente, el CUIT y los puntos de venta de la cuenta; no hay ninguna cuenta expuesta porque las 43 asignaciones de rol son de dueño. Con un «dale» quedan todas por la recomendada: (1) configuran lo fiscal el dueño y el administrador; (2) emiten el dueño, el administrador, el vendedor y el cajero; (3) el resto ve Configuración → AFIP en sólo lectura; (4) se cierra también la escritura directa del perfil, después de verificar la primera entrega; (5) se registra quién cambió la configuración; (6) se retira la carga de certificado por cuenta. No se escribe código hasta tu respuesta.
   - **Decidido 2026-12-31: aprobado** («apruebo»), las seis por la recomendada. La prueba real con un segundo usuario Vendedor o Cajero se agrega acá cuando la primera entrega esté en producción.
-- [ ] **`v31-wsaa-ticket-cache` (propose, governance CRÍTICO)**: aprobar el proposal y responder sus cuatro preguntas (`openspec/changes/v31-wsaa-ticket-cache/proposal.md`, «Open Questions»). Hoy cada factura pide un ticket de acceso nuevo a ARCA, y ARCA puede rechazarlo si el anterior es muy reciente: la factura sale igual, unos minutos más tarde. En producción todavía no pasó. Con un «dale» quedan todas por la recomendada: (1) se elimina la tabla vieja sin uso; (2) nadie salvo el backend accede al ticket guardado; (3) el ticket se guarda cifrado; (4) primero homologación, y producción en otro PR con tu visto bueno escrito. No tenés que cargar ninguna variable.
+- [x] **`v31-wsaa-ticket-cache` (propose, governance CRÍTICO)** — aprobado el 2026-12-31 («Dale, apruebo»), las cuatro por la recomendada. Era: aprobar el proposal y responder sus cuatro preguntas (`openspec/changes/v31-wsaa-ticket-cache/proposal.md`, «Open Questions»). Hoy cada factura pide un ticket de acceso nuevo a ARCA, y ARCA puede rechazarlo si el anterior es muy reciente: la factura sale igual, unos minutos más tarde. En producción todavía no pasó. Con un «dale» quedan todas por la recomendada: (1) se elimina la tabla vieja sin uso; (2) nadie salvo el backend accede al ticket guardado; (3) el ticket se guarda cifrado; (4) primero homologación, y producción en otro PR con tu visto bueno escrito. No tenés que cargar ninguna variable.
 
 ## 4. Externos (paneles de terceros)
 
@@ -213,6 +213,17 @@ Producción sigue cerrada para Responsables Inscriptos hasta que lo apruebes por
 - [ ] Después **una Factura A** a un cliente Responsable Inscripto conocido. Mismas verificaciones.
 - [ ] Avisale que las ventas viejas sin facturar salen con la fecha del día en que se emiten.
 - [ ] Recordale que la app **todavía no hace notas de crédito**: una factura mal hecha se anula en ARCA, «Comprobantes en línea».
+
+## 16. `fiscal-config-rol-guard`, Entrega A — prueba real con un segundo usuario (después del merge)
+
+La configuración fiscal (perfil y puntos de venta) pasa a ser sólo del dueño y del administrador. Hoy todos los miembros con rol son dueños, así que nadie nota el cambio; la prueba necesita un segundo usuario.
+
+- [ ] En una cuenta de prueba, invitar a un segundo usuario con rol **Vendedor** (o Cajero) desde Configuración → Equipo.
+- [ ] Entrar como ese usuario a **Configuración → Fiscal**: se ve todo, con el aviso «Sólo el dueño o un administrador pueden cambiar la configuración fiscal», los campos deshabilitados y sin botones de guardar, agregar ni desactivar puntos de venta.
+- [ ] Como ese usuario, en una venta sin datos fiscales completos, el aviso dice «Pedile al dueño o a un administrador que complete la configuración fiscal».
+- [ ] Entrar como dueño: guardar el perfil y dar de alta y de baja un punto de venta funciona igual que antes.
+
+Si algo de esto falla, avisame con la pantalla y el rol del usuario.
 
 ## Registro de la corrida autónoma del 2026-11-04 (lo que hizo el agente)
 

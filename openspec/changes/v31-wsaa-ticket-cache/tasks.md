@@ -2,7 +2,7 @@ Governance CRÍTICO. Nada de esto empieza sin la aprobación del PO (0.1). Cada 
 
 ## 0. Antes de escribir código
 
-- [ ] 0.1 Aprobación escrita del PO y respuesta a OQ-1 a OQ-4, anotadas en `proposal.md`. Si alguna va por la alternativa, ajustar design, specs y tasks con la tabla «Open Questions» del design
+- [x] 0.1 Aprobación escrita del PO y respuesta a OQ-1 a OQ-4, anotadas en `proposal.md` (2026-12-31: «Dale, apruebo», las cuatro por la recomendada). Si alguna va por la alternativa, ajustar design, specs y tasks con la tabla «Open Questions» del design
 - [ ] 0.2 Re-medir en producción, sólo con `SELECT`: columnas, ACL, policies y cantidad de filas de las dos tablas; vistas y funciones que las nombran. Si alguna tiene filas, parar y avisar. Guardar en `evidence/`
 - [ ] 0.3 Elegir el número de migración mirando `main`, los PRs abiertos y las ramas en curso (`20261100000001` está reservado por `fiscal-config-rol-guard`)
 - [ ] 0.4 Volver a leer en los manuales de ARCA la ventana de rechazo de WSAA (§10.6) y los códigos 600 y 601 de WSFEv1 (§1.5). Si cambiaron, ajustar D6 y D7 antes de seguir

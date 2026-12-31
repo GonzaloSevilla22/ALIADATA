@@ -672,21 +672,6 @@ class WSFEAdapter(FiscalDocumentPort):
 
         return token, sign
 
-    async def _read_cert_from_storage(self, path: str) -> bytes:
-        """DEPRECADO (v22): Lee un objeto del bucket privado afip-certs usando service_role.
-
-        En el modelo de delegación (v22) este método ya no se llama — el cert viene
-        del PlatformCredentialProvider. Se mantiene para backward-compat con tests legacy.
-        """
-        if self._service_client is None:
-            raise RuntimeError(
-                "WSFEAdapter: _read_cert_from_storage requiere service_client. "
-                "En el modelo de delegación (v22), usar PlatformCredentialProvider."
-            )
-        # Supabase Storage download
-        response = self._service_client.storage.from_("afip-certs").download(path)
-        return response
-
     def _sign_tra(self, cert: bytes, key: bytes, ambiente: str) -> str:
         """Firma la TRA (CMS PKCS#7) con el certificado AFIP.
 

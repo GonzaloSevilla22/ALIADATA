@@ -63,6 +63,12 @@ import { downloadBlob, openWhatsAppText as openWhatsAppChat, sharePdf, type Shar
 import { useUnitsOfMeasure } from "@/hooks/use-units-of-measure"
 import { resolveUnit } from "@/lib/unit-utils"
 import type { SaleOperation } from "@/lib/group-operations"
+import {
+  ASK_OWNER_FISCAL_SETUP,
+  FISCAL_SETTINGS_PATH,
+  VIEW_FISCAL_SETTINGS_LABEL,
+  useCanConfigureFiscal,
+} from "@/components/fiscal/FiscalSetupAction"
 import { FiscalInvoiceError, fetchFiscalInvoicePdf, type InvoiceCopy } from "@/lib/api/fiscal-invoice"
 import {
   ARCA_CONSTATACION_URL,
@@ -70,9 +76,6 @@ import {
   invoiceDisplayName,
   invoiceFileName,
 } from "@/lib/fiscal-comprobante"
-
-/** Adónde lleva el aviso de datos del emisor incompletos. */
-const FISCAL_SETTINGS_PATH = "/configuracion/fiscal"
 
 // Los helpers de archivo y de compartir (`downloadBlob`, `sharePdf`,
 // `openWhatsAppText`) viven en `lib/document-share.ts` (presupuestos-modulo D9):
@@ -89,15 +92,16 @@ function invoiceErrorMessage(err: unknown): string {
 }
 
 /** Con datos del emisor incompletos, el aviso lleva a completarlos. */
-function issuerDataAction(err: unknown) {
-  return err instanceof FiscalInvoiceError && err.code === "issuer_data_incomplete"
-    ? {
-        action: {
-          label: "Completar datos fiscales",
-          onClick: () => window.location.assign(FISCAL_SETTINGS_PATH),
-        },
-      }
-    : undefined
+function issuerDataAction(err: unknown, canConfigure: boolean) {
+  if (!(err instanceof FiscalInvoiceError && err.code === "issuer_data_incomplete")) return undefined
+  return {
+    // fiscal-config-rol-guard: a quien no configura no se le pide que los complete.
+    ...(canConfigure ? {} : { description: ASK_OWNER_FISCAL_SETUP }),
+    action: {
+      label: canConfigure ? "Completar datos fiscales" : VIEW_FISCAL_SETTINGS_LABEL,
+      onClick: () => window.location.assign(FISCAL_SETTINGS_PATH),
+    },
+  }
 }
 
 interface SaleReceiptButtonProps {
@@ -114,6 +118,7 @@ export function SaleReceiptButton({
   clientFirstName,
 }: SaleReceiptButtonProps) {
   const queryClient = useQueryClient()
+  const canConfigureFiscal = useCanConfigureFiscal()
   const fiscal = op.fiscal
   const invoice = hasPrintableInvoice(fiscal) ? fiscal : null
   const [loadingPrint, setLoadingPrint] = useState(false)
@@ -265,8 +270,8 @@ export function SaleReceiptButton({
 
   // ── Factura (comprobante autorizado) ─────────────────────────────────────
   const showInvoiceError = useCallback((err: unknown) => {
-    toast.error(invoiceErrorMessage(err), issuerDataAction(err))
-  }, [])
+    toast.error(invoiceErrorMessage(err), issuerDataAction(err, canConfigureFiscal))
+  }, [canConfigureFiscal])
 
   const handleInvoice = useCallback(
     async (mode: "view" | "download" | "duplicate") => {
@@ -379,13 +384,13 @@ export function SaleReceiptButton({
       fallbackToInternal = true
       toast.info(
         `${invoiceErrorMessage(err)} Te enviamos el comprobante interno (sin validez fiscal).`,
-        issuerDataAction(err),
+        issuerDataAction(err, canConfigureFiscal),
       )
     } finally {
       setLoadingWa(false)
     }
     if (fallbackToInternal) await handleWhatsApp()
-  }, [invoice, op, baseOpts, readCachedBranding, loadBranding, openWhatsAppText, handleWhatsApp])
+  }, [invoice, op, baseOpts, readCachedBranding, loadBranding, openWhatsAppText, handleWhatsApp, canConfigureFiscal])
 
   return (
     <div className="flex items-center gap-1.5" onClick={(e) => e.stopPropagation()}>

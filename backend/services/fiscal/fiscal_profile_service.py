@@ -1,10 +1,14 @@
 """
 C-27 v21-fiscal-profile — Fiscal service: FiscalProfile + PointOfSale + emisión.
-C-31 v21-wsfe-homologacion-wiring — servicios de upload del cert AFIP + factory.
+C-31 v21-wsfe-homologacion-wiring — factory del adapter.
 
 Capa de servicio (lógica de negocio + guards). Sin lógica en los routers.
 Design ref: D9 (require_role), D10 (multi-PV), D11 (P0422 ambiguous_point_of_sale)
-C-31 Design ref: W1 (dos PEM), W2 (signed PUT, key nunca devuelta), W4 (factory)
+C-31 Design ref: W4 (factory)
+
+fiscal-config-rol-guard: toda escritura de configuración fiscal exige además el rol de
+CUENTA `CAN_CONFIGURE` (dueño o administrador), y la carga de certificado por cuenta se
+retiró (la firma usa la credencial de plataforma).
 """
 from __future__ import annotations
 
@@ -13,7 +17,7 @@ import logging
 from fastapi import HTTPException
 
 from backend.core.errors import pg_errors_as_problems
-from backend.core.guards import require_account_role, require_role, require_platform_admin
+from backend.core.guards import require_account_capability, require_role, require_platform_admin
 from backend.core.rbac import CAN_CONFIGURE
 from backend.repositories.fiscal_profile_repository import (
     PROFILE_TRI_STATE_FIELDS,
@@ -22,8 +26,6 @@ from backend.repositories.fiscal_profile_repository import (
 from backend.repositories.fiscal_document_repository import FiscalDocumentRepository
 from backend.repositories.point_of_sale_repository import PointOfSaleRepository
 from backend.schemas.fiscal import (
-    CertPathUpdate,
-    CertUploadUrlRequest,
     EmitPendingCAERequest,
     EmitSubscriptionPaymentRequest,
     FiscalProfileCreate,
@@ -34,79 +36,6 @@ from backend.services.fiscal.fiscal_document_port import FiscalDocumentPort
 from backend.services.fiscal.platform_credential_provider import PlatformCredentialProvider
 
 logger = logging.getLogger(__name__)
-
-
-# ── Cert upload service (C-31) ────────────────────────────────────────────────
-
-# Mapping canónico: kind → nombre de objeto en bucket afip-certs (W1)
-# El path SIEMPRE se deriva del account_id server-side, nunca del filename del cliente.
-_CERT_OBJECT_NAME = {
-    "cert": "afip.crt",
-    "key":  "afip.key",
-}
-
-
-async def create_cert_upload_url(
-    account_id: str,
-    auth: dict,
-    payload: CertUploadUrlRequest,
-    storage_service_client,
-) -> dict:
-    """Genera una signed upload URL para subir el cert/key al bucket privado afip-certs.
-
-    El path canónico se deriva siempre del account_id del JWT (W2 — el cliente
-    NO elige la ruta para evitar que un usuario A apunte al path de B).
-
-    Seguridad (OQ-2 / W2):
-      - La .key viaja SOLO en el body del signed PUT al bucket privado.
-      - Nunca se loguea, nunca se devuelve en ningún GET.
-
-    Returns: dict {uploadUrl: str, path: str}
-    """
-    require_role(auth, ["user", "admin"])
-
-    object_name = _CERT_OBJECT_NAME[payload.kind]
-    canonical_path = f"{account_id}/{object_name}"
-
-    # Generar signed upload URL server-side vía service_role (aislado — D7/DEC-13)
-    response = storage_service_client.storage.from_("afip-certs").create_signed_upload_url(
-        canonical_path
-    )
-
-    signed_url = response.get("signedURL") or response.get("signed_url") or response.get("url", "")
-
-    return {
-        "uploadUrl": signed_url,
-        "path": canonical_path,
-    }
-
-
-async def set_cert_path(
-    repo: FiscalProfileRepository,
-    auth: dict,
-    account_id: str,
-    payload: CertPathUpdate,
-) -> dict:
-    """Persiste el path del certificado .crt en fiscal_profiles.certificado_afip_path.
-
-    Solo el .crt dispara este PUT (la .key no toca este campo — W2).
-    Usa el upsert existente del repo (COALESCE — no sobrescribe si ya existe
-    un path y se pasa None).
-
-    Hardening (review C-31): la ruta se re-deriva server-side del account_id del JWT
-    ({account_id}/afip.crt) — NO se confía en `payload.path` del cliente. Evita que un
-    usuario apunte su certificado_afip_path a la ruta de otra cuenta. El payload se
-    mantiene por compatibilidad con el frontend, pero su valor no decide la ruta.
-
-    Seguridad: la respuesta NO incluye contenido del cert/key.
-    """
-    require_role(auth, ["user", "admin"])
-
-    canonical_path = f"{account_id}/{_CERT_OBJECT_NAME['cert']}"
-    result = await repo.upsert(account_id, {"certificado_afip_path": canonical_path})
-    if result is None:
-        raise HTTPException(status_code=500, detail="Error al persistir el path del certificado")
-    return result
 
 
 # ── FiscalProfile ──────────────────────────────────────────────────────────────
@@ -144,8 +73,10 @@ async def upsert_fiscal_profile(
     auth: dict,
     account_id: str,
     payload: FiscalProfileCreate,
+    *,
+    conn,
 ) -> dict:
-    """Crea o actualiza el perfil fiscal. Solo owner/admin.
+    """Crea o actualiza el perfil fiscal. Solo owner/admin de la cuenta (`CAN_CONFIGURE`).
 
     v22: usa model_dump(exclude_unset=True) para que campos no enviados (como
     delegacion_autorizada cuando el frontend solo actualiza el perfil base) NO
@@ -153,6 +84,7 @@ async def upsert_fiscal_profile(
     enviados en el payload se actualizan.
     """
     require_role(auth, ["user", "admin"])
+    await require_account_capability(conn, auth, CAN_CONFIGURE)
     # exclude_unset=True: no sobreescribir campos que el frontend no envió.
     # exclude_none=True además: no enviar nulls explícitos (COALESCE del repo lo maneja).
     data = {k: v for k, v in payload.model_dump(exclude_unset=True).items() if v is not None}
@@ -183,9 +115,12 @@ async def create_point_of_sale(
     auth: dict,
     account_id: str,
     payload: PointOfSaleCreate,
+    *,
+    conn,
 ) -> dict:
-    """Crea un punto de venta. Solo owner/admin. La cuenta debe tener perfil fiscal."""
+    """Crea un punto de venta. Solo owner/admin de la cuenta. La cuenta debe tener perfil fiscal."""
     require_role(auth, ["user", "admin"])
+    await require_account_capability(conn, auth, CAN_CONFIGURE)
 
     profile = await fp_repo.get_by_account_id(account_id)
     if profile is None:
@@ -209,9 +144,12 @@ async def deactivate_point_of_sale(
     auth: dict,
     account_id: str,
     pv_id: str,
+    *,
+    conn,
 ) -> dict:
-    """Desactiva un punto de venta. Solo owner/admin."""
+    """Desactiva un punto de venta. Solo owner/admin de la cuenta."""
     require_role(auth, ["user", "admin"])
+    await require_account_capability(conn, auth, CAN_CONFIGURE)
     result = await repo.deactivate(pv_id, account_id)
     if result is None:
         raise HTTPException(status_code=404, detail="Punto de venta no encontrado")
@@ -233,7 +171,7 @@ async def set_default_point_of_sale(
     marca de cualquier otro PV de la cuenta en la misma transacción. PV
     inexistente, de otra cuenta o inactivo → 404 sin tocar la marca vigente.
     """
-    await require_account_role(conn, auth, CAN_CONFIGURE)
+    await require_account_capability(conn, auth, CAN_CONFIGURE)
     result = await repo.set_default(pv_id, account_id)
     if result is None:
         raise HTTPException(
@@ -251,7 +189,7 @@ async def clear_default_point_of_sale(
     conn,
 ) -> None:
     """Deja la cuenta sin punto de venta predeterminado. Guard: CAN_CONFIGURE."""
-    await require_account_role(conn, auth, CAN_CONFIGURE)
+    await require_account_capability(conn, auth, CAN_CONFIGURE)
     await repo.clear_default(account_id)
 
 

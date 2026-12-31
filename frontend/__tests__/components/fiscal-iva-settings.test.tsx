@@ -26,6 +26,11 @@ vi.mock("@/hooks/data/use-fiscal-profile", () => ({
   isValidCuit: () => true,
 }))
 
+// fiscal-config-rol-guard: los avisos que mandan a configurar miran el rol de la cuenta.
+vi.mock("@/hooks/useOrgRole", () => ({
+  useOrgRole: () => ({ roles: ["owner"], rolesResolved: true }),
+}))
+
 import { FiscalSettings, IvaFacturaASection } from "@/components/settings/FiscalSettings"
 
 const perfil = (overrides: Partial<FiscalProfile> = {}): FiscalProfile => ({

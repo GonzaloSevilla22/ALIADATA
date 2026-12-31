@@ -2,7 +2,8 @@
 C-27 v21-fiscal-profile — FiscalProfileRepository.
 
 Acceso a datos de fiscal_profiles vía JWT-passthrough (NUNCA service_role).
-La excepción de service_role para el cert está en WSFEAdapter._read_cert_from_storage.
+`certificado_afip_path` ya no es una entrada (fiscal-config-rol-guard): el upsert lo manda
+siempre en NULL y el COALESCE conserva lo guardado.
 
 Design ref: D9 (RLS por account_id), D1 (1:1 con accounts)
 """
@@ -114,7 +115,7 @@ class FiscalProfileRepository(BaseRepository):
             data.get("iva_condition"),
             data.get("iibb_condition"),
             data.get("ambiente", "homologacion"),
-            data.get("certificado_afip_path"),
+            None,  # certificado_afip_path: sin entrada de usuario (D7)
             data.get("delegacion_autorizada"),
             data.get("razon_social"),
             data.get("nombre_fantasia"),
