@@ -12,7 +12,8 @@
 --   (4)  Importes: design D5, herencia de variante, servicio y reparto entre líneas.
 --   (5)  Cada bloqueo: sin comprobante y sin avance de la numeración.
 --   (6)  Guard de rpc_emit_pending_cae llamado directo.
---   (7)  Producción cerrada para el Responsable Inscripto.
+--   (7)  Producción abierta (20261103000001): el Responsable Inscripto en
+--        produccion ve la vista previa y emite B y A, con los mismos bloqueos.
 --   (8)  Vista previa: igual a lo emitido, sin escrituras, por cuenta.
 --   (9)  Re-emisión tras rejected y voided.
 --   (10) Factura C idéntica a la referencia tomada ANTES de la migración.
@@ -378,10 +379,13 @@ BEGIN
   PERFORM pg_temp.eq('(1) authorize persiste la fecha', v_row->>'fecha_comprobante', '2026-09-25');
   PERFORM pg_temp.eq('(1) sin observaciones', v_row->>'arca_observaciones', NULL);
 
-  -- Un RI en producción sigue rechazado con la llamada vieja (403 en el backend).
+  -- Un RI en producción emite con la llamada vieja de 2 argumentos (apertura).
   v_o := pg_temp.sale('p', NULL, pg_temp.line('p.p', 100));
-  PERFORM pg_temp.rejects('(1) RI producción con 2 args', 'p',
-    format('SELECT public.rpc_emit_sale_invoice(%L, NULL)', v_o), 'P0401', 'ri_production_not_enabled');
+  PERFORM pg_temp.login('p');
+  v_res := public.rpc_emit_sale_invoice(v_o, NULL);
+  PERFORM pg_temp.eq('(1) RI producción con 2 args', v_res->>'comprobante_type', 'factura_b');
+  PERFORM pg_temp.eq('(1) nace en producción',
+    (SELECT ambiente FROM public.fiscal_documents WHERE id = (v_res->>'fiscal_document_id')::uuid), 'produccion');
   RAISE NOTICE 'PASS (1): emit (2), pending_cae (9 y 4), claim_pending y authorize (5) siguen sirviendo al backend desplegado.';
 END $$;
 ROLLBACK TO SAVEPOINT b1;
@@ -646,22 +650,62 @@ ROLLBACK TO SAVEPOINT b6;
 -- ═════════════════════════════════════════════════════════════════════════════
 SAVEPOINT b7;
 DO $$
-DECLARE r record; v_o uuid;
+DECLARE v_o uuid; v_oa uuid; v_plan jsonb; v_res jsonb; d public.fiscal_documents; r record;
 BEGIN
+  -- La cuenta 'p' es un Responsable Inscripto en produccion SIN modalidad de
+  -- Factura A confirmada: así está la cuenta real el día de la apertura.
+  PERFORM pg_temp.client('p.ri', 'p', 'RI Prod', '30-44444444-7', 'responsable_inscripto', 'RI Prod SA');
+  UPDATE public.clients SET fiscal_address = 'Calle Gate 123, Mendoza' WHERE id = pg_temp.id('p.ri');
+
+  -- Factura B: vista previa y emisión.
   v_o := pg_temp.sale('p', 'p.cf', pg_temp.line('p.p', 121));
-  PERFORM pg_temp.rejects('(7) emit', 'p', format('SELECT public.rpc_emit_sale_invoice(%L)', v_o),
-    'P0401', 'ri_production_not_enabled');
-  PERFORM pg_temp.rejects('(7) vista previa', 'p', format('SELECT public.rpc_preview_sale_invoice(%L)', v_o),
-    'P0401', 'ri_production_not_enabled');
-  FOR r IN SELECT unnest(ARRAY['factura_a', 'factura_b', 'factura_c']) AS tipo LOOP
-    PERFORM pg_temp.rejects('(7) directa ' || r.tipo, 'p', pg_temp.direct(r.tipo, NULL, NULL, NULL, pg_temp.bd()),
-      'P0401', 'ri_production_not_enabled');
-    PERFORM pg_temp.rejects('(7) POS ' || r.tipo, 'p',
+  PERFORM pg_temp.login('p');
+  v_plan := public.rpc_preview_sale_invoice(v_o);
+  PERFORM pg_temp.eq('(7) vista previa B', format('%s|%s', v_plan->>'letter', v_plan->'blockers'), 'B|[]');
+  d := pg_temp.emit(v_o);
+  PERFORM pg_temp.eq('(7) B emitida en producción',
+    format('%s/%s/%s/%s/%s', d.comprobante_type, d.status, d.ambiente, d.neto, d.iva_amount),
+    'factura_b/pending_cae/produccion/100.00/21.00');
+
+  -- Factura A sin modalidad confirmada: sigue bloqueada por los tres caminos.
+  v_oa := pg_temp.sale('p', 'p.ri', pg_temp.line('p.p', 121));
+  PERFORM pg_temp.login('p');
+  v_plan := public.rpc_preview_sale_invoice(v_oa);
+  PERFORM pg_temp.eq('(7) vista previa A sin modalidad', v_plan->>'letter', 'A');
+  PERFORM pg_temp.eq('(7) bloqueo de la A',
+    (SELECT string_agg(e->>'code', ',') FROM jsonb_array_elements(v_plan->'blockers') e), 'invoice_a_mode_missing');
+  PERFORM pg_temp.blocked('(7) A sin modalidad', 'p', v_oa, ARRAY['invoice_a_mode_missing']);
+  PERFORM pg_temp.rejects('(7) A directa sin modalidad', 'p',
+    pg_temp.direct('factura_a', 'p.ri', 80, '30444444447', pg_temp.bd()), 'P0422', 'invoice_a_mode_missing');
+
+  -- Con la modalidad confirmada, la A sale en produccion.
+  UPDATE public.fiscal_profiles SET factura_a_modalidad = 'sin_leyenda' WHERE id = pg_temp.id('p.profile');
+  PERFORM pg_temp.login('p');
+  d := pg_temp.emit(v_oa);
+  PERFORM pg_temp.eq('(7) A emitida en producción',
+    format('%s/%s/%s/%s', d.comprobante_type, d.status, d.ambiente, d.receptor_address),
+    'factura_a/pending_cae/produccion/Calle Gate 123, Mendoza');
+
+  -- El resto de los bloqueos, igual que en homologacion.
+  PERFORM pg_temp.rejects('(7) RI con C', 'p', pg_temp.direct('factura_c', NULL, NULL, NULL, NULL),
+    'P0422', 'invalid_comprobante_for_issuer');
+  PERFORM pg_temp.rejects('(7) B sin desglose', 'p', pg_temp.direct('factura_b', NULL, NULL, NULL, NULL),
+    'P0422', 'iva_breakdown_invalid');
+  PERFORM pg_temp.rejects('(7) B a un RI', 'p', pg_temp.direct('factura_b', 'p.ri', 80, '30444444447', pg_temp.bd()),
+    'P0422', 'receptor_invalid_for_type');
+  FOR r IN SELECT unnest(ARRAY['factura_a', 'factura_b']) AS tipo LOOP
+    PERFORM pg_temp.rejects('(7) POS ' || r.tipo || ' sin desglose', 'p',
       format('SELECT public.rpc_quick_sale(%L, NULL, %L::jsonb, ''other'', NULL, %L, NULL, %L)',
         'fab-p-' || gen_random_uuid(), jsonb_build_array(pg_temp.line('p.p', 121)), r.tipo, pg_temp.id('p.branch')),
-      'P0401', 'ri_production_not_enabled');
+      'P0422', CASE r.tipo WHEN 'factura_a' THEN 'receptor_invalid_for_type' ELSE 'iva_breakdown_invalid' END);
   END LOOP;
-  RAISE NOTICE 'PASS (7): un RI en producción no emite por ningún camino.';
+
+  -- Llamada directa bien armada: entra y nace en produccion.
+  PERFORM pg_temp.login('p');
+  EXECUTE pg_temp.direct('factura_b', NULL, NULL, NULL, pg_temp.bd()) INTO v_res;
+  PERFORM pg_temp.eq('(7) B directa en producción',
+    (SELECT ambiente FROM public.fiscal_documents WHERE id = (v_res->>'fiscal_document_id')::uuid), 'produccion');
+  RAISE NOTICE 'PASS (7): un RI en producción ve la vista previa y emite B y A, con los mismos bloqueos.';
 END $$;
 ROLLBACK TO SAVEPOINT b7;
 

@@ -63,16 +63,21 @@ describe("translateEmitInvoiceError", () => {
       .toBe("Tu sesión venció. Te llevamos al inicio de sesión.")
   })
 
-  // factura-a-b-responsable-inscripto: la base responde
-  // ri_production_not_enabled a un RI en producción (design D14). El token
-  // viejo se sigue reconociendo (base anterior a la migración).
+  // Base anterior a la Factura A y B (ventana de despliegue).
+  it("ri_not_supported se sigue reconociendo", () => {
+    expect(translateEmitInvoiceError(
+      "Sin permiso: ri_not_supported: la facturación A/B para Responsables Inscriptos aún no está disponible.",
+    )).toBe("La facturación A/B para Responsables Inscriptos aún no está disponible.")
+  })
+
+  // Un rechazo de la base sin traducción propia (p. ej. durante una ventana de
+  // despliegue): se muestra su explicación, nunca el código interno.
   it.each([
-    ["Sin permiso: ri_production_not_enabled: la Factura A y B estará disponible pronto.",
-      "La Factura A y B estará disponible pronto."],
-    ["Sin permiso: ri_not_supported: la facturación A/B para Responsables Inscriptos aún no está disponible.",
-      "La facturación A/B para Responsables Inscriptos aún no está disponible."],
-  ])("emisor RI todavía cerrado: %s", (raw, expected) => {
-    expect(translateEmitInvoiceError(raw)).toBe(expected)
+    "Sin permiso: codigo_sin_traduccion: la base explica el motivo.",
+    "Conflicto: codigo_sin_traduccion: la base explica el motivo.",
+    "codigo_sin_traduccion: la base explica el motivo.",
+  ])("sin traducción propia: %s", (raw) => {
+    expect(translateEmitInvoiceError(raw)).toBe("La base explica el motivo.")
   })
 })
 
@@ -102,7 +107,6 @@ describe("translateEmitInvoiceError — códigos de Factura A y B", () => {
   it.each([
     ["invoice_plan_changed", "La venta cambió desde que la revisaste. Mirá la vista previa y confirmá de nuevo."],
     ["invoice_data_incomplete", "Faltan datos para emitir la factura."],
-    ["ri_production_not_enabled", "La Factura A y B estará disponible pronto."],
     ["invoice_a_mode_missing", "Indicá en la configuración fiscal qué Factura A te habilitó ARCA."],
     ["invoice_a_mode_unsupported", "La app todavía emite sólo la Factura A sin leyenda."],
     ["invoice_a_habilitation_pending", "ARCA indicó que tu habilitación para emitir Factura A está pendiente. Resolvé el trámite y volvé a confirmar la modalidad en la configuración fiscal."],
