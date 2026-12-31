@@ -115,12 +115,14 @@
 
 ## 10. Homologación
 
-- [ ] 10.1 [PO] Confirmar o regenerar el certificado de homologación y crear la cuenta de prueba y sus tres clientes (proposal, puntos 1 a 3)
-- [ ] 10.2 Consultar `FEParamGetTiposIva` y `FEParamGetCondicionIvaReceptor` en homologación y comparar con los catálogos del código
-- [ ] 10.3 [PO] Emitir desde la app: B a consumidor final, B con DNI, A a RI, A a monotributista y una con dos alícuotas
-- [ ] 10.4 Verificar cada una: CAE, número siguiente al último de ARCA, `FECompConsultar` igual a lo enviado, QR y PDF. Anotar las observaciones devueltas. Evidencia sin CUIT ni nombres
-- [ ] 10.5 Si ARCA rechaza al emisor con 10000 por no ser RI: detenerse y volver al PO con las opciones del punto 4 del proposal
+- [x] 10.1 [PO] Confirmar o regenerar el certificado de homologación y crear la cuenta de prueba y sus tres clientes (proposal, puntos 1 a 3). Hecho 2026-12-31 (el cliente «Responsable Inscripto» lleva un CUIT inventado)
+- [x] 10.2 Consultar `FEParamGetTiposIva` y `FEParamGetCondicionIvaReceptor` en homologación y comparar con los catálogos del código. Hecho 2026-12-31: coinciden (`evidence/ESTADO-10.md`)
+- [x] 10.3 [PO] Emitir desde la app: B a consumidor final, B con DNI, A a RI, A a monotributista y una con dos alícuotas. Hecho 2026-12-31: cuatro comprobantes cubren los cinco casos; el «RI» lleva un CUIT inventado
+- [x] 10.4a Verificar cada una: CAE, número siguiente al último de ARCA, `FECompConsultar` igual a lo guardado, observaciones anotadas. Evidencia sin CUIT ni nombres. Hecho 2026-12-31: 114 coincidencias, 0 diferencias
+- [ ] 10.4b [PO] Abrir el PDF de la Factura B con DNI y leer el QR de un comprobante con un lector real
+- [x] 10.5 Si ARCA rechaza al emisor con 10000 por no ser RI: detenerse y volver al PO con las opciones del punto 4 del proposal. No ocurrió (2026-12-31): homologación autorizó A y B
 - [ ] 10.6 [PO] Conseguir las respuestas de la primera cuenta RI (proposal, puntos 5 a 9) y del contador (punto 10)
+- [x] 10.7 Observación 10238 (CUIT del receptor inexistente) como alerta con acción para corregir el cliente; alertas visibles también en Factura C; texto de la 10234 con dónde se anula. Sólo frontend (D16)
 
 ## 11. Apertura de producción (PR C)
 
@@ -139,5 +141,5 @@
 ## 12. Documentación y cierre
 
 - [ ] 12.1 KB: `04`, `05` (regla de tipo, precios finales, redondeo) y `09`; `CLAUDE.md` + `check_docs_sync.py --fix`
-- [ ] 12.2 `CHANGES.md`: estado y candidatos `nc-real-emision`, `iva-debito-kpis-asientos`, `factura-a-con-leyenda`, `receptor-cuit-doctipo-factura-c`, `iva-exento-no-gravado`, `factura-concepto-servicios`
+- [ ] 12.2 `CHANGES.md`: estado y candidatos `nc-real-emision`, `iva-debito-kpis-asientos`, `factura-a-con-leyenda`, `receptor-cuit-doctipo-factura-c`, `iva-exento-no-gravado`, `factura-concepto-servicios`, `receptor-condiciones-iva-restantes`, `reconciliacion-verifica-comprobante`
 - [ ] 12.3 Archive

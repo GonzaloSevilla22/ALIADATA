@@ -102,6 +102,20 @@ for (const size of SIZES) {
         })
       }
 
+      test("CUIT inexistente (10238): corregir el cliente desde la alerta", async ({ page }) => {
+        await open(page, "observaciones", theme)
+        const fix = page.getByRole("button", { name: "Corregir el CUIT del cliente" })
+        await fix.scrollIntoViewIfNeeded()
+        await expect(page.getByRole("link", { name: "Ir a Clientes" })).toHaveAttribute("href", "/clientes")
+        await noHorizontalOverflow(page)
+        await shot(page, "comprobante-10238", size.width, theme, true)
+        await fix.click()
+        await page.getByRole("heading", { name: "Datos del cliente" }).waitFor()
+        await expect(page.getByLabel("Nombre")).toHaveValue("Distribuidora Inventada")
+        await noHorizontalOverflow(page)
+        await shot(page, "dialogo-corregir-cuit", size.width, theme)
+      })
+
       for (const [caso, name] of [["ordenes", "entrada-ventas-ordenes"], ["conversion", "entrada-conversion"]]) {
         test(name, async ({ page }) => {
           await open(page, caso, theme)

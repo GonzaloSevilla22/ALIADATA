@@ -1,0 +1,32 @@
+AUTOPRUEBA de la sonda (sin red ni certificado, datos inventados)
+  FALLA  datos que coinciden: AssertionError: sólo 0 comparaciones
+  FALLA  control negativo: importe total: AssertionError: no detectó una diferencia en ImpTotal
+  FALLA  control negativo: importe neto: AssertionError: no detectó una diferencia en ImpNeto
+  FALLA  control negativo: IVA: AssertionError: no detectó una diferencia en ImpIVA
+  FALLA  control negativo: otros importes: AssertionError: no detectó una diferencia en ImpOpEx
+  FALLA  control negativo: alícuota de más: AssertionError: no detectó una diferencia en Iva
+  FALLA  control negativo: DocNro: AssertionError: no detectó una diferencia en DocNro
+  FALLA  control negativo: DocTipo: AssertionError: no detectó una diferencia en DocTipo
+  FALLA  control negativo: CAE: AssertionError: no detectó una diferencia en CodAutorizacion
+  FALLA  control negativo: vencimiento del CAE: AssertionError: no detectó una diferencia en FchVto
+  FALLA  control negativo: fecha: AssertionError: no detectó una diferencia en CbteFch
+  FALLA  control negativo: número: AssertionError: no detectó una diferencia en CbteDesde
+  FALLA  control negativo: punto de venta: AssertionError: no detectó una diferencia en PtoVta
+  FALLA  control negativo: concepto: AssertionError: no detectó una diferencia en Concepto
+  FALLA  control negativo: moneda: AssertionError: no detectó una diferencia en MonId
+  FALLA  control negativo: resultado: AssertionError: no detectó una diferencia en Resultado
+  FALLA  control negativo: condición enviada: AssertionError: no detectó una diferencia en CondicionIVAReceptorId
+  FALLA  control negativo: observaciones: AssertionError: no detectó una diferencia en Observaciones
+  FALLA  control negativo: id de alícuota mal mapeado: AssertionError: no detectó una diferencia en TiposIva 10.5
+  FALLA  control negativo: alícuota dada de baja: AssertionError: no detectó una diferencia en TiposIva 21
+  FALLA  control negativo: condición faltante en ARCA: AssertionError: no detectó una diferencia en CondicionIvaReceptor exento
+  FALLA  control negativo: clase no admitida: AssertionError: no detectó una diferencia en CondicionIvaReceptor monotributista
+  FALLA  campo ausente: AssertionError: CondicionIVAReceptorId no quedó como no comparado
+  FALLA  comprobante que ARCA no tiene: AssertionError: no detectó una diferencia en FECompConsultar
+  FALLA  salida sin datos sensibles: AssertionError: faltan importe o fecha de prueba
+  FALLA  saneado: AssertionError: quedó un dato sin enmascarar
+  FALLA  CASE de la migración: AssertionError: el CASE del repositorio no es el de producción
+  FALLA  hash con sal: AssertionError: 
+  FALLA  validación de argumentos: AssertionError: aceptó la combinación inválida 1
+  FALLA  ticket de acceso: AssertionError: 
+Resumen: 0 pasan, 30 fallan

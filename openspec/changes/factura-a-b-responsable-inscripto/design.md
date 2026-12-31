@@ -34,7 +34,7 @@ El apply los vuelve a leer antes de escribir SQL. Si alguno cambió, parte del c
 2. El stub de WSFE nunca opera con `ambiente='produccion'` (dos capas).
 3. Orden de locks: `sales` → `sales_orders` → `fiscal_documents`. La emisión sólo **lee** `sales`.
 4. `fiscal_documents` y `document_sequences` sin escritura directa por PostgREST.
-5. La Factura C del monotributista no cambia: misma fila al emitir, mismo pedido a ARCA, mismo PDF, mismas pantallas.
+5. La Factura C del monotributista no cambia: misma fila al emitir, mismo pedido a ARCA, mismo PDF, mismas pantallas (salvo las alertas de ARCA que obligan a anular, D16).
 
 ## Goals / Non-Goals
 
@@ -295,6 +295,7 @@ ARCA puede autorizar con observaciones. Hoy el adapter las descarta cuando `Resu
 | Código | Qué dice ARCA | Qué hace la app |
 |---|---|---|
 | 10234 | La habilitación de comprobantes del emisor está pendiente. La A emitida se debe anular con nota de crédito | Alerta destacada y bloqueo de nuevas A |
+| 10238 | El CUIT del receptor no existe. Se debe anular con nota de crédito | Alerta destacada con acción para corregir el cliente |
 | 10217 | El receptor está activo en monotributo | Aviso y leyenda en el PDF (D10) |
 | 10063 | El receptor de una A debe estar activo en IVA o monotributo | Aviso persistente |
 | 10188 | Correspondía una Factura de Crédito Electrónica | Aviso persistente |
@@ -311,9 +312,11 @@ Otro código se guarda igual y se muestra con el mensaje de ARCA.
 
 **Bloqueo por 10234.** Se deriva, no se escribe en el perfil: el camino que guarda el CAE no toma locks nuevos. `fiscal_profiles.factura_a_confirmada_at` lo pone el servidor cada vez que el usuario guarda su modalidad, aunque elija la misma. Una A se bloquea con `invoice_a_habilitation_pending` si ese perfil tiene, en su ambiente actual, una A autorizada con 10234 y `arca_observado_at` posterior a esa confirmación. Lo controlan el plan y `rpc_emit_pending_cae`. La B no se bloquea. Si ya había otra A en la cola, sale: el bloqueo alcanza a las emisiones nuevas.
 
-**Qué ve el usuario.** El CAE llega en segundo plano, así que las observaciones aparecen cuando el comprobante pasa a autorizado, en el resultado de la emisión y en `FiscalInvoiceSummary` (`/ventas`, `/ventas/ordenes`). La 10234 dice: «ARCA autorizó esta Factura A pero indica que tu habilitación de comprobantes está pendiente: hay que anularla con una nota de crédito desde ARCA», con enlace a `/configuracion/fiscal`. Ahí se explica que confirmar la modalidad vuelve a habilitar la A y que antes hay que resolver el trámite en ARCA.
+**Qué ve el usuario.** El CAE llega en segundo plano, así que las observaciones aparecen cuando el comprobante pasa a autorizado, en el resultado de la emisión y en `FiscalInvoiceSummary` (`/ventas`, `/ventas/ordenes`). La 10234 dice: «ARCA autorizó esta Factura A, pero indica que tu habilitación de comprobantes está pendiente. Hay que anularla con una nota de crédito: por ahora se hace desde ARCA, en «Comprobantes en línea».», con enlace a `/configuracion/fiscal`. Ahí se explica que confirmar la modalidad vuelve a habilitar la A y que antes hay que resolver el trámite en ARCA.
 
-**Factura C.** Las observaciones se guardan para cualquier tipo, pero se muestran sólo en A y B, para que el monotributista no vea cambios.
+**Factura C.** Las observaciones se guardan para cualquier tipo. Los avisos se muestran sólo en A y B, para que el monotributista no vea cambios; las alertas (10234 y 10238) se muestran en cualquier factura, también C, porque una orden de anular no se puede esconder. En las notas de crédito no se muestra nada.
+
+**Hallazgo de homologación (2026-12-31).** Una Factura A a un cliente cuyo CUIT tenía dígito verificador válido pero no existe en el padrón salió **autorizada** (con CAE) con la observación 10238, que la app mostraba como un aviso genérico. Ahora es alerta: «ARCA autorizó esta factura, pero avisa que el CUIT del cliente no existe en sus registros. Hay que anularla con una nota de crédito: por ahora se hace desde ARCA, en «Comprobantes en línea». Corregí el CUIT del cliente antes de volver a facturarle.», con el formulario del cliente en el lugar (o un enlace a `/clientes` si la pantalla no conoce al cliente). Que una factura emitida por web service se pueda anular desde «Comprobantes en línea» **no está verificado en fuente oficial**: lo confirma el contador. No se agrega bloqueo de nuevas emisiones a ese cliente ni consulta previa al padrón (quedan para decisión del PO).
 
 ### D17 — Credenciales de plataforma por ambiente
 

@@ -29,6 +29,8 @@ interface SaleCheckoutSuccessProps {
   onClose: () => void
   /** Destino de "Ver en Ventas". */
   viewHref?: string
+  /** Cliente de la venta: la alerta de ARCA permite corregirlo. */
+  clientId?: string | null
 }
 
 export function SaleCheckoutSuccess({
@@ -37,6 +39,7 @@ export function SaleCheckoutSuccess({
   replayed = false,
   onClose,
   viewHref = "/ventas",
+  clientId,
 }: SaleCheckoutSuccessProps) {
   const titleRef = useRef<HTMLHeadingElement>(null)
   const { profile } = useFiscalProfile()
@@ -74,6 +77,7 @@ export function SaleCheckoutSuccess({
           salesOrderStatus="confirmed"
           fiscalDocumentId={null}
           ivaConditionEmisor={profile?.ivaCondition ?? null}
+          clientId={clientId}
         />
         <Button asChild variant="outline" size="sm">
           <Link href={viewHref}>Ver en Ventas</Link>

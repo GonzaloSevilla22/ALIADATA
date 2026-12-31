@@ -1,0 +1,27 @@
+Control por mutación: en backend/services/fiscal/comprobante.py (resolve_receptor_doc) se quitó, por un momento,
+DOC_TIPO_DNI de los tipos de documento que se respetan. Mutación revertida después de esta corrida.
+El número de documento inventado del test va reemplazado por <dni-inventado>.
+
+F                                                                        [100%]
+================================== FAILURES ===================================
+___________ TestVistaFacturaB.test_el_qr_a_consumidor_final_con_dni ___________
+
+self = <backend.tests.test_invoice_pdf.TestVistaFacturaB object>
+
+    def test_el_qr_a_consumidor_final_con_dni(self):
+        v = _view_b(receptor_doc_tipo=96, receptor_doc_nro="<dni-inventado>",
+                    receptor_legal_name="Persona Inventada", receptor_iva_condition="consumidor_final",
+                    receptor_address="Pasaje Imaginario 9")
+    
+        payload, _ = _qr_json(v.qr_url)
+    
+>       assert (payload["tipoCmp"], payload["tipoDocRec"], payload["nroDocRec"]) == (6, 96, <dni-inventado>)
+E       assert (6, 99, 0) == (6, 96, <dni-inventado>)
+E         
+E         At index 1 diff: 99 != 96
+E         Use -v to get more diff
+
+backend\tests\test_invoice_pdf.py:1434: AssertionError
+=========================== short test summary info ===========================
+FAILED backend\tests\test_invoice_pdf.py::TestVistaFacturaB::test_el_qr_a_consumidor_final_con_dni
+1 failed in 1.72s

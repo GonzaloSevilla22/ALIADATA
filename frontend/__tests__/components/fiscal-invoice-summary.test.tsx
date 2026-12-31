@@ -14,6 +14,8 @@ import userEvent from "@testing-library/user-event"
 
 import type { SaleFiscalState } from "@/lib/types"
 
+// La alerta 10238 importa el formulario de cliente, que arrastra el cliente del backend.
+vi.mock("@/components/fiscal/ClientFixDialog", () => ({ ClientFixDialog: () => null }))
 vi.mock("@/lib/supabase/client", () => ({
   createClient: () => {
     const chan = { on: () => chan, subscribe: () => chan }
