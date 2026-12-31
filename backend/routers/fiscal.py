@@ -1,13 +1,11 @@
 """
 C-27 v21-fiscal-profile — Router fiscal.
-C-31 v21-wsfe-homologacion-wiring — endpoints de upload del cert + factory.
+C-31 v21-wsfe-homologacion-wiring — factory del adapter.
 
 Endpoints:
   GET  /fiscal/profile          — obtener perfil fiscal de la cuenta
   POST /fiscal/profile          — crear/actualizar perfil fiscal
   PUT  /fiscal/profile          — alias de POST (upsert)
-  POST /fiscal/profile/cert-upload-url — signed upload URL para cert/key (C-31)
-  PUT  /fiscal/profile/cert-path       — persistir path del .crt (C-31)
   GET  /fiscal/points-of-sale   — listar PVs
   POST /fiscal/points-of-sale   — crear PV
   PATCH /fiscal/points-of-sale/{id} — desactivar PV
@@ -32,7 +30,10 @@ dos endpoints de emisión y el endpoint de usuario
 
 Sin lógica de negocio en el router: solo parse + DI + response.
 Design ref: D9, D10, D11; 3 capas: router → service → repository.
-C-31 Design ref: W1 (dos PEM), W2 (signed PUT, .key nunca devuelta), W4 (factory)
+C-31 Design ref: W4 (factory)
+
+fiscal-config-rol-guard: se retiró la carga de certificado por cuenta. Las escrituras del
+perfil y de los puntos de venta pasan la conexión al service, que exige `CAN_CONFIGURE`.
 """
 from __future__ import annotations
 
@@ -53,9 +54,6 @@ from backend.repositories.fiscal_document_repository import FiscalDocumentReposi
 from backend.repositories.fiscal_profile_repository import FiscalProfileRepository
 from backend.repositories.point_of_sale_repository import PointOfSaleRepository
 from backend.schemas.fiscal import (
-    CertPathUpdate,
-    CertUploadUrlOut,
-    CertUploadUrlRequest,
     EmitPendingCAERequest,
     EmitSubscriptionPaymentRequest,
     FiscalProfileCreate,
@@ -108,8 +106,9 @@ async def create_or_update_profile(
     auth: dict = Depends(get_current_user),
     account_id: uuid.UUID = Depends(get_account_id),
     repo: FiscalProfileRepository = Depends(get_fp_repo),
+    conn: asyncpg.Connection = Depends(get_db_conn),
 ):
-    return await svc.upsert_fiscal_profile(repo, auth, str(account_id), payload)
+    return await svc.upsert_fiscal_profile(repo, auth, str(account_id), payload, conn=conn)
 
 
 @router.put("/profile", response_model=FiscalProfileOut, status_code=200)
@@ -118,89 +117,9 @@ async def update_profile(
     auth: dict = Depends(get_current_user),
     account_id: uuid.UUID = Depends(get_account_id),
     repo: FiscalProfileRepository = Depends(get_fp_repo),
+    conn: asyncpg.Connection = Depends(get_db_conn),
 ):
-    return await svc.upsert_fiscal_profile(repo, auth, str(account_id), payload)
-
-
-# ── Cert upload endpoints (C-31) ─────────────────────────────────────────────
-
-def get_storage_service_client():
-    """Dependency: Supabase Storage service client (service_role, D7/DEC-13).
-
-    Genera el cliente de Storage con service_role SOLO para operaciones aisladas del cert:
-      - generar la signed upload URL (cert-upload-url)
-    Puede ser sobreescrito en tests vía app.dependency_overrides.
-    """
-    from backend.core.config import settings as _settings
-    try:
-        from supabase import create_client  # type: ignore[import]
-        # fix/service-role-key-env-alias: `Settings` no declara
-        # `supabase_service_role_key` — el campo real es `service_role_key`
-        # (alias SUPABASE_SERVICE_ROLE_KEY/SERVICE_ROLE_KEY). El atributo
-        # viejo levantaba AttributeError en cualquier llamada real a este
-        # endpoint (deprecated, sin cobertura de test porque siempre se
-        # override vía app.dependency_overrides).
-        return create_client(_settings.supabase_url, _settings.service_role_key)
-    except ImportError as exc:
-        raise HTTPException(
-            status_code=503,
-            detail="Supabase Storage client no disponible en este entorno. Instalar: pip install supabase",
-        ) from exc
-
-
-@router.post(
-    "/profile/cert-upload-url",
-    response_model=CertUploadUrlOut,
-    status_code=200,
-    # v22 DEPRECATED: este endpoint es del modelo per-account (pre-delegación).
-    # En el modelo de delegación (v22), el cert vive en AFIP_PLATFORM_CERT (env Render)
-    # y NO se sube por cuenta. Endpoint conservado como fallback avanzado (OQ-2).
-    # No usar en nuevas integraciones — el flujo normal es Administrador de Relaciones ARCA.
-    deprecated=True,
-    summary="[DEPRECATED v22] Generar URL de upload de certificado per-account (fallback avanzado)",
-)
-async def cert_upload_url(
-    payload: CertUploadUrlRequest,
-    auth: dict = Depends(get_current_user),
-    account_id: uuid.UUID = Depends(get_account_id),
-    storage_client=Depends(get_storage_service_client),
-):
-    """Genera una signed upload URL para subir el certificado o la clave privada.
-
-    DEPRECADO (v22): el modelo de delegación (v22) usa el cert de plataforma
-    (AFIP_PLATFORM_CERT en env Render), no cert per-account. Este endpoint se
-    conserva como opción avanzada/fallback para integraciones legacy (OQ-2).
-
-    El path canónico se deriva server-side del account_id del JWT (W1, W2).
-    La .key viaja solo en el PUT al bucket privado — nunca se loguea ni devuelve.
-
-    Governance CRÍTICO: usa service_role SOLO para generar la signed URL (D7/DEC-13).
-    """
-    result = await svc.create_cert_upload_url(str(account_id), auth, payload, storage_client)
-    return result
-
-
-@router.put(
-    "/profile/cert-path",
-    response_model=FiscalProfileOut,
-    status_code=200,
-    # v22 DEPRECATED: idem cert-upload-url — fallback avanzado del modelo per-account.
-    deprecated=True,
-    summary="[DEPRECATED v22] Persistir path del certificado per-account (fallback avanzado)",
-)
-async def update_cert_path(
-    payload: CertPathUpdate,
-    auth: dict = Depends(get_current_user),
-    account_id: uuid.UUID = Depends(get_account_id),
-    repo: FiscalProfileRepository = Depends(get_fp_repo),
-):
-    """Persiste el path del certificado .crt en fiscal_profiles.
-
-    DEPRECADO (v22): el modelo de delegación usa el cert de plataforma (env Render).
-    Solo el .crt dispara este PUT. La .key NO toca este campo (W2).
-    La respuesta es FiscalProfileOut — sin contenido del cert/key.
-    """
-    return await svc.set_cert_path(repo, auth, str(account_id), payload)
+    return await svc.upsert_fiscal_profile(repo, auth, str(account_id), payload, conn=conn)
 
 
 # ── PointOfSale endpoints ─────────────────────────────────────────────────────
@@ -221,8 +140,11 @@ async def create_point_of_sale(
     account_id: uuid.UUID = Depends(get_account_id),
     pv_repo: PointOfSaleRepository = Depends(get_pv_repo),
     fp_repo: FiscalProfileRepository = Depends(get_fp_repo),
+    conn: asyncpg.Connection = Depends(get_db_conn),
 ):
-    return await svc.create_point_of_sale(pv_repo, fp_repo, auth, str(account_id), payload)
+    return await svc.create_point_of_sale(
+        pv_repo, fp_repo, auth, str(account_id), payload, conn=conn
+    )
 
 
 @router.patch("/points-of-sale/{pv_id}", response_model=PointOfSaleOut)
@@ -231,8 +153,9 @@ async def deactivate_point_of_sale(
     auth: dict = Depends(get_current_user),
     account_id: uuid.UUID = Depends(get_account_id),
     repo: PointOfSaleRepository = Depends(get_pv_repo),
+    conn: asyncpg.Connection = Depends(get_db_conn),
 ):
-    return await svc.deactivate_point_of_sale(repo, auth, str(account_id), pv_id)
+    return await svc.deactivate_point_of_sale(repo, auth, str(account_id), pv_id, conn=conn)
 
 
 # punto-venta-seleccion (D9): `/default` como sub-recurso — no choca con el

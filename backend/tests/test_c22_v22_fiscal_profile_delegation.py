@@ -17,6 +17,15 @@ from uuid import UUID
 
 import pytest
 
+from backend.tests.conftest import account_roles_fetchval
+
+
+def _owner_conn() -> AsyncMock:
+    """La base confirma que el actor es dueño (`CAN_CONFIGURE` se resuelve contra ella)."""
+    conn = AsyncMock()
+    conn.fetchval = account_roles_fetchval(["owner"])
+    return conn
+
 
 # =============================================================================
 # §7.1 RED → §7.2 GREEN — GET /fiscal/profile expone delegacion_autorizada + platform_representante_cuit
@@ -146,7 +155,7 @@ class TestUpsertFiscalProfilePersistsDelegationFlag:
             delegacion_autorizada=True,
         )
 
-        result = await svc.upsert_fiscal_profile(mock_repo, auth, "bbbbbbbb-bbbb-bbbb-bbbb-bbbbbbbbbbbb", payload)
+        result = await svc.upsert_fiscal_profile(mock_repo, auth, "bbbbbbbb-bbbb-bbbb-bbbb-bbbbbbbbbbbb", payload, conn=_owner_conn())
 
         # Verificar que el repo recibió delegacion_autorizada
         call_kwargs = mock_repo.upsert.call_args
@@ -179,7 +188,7 @@ class TestUpsertFiscalProfilePersistsDelegationFlag:
             # delegacion_autorizada NO especificado → exclude_unset lo omite
         )
 
-        await svc.upsert_fiscal_profile(mock_repo, auth, "bbb", payload)
+        await svc.upsert_fiscal_profile(mock_repo, auth, "bbb", payload, conn=_owner_conn())
 
         call_kwargs = mock_repo.upsert.call_args
         upsert_data = call_kwargs[0][1] if call_kwargs[0] else call_kwargs[1].get("data", {})
@@ -216,7 +225,7 @@ class TestDelegationFlagRoleGuard:
         )
 
         with pytest.raises(HTTPException) as exc_info:
-            await svc.upsert_fiscal_profile(mock_repo, auth, "bbb", payload)
+            await svc.upsert_fiscal_profile(mock_repo, auth, "bbb", payload, conn=_owner_conn())
 
         assert exc_info.value.status_code == 403, (
             f"Member debe recibir 403 al intentar upsert. Status: {exc_info.value.status_code}"
@@ -244,7 +253,7 @@ class TestDelegationFlagRoleGuard:
             delegacion_autorizada=True,
         )
 
-        result = await svc.upsert_fiscal_profile(mock_repo, auth, "bbb", payload)
+        result = await svc.upsert_fiscal_profile(mock_repo, auth, "bbb", payload, conn=_owner_conn())
         assert result is not None
         mock_repo.upsert.assert_called_once()
 

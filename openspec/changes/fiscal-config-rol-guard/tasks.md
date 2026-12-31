@@ -23,12 +23,12 @@ Governance CRÍTICO. Nada de esto empieza sin la aprobación del PO (0.1). Cada 
 
 ## 2. Entrega A: backend
 
-- [ ] 2.1 (RED) Tests de `upsert_fiscal_profile`, `create_point_of_sale` y `deactivate_point_of_sale`: 403 con `code = insufficient_role` para cada rol que no configura; éxito para dueño y administrador; un token que declara administrador cuando la base ya no lo tiene recibe 403
-- [ ] 2.2 Los tres servicios reciben la conexión y llaman `require_account_capability(conn, auth, CAN_CONFIGURE)`; el router agrega `Depends(get_db_conn)`
-- [ ] 2.3 (RED) Tests del retiro del certificado: las dos rutas no existen y `certificado_afip_path` en el cuerpo de `POST /fiscal/profile` no se guarda
-- [ ] 2.4 Quitar los dos endpoints, `create_cert_upload_url`, `set_cert_path`, `get_storage_service_client`, `CertUploadUrlRequest`, `CertUploadUrlOut`, `CertPathUpdate`, `_read_cert_from_storage` y el campo de entrada. Ajustar `test_c31_wsfe_homologacion_wiring.py`
+- [x] 2.1 (RED) Tests de `upsert_fiscal_profile`, `create_point_of_sale` y `deactivate_point_of_sale`: 403 con `code = insufficient_role` para cada rol que no configura; éxito para dueño y administrador; un token que declara administrador cuando la base ya no lo tiene recibe 403
+- [x] 2.2 Los tres servicios reciben la conexión y llaman `require_account_capability(conn, auth, CAN_CONFIGURE)`; el router agrega `Depends(get_db_conn)`
+- [x] 2.3 (RED) Tests del retiro del certificado: las dos rutas no existen y `certificado_afip_path` en el cuerpo de `POST /fiscal/profile` no se guarda
+- [x] 2.4 Quitar los dos endpoints, `create_cert_upload_url`, `set_cert_path`, `get_storage_service_client`, `CertUploadUrlRequest`, `CertUploadUrlOut`, `CertPathUpdate`, `_read_cert_from_storage` y el campo de entrada. Ajustar `test_c31_wsfe_homologacion_wiring.py`
 - [ ] 2.5 Test de integración contra Postgres real (`-m "integration and not arca"`): un vendedor y un administrador por HTTP sobre el perfil y los puntos de venta
-- [ ] 2.6 Suite del backend completa, con la cobertura por encima del umbral
+- [x] 2.6 Suite del backend completa, con la cobertura por encima del umbral
 
 ## 3. Entrega A: frontend
 
