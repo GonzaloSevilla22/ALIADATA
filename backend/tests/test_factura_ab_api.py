@@ -101,6 +101,8 @@ async def _call(async_client, mock_pool, db: _Db, method: str, path: str, *,
                 role: str = "user", **kwargs):
     pool, conn = mock_pool
     conn.fetchrow = AsyncMock(side_effect=db.fetchrow)
+    # fiscal-config-rol-guard: la emisión exige `CAN_INVOICE` en la cuenta.
+    conn.fetchval = account_roles_fetchval(["owner"])
     with patch("backend.core.database.pool", pool):
         return await async_client.request(
             method, path, headers={"Authorization": f"Bearer {make_token({'role': role})}"},

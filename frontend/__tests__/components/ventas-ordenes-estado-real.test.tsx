@@ -14,6 +14,8 @@ import React from "react"
 
 const { orders } = vi.hoisted(() => ({ orders: { rows: [] as Record<string, unknown>[] } }))
 
+// fiscal-config-rol-guard: «Facturar» depende del rol de la cuenta (`useCanInvoice`).
+vi.mock("@/hooks/useOrgRole", () => ({ useOrgRole: () => ({ roles: ["owner"], rolesResolved: true }) }))
 vi.mock("@/lib/api/python-client", () => ({ pythonClient: { get: vi.fn(), post: vi.fn() } }))
 vi.mock("sonner", () => ({ toast: { success: vi.fn(), error: vi.fn(), info: vi.fn() } }))
 vi.mock("@/lib/supabase/client", () => ({

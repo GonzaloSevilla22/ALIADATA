@@ -49,6 +49,14 @@ export const CAN_VOID_DELIVERY_NOTE: readonly OrgRole[] = ["owner", "admin"]
 export const CAN_SELL: readonly OrgRole[] = ["owner", "admin", "seller", "cashier"]
 
 /**
+ * fiscal-config-rol-guard (D1/D13) — emitir un comprobante fiscal de venta («Facturar»). Espejo de `CAN_INVOICE` de
+ * `backend/core/rbac.py` y del `ARRAY[...]` del guard de `rpc_emit_pending_cae` (migración 20261101000001):
+ * `backend/tests/test_fiscal_invoice_rol_guard.py` lee los tres y falla si divergen. Hoy coincide con `CAN_SELL` pero va
+ * con nombre propio: si facturar y vender se separan, cambia una constante.
+ */
+export const CAN_INVOICE: readonly OrgRole[] = ["owner", "admin", "seller", "cashier"]
+
+/**
  * remitos-compra (D12) — recibir mercadería con un remito de compra (emitir y
  * editar: suma stock). Espejo de `CAN_RECEIVE_PURCHASE` de `backend/core/rbac.py`
  * y del `allowed_role` de `NULL -> issued` del catálogo `delivery_note_purchase`.

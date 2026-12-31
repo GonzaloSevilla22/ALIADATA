@@ -27,6 +27,8 @@ const { postMock, toastMock } = vi.hoisted(() => ({
   toastMock: { success: vi.fn(), error: vi.fn(), info: vi.fn() },
 }))
 
+// fiscal-config-rol-guard: «Facturar» depende del rol de la cuenta (`useCanInvoice`).
+vi.mock("@/hooks/useOrgRole", () => ({ useOrgRole: () => ({ roles: ["owner"], rolesResolved: true }) }))
 vi.mock("@/lib/api/python-client", () => ({ pythonClient: { get: vi.fn(), post: postMock } }))
 vi.mock("sonner", () => ({ toast: toastMock }))
 vi.mock("@/hooks/data/use-fiscal-profile", () => ({

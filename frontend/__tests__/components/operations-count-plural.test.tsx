@@ -11,6 +11,8 @@ import { PurchaseOperationsList } from "@/components/compras/purchase-operations
 import type { Sale, Purchase } from "@/lib/types"
 import type { PaginationMeta } from "@/lib/pagination-utils"
 
+// fiscal-config-rol-guard: «Facturar» depende del rol de la cuenta (`useCanInvoice`).
+vi.mock("@/hooks/useOrgRole", () => ({ useOrgRole: () => ({ roles: ["owner"], rolesResolved: true }) }))
 // edicion-operaciones-con-dinero (tanda C): el detalle expandido monta el historial de cambios, que consulta por react-query + python-client.
 // La alerta 10238 importa el formulario de cliente, que arrastra el cliente del backend.
 vi.mock("@/components/fiscal/ClientFixDialog", () => ({ ClientFixDialog: () => null }))
