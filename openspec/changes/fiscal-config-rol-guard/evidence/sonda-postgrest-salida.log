@@ -1,0 +1,20 @@
+Vendedor (rol de carga que no configura):
+  PATCH fiscal_profiles (ambiente)                           HTTP 500  code=P0403 message=insufficient_role: tu rol no permite cambiar la configuración fiscal (requiere dueño o administrador)
+  PATCH points_of_sale (is_active)                           HTTP 500  code=P0403 message=insufficient_role: tu rol no permite cambiar los puntos de venta (requiere dueño o administrador)
+  POST points_of_sale                                        HTTP 500  code=P0403 message=insufficient_role: tu rol no permite cambiar los puntos de venta (requiere dueño o administrador)
+  GET fiscal_profiles (lectura)                              HTTP 200  filas=1
+Dueño:
+  PATCH fiscal_profiles (iva_condition)                      HTTP 200  filas=1
+  PATCH points_of_sale (is_active)                           HTTP 200  filas=1
+  DELETE points_of_sale                                      HTTP 403  code=42501 message=permission denied for table points_of_sale
+Sin sesión (anon):
+  GET fiscal_profiles                                        HTTP 401  code=42501 message=permission denied for table fiscal_profiles
+Estado final en la base:
+  ambiente=homologacion iva_condition=exento punto de venta activo=False puntos de venta=1
+Rastro en audit_logs:
+  fiscal_profile.created       hecho por el dueño=None  metadata={"cuit": "20990630045", "ambiente": "homologacion", "iva_condition": "monotributista", "iva_rate_default": 21.00, "factura_a_modalidad": null, "delegacion_autorizada": false}
+  point_of_sale.created        hecho por el dueño=None  metadata={"numero": 3, "branch_id": null, "is_active": true, "is_default": false}
+  fiscal_profile.updated       hecho por el dueño=True  metadata={"changes": {"iva_condition": {"after": "exento", "before": "monotributista"}}, "other_changed": []}
+  point_of_sale.deactivated    hecho por el dueño=True  metadata={"numero": 3, "changes": {"is_active": {"after": false, "before": true}}, "other_changed": []}
+Limpieza: usuarios de la sonda que quedan = 0
+SONDA OK: por la API de datos el vendedor recibe P0403 en cada escritura, el dueño escribe y deja rastro, nadie borra y anon no lee.

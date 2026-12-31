@@ -23,7 +23,15 @@ from unittest.mock import AsyncMock, MagicMock, patch
 import pytest
 from pydantic import ValidationError
 
-from backend.tests.conftest import TEST_ACCOUNT_ID, make_token
+from backend.tests.conftest import TEST_ACCOUNT_ID, account_roles_fetchval, make_token
+
+
+def _owner_conn() -> AsyncMock:
+    """La base confirma que el actor es dueño (`CAN_CONFIGURE` se resuelve contra ella)."""
+    conn = AsyncMock()
+    conn.fetchval = account_roles_fetchval(["owner"])
+    return conn
+
 
 ACCOUNT_ID = str(TEST_ACCOUNT_ID)
 
@@ -158,7 +166,7 @@ async def _data_que_llega_al_repo(payload_dict: dict) -> dict:
     repo = MagicMock()
     repo.upsert = AsyncMock(return_value=PROFILE_ROW)
     await svc.upsert_fiscal_profile(
-        repo, {"role": "user"}, ACCOUNT_ID, FiscalProfileCreate(**payload_dict),
+        repo, {"role": "user"}, ACCOUNT_ID, FiscalProfileCreate(**payload_dict), conn=_owner_conn()
     )
     args = repo.upsert.call_args.args
     return args[1]

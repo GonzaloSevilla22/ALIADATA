@@ -27,8 +27,7 @@
  */
 
 import { useEffect, useState } from "react"
-import Link from "next/link"
-import { AlertCircle, FileText, ExternalLink } from "lucide-react"
+import { AlertCircle, FileText } from "lucide-react"
 import { Button } from "@/components/ui/button"
 import {
   Dialog,
@@ -38,6 +37,7 @@ import {
   DialogDescription,
   DialogFooter,
 } from "@/components/ui/dialog"
+import { FiscalSetupAction } from "@/components/fiscal/FiscalSetupAction"
 import { PointOfSaleSelect } from "@/components/fiscal/PointOfSaleSelect"
 import { activePointsOfSale } from "@/lib/fiscal-point-of-sale"
 import type { PointOfSale } from "@/hooks/data/use-points-of-sale"
@@ -84,16 +84,17 @@ export function DelegationNotice({ onNavigate }: { onNavigate: () => void }) {
       <div className="flex flex-col gap-1">
         <span className="font-medium">Delegación en ARCA no autorizada</span>
         <span className="text-xs text-muted-foreground">
-          Si todavía no autorizaste a Aliadata a facturar en tu nombre, ARCA va a
-          rechazar el comprobante. Autorizá la delegación y confirmalo en Datos fiscales.
+          Sin la autorización a Aliadata para facturar en tu nombre, ARCA va a rechazar
+          el comprobante.
         </span>
-        <Link
-          href="/configuracion/fiscal"
-          className="text-xs underline underline-offset-2 hover:opacity-80 flex items-center gap-1"
-          onClick={onNavigate}
-        >
-          Configurar autorización <ExternalLink className="h-3 w-3" />
-        </Link>
+        <FiscalSetupAction
+          instruction="Autorizá la delegación y confirmalo en Datos fiscales."
+          label="Configurar autorización"
+          icon
+          linkClassName="text-xs hover:opacity-80"
+          instructionClassName="text-xs"
+          onNavigate={onNavigate}
+        />
       </div>
     </div>
   )
@@ -151,14 +152,14 @@ export function EmitirComprobanteDialog({
               <AlertCircle className="h-4 w-4 mt-0.5 shrink-0" />
               <div className="flex flex-col gap-1">
                 <span className="font-medium">Perfil fiscal no configurado</span>
-                <span className="text-xs">Configurá tu CUIT y condición IVA antes de emitir.</span>
-                <Link
-                  href="/configuracion/fiscal"
-                  className="text-xs underline underline-offset-2 hover:opacity-80 flex items-center gap-1"
-                  onClick={() => onOpenChange(false)}
-                >
-                  Ir a Datos fiscales <ExternalLink className="h-3 w-3" />
-                </Link>
+                <FiscalSetupAction
+                  instruction="Configurá tu CUIT y condición IVA antes de emitir."
+                  instructionClassName="text-xs"
+                  label="Ir a Datos fiscales"
+                  icon
+                  linkClassName="text-xs hover:opacity-80"
+                  onNavigate={() => onOpenChange(false)}
+                />
               </div>
             </div>
           )}
@@ -169,14 +170,14 @@ export function EmitirComprobanteDialog({
               <AlertCircle className="h-4 w-4 mt-0.5 shrink-0 text-warning" />
               <div className="flex flex-col gap-1">
                 <span className="font-medium">Sin puntos de venta activos</span>
-                <span className="text-xs text-muted-foreground">Creá al menos un punto de venta para poder emitir.</span>
-                <Link
-                  href="/configuracion/fiscal"
-                  className="text-xs underline underline-offset-2 hover:opacity-80 flex items-center gap-1"
-                  onClick={() => onOpenChange(false)}
-                >
-                  Configurar puntos de venta <ExternalLink className="h-3 w-3" />
-                </Link>
+                <FiscalSetupAction
+                  instruction="Creá al menos un punto de venta para poder emitir."
+                  instructionClassName="text-xs text-muted-foreground"
+                  label="Configurar puntos de venta"
+                  icon
+                  linkClassName="text-xs hover:opacity-80"
+                  onNavigate={() => onOpenChange(false)}
+                />
               </div>
             </div>
           )}

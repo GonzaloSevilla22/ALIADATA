@@ -41,12 +41,12 @@
  */
 
 import { useState } from "react"
-import Link from "next/link"
 import { useQueryClient } from "@tanstack/react-query"
-import { Receipt, AlertCircle, Loader2, ExternalLink } from "lucide-react"
+import { Receipt, AlertCircle, Loader2 } from "lucide-react"
 import { toast } from "sonner"
 
 import { Button } from "@/components/ui/button"
+import { FiscalSetupAction } from "@/components/fiscal/FiscalSetupAction"
 import { FiscalDocumentBadge, type FiscalDocumentStatus } from "@/components/fiscal/FiscalDocumentBadge"
 import { EmitirComprobanteDialog } from "@/components/fiscal/EmitirComprobanteDialog"
 import { ArcaObservations } from "@/components/fiscal/ArcaObservations"
@@ -167,12 +167,7 @@ export function EmitInvoiceButton({
       <div className="flex flex-wrap items-center gap-1.5 text-xs text-muted-foreground">
         <AlertCircle className="h-3.5 w-3.5 shrink-0 text-warning" />
         <span>Sin punto de venta</span>
-        <Link
-          href="/configuracion/fiscal"
-          className="inline-flex items-center gap-1 underline underline-offset-2 hover:text-foreground"
-        >
-          Configurar <ExternalLink className="h-3 w-3" />
-        </Link>
+        <FiscalSetupAction label="Configurar" icon linkClassName="hover:text-foreground" />
       </div>
     )
   }

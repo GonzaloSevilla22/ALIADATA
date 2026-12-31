@@ -3,40 +3,40 @@ Governance CRÍTICO. Nada de esto empieza sin la aprobación del PO (0.1). Cada 
 ## 0. Antes de escribir código
 
 - [x] 0.1 Aprobación escrita del PO y respuesta a OQ-1 a OQ-6, anotadas en `proposal.md`. Si alguna va por la alternativa, ajustar design, specs y tasks con la tabla «Open Questions» del design antes de empezar. **PO 2026-12-31: «apruebo», las seis por la recomendada**
-- [ ] 0.2 Re-medir en producción, sólo con `SELECT`: privilegios, policies y disparadores de `fiscal_profiles` y `points_of_sale`; ACL y md5 del cuerpo de `rpc_emit_pending_cae` y `rpc_next_document_number`; policies y objetos del bucket `afip-certs`; asignaciones de rol activas por rol. Guardar la salida en `evidence/`
-- [ ] 0.3 Elegir el número de migración mirando `main`, los PRs abiertos y las ramas en curso
+- [x] 0.2 Re-medir en producción, sólo con `SELECT`: privilegios, policies y disparadores de `fiscal_profiles` y `points_of_sale`; ACL y md5 del cuerpo de `rpc_emit_pending_cae` y `rpc_next_document_number`; policies y objetos del bucket `afip-certs`; asignaciones de rol activas por rol. Guardar la salida en `evidence/`
+- [x] 0.3 Elegir el número de migración mirando `main`, los PRs abiertos y las ramas en curso
 
 ## 1. Entrega A: base
 
-- [ ] 1.1 (RED) Gate `supabase/tests/test_fiscal_config_rol_guard.sql`, a partir de `evidence/sonda-roles.sql`. Con cada uno de los ocho roles como `authenticated`: `UPDATE` y upsert del perfil, alta y baja de punto de venta, predeterminado, cambio de `account_id` y de `fiscal_profile_id`. Esperado: dueño y administrador escriben; vendedor, cajero, depósito, compras y contable reciben `P0403`; el observador es rechazado; un administrador con el rol vencido recibe `P0403`. Guardar la corrida en rojo en `evidence/`
-- [ ] 1.2 (RED) En el mismo gate: una sesión privilegiada escribe aunque le queden los claims de un caso anterior; `authenticated` sin claims no escribe; una función `SECURITY DEFINER` invocada por un vendedor no escribe; `anon` no tiene ningún privilegio; `authenticated` no tiene `DELETE` ni `TRUNCATE` y un borrado directo se rechaza; eliminar una cuenta sigue borrando en cascada su perfil y sus puntos de venta; las funciones de disparador no tienen `EXECUTE` para `PUBLIC`, `anon` ni `authenticated`
-- [ ] 1.3 (RED) En el mismo gate, el rastro: alta del perfil, cambio de ambiente con valor anterior y nuevo, guardado idéntico sin fila nueva, baja de punto de venta, y la misma fila cuando el cambio entra sin pasar por la API
-- [ ] 1.4 Revisar las fixtures de los quince gates y los dos tests de integración que siembran estas tablas: ninguna puede hacerlo bajo `SET LOCAL ROLE authenticated` con un usuario que no sea dueño o administrador (design D3). Confirmar con PostgREST y con el backend locales que `current_setting('role', true)` vale `authenticated` en una escritura real
-- [ ] 1.5 Migración: control de escritura en `fiscal_profiles` (`BEFORE INSERT OR UPDATE`, sin `DELETE`: design D2) con `_account_assert_capability` y `account_id` inmutable. Comparar contra `OLD` sólo en `UPDATE`. `REVOKE` de la función y `COMMENT`
-- [ ] 1.6 Migración: reemplazar `trg_points_of_sale_guard_default` y `points_of_sale_guard_default_owner_admin` por el control de toda escritura en `points_of_sale`, con `account_id` y `fiscal_profile_id` inmutables
-- [ ] 1.7 Migración: `REVOKE ALL` a `anon` y `REVOKE DELETE, TRUNCATE, REFERENCES, TRIGGER` a `authenticated` en las dos tablas
-- [ ] 1.8 Migración: disparador de rastro `AFTER INSERT OR UPDATE` sobre las dos tablas (design D8)
-- [ ] 1.9 Migración: retirar las policies `afip_certs_select`, `afip_certs_insert` y `afip_certs_update`
-- [ ] 1.10 Script de rollback en `evidence/` y ensayo en el stack local
-- [ ] 1.11 `test_punto_venta_predeterminado.sql`: (i-a) e (i-b) esperan `P0403`; (i-c) se invierte (el vendedor ya no escribe ningún campo)
+- [x] 1.1 (RED) Gate `supabase/tests/test_fiscal_config_rol_guard.sql`, a partir de `evidence/sonda-roles.sql`. Con cada uno de los ocho roles como `authenticated`: `UPDATE` y upsert del perfil, alta y baja de punto de venta, predeterminado, cambio de `account_id` y de `fiscal_profile_id`. Esperado: dueño y administrador escriben; vendedor, cajero, depósito, compras y contable reciben `P0403`; el observador es rechazado; un administrador con el rol vencido recibe `P0403`. Guardar la corrida en rojo en `evidence/`
+- [x] 1.2 (RED) En el mismo gate: una sesión privilegiada escribe aunque le queden los claims de un caso anterior; `authenticated` sin claims no escribe; una función `SECURITY DEFINER` invocada por un vendedor no escribe; `anon` no tiene ningún privilegio; `authenticated` no tiene `DELETE` ni `TRUNCATE` y un borrado directo se rechaza; eliminar una cuenta sigue borrando en cascada su perfil y sus puntos de venta; las funciones de disparador no tienen `EXECUTE` para `PUBLIC`, `anon` ni `authenticated`
+- [x] 1.3 (RED) En el mismo gate, el rastro: alta del perfil, cambio de ambiente con valor anterior y nuevo, guardado idéntico sin fila nueva, baja de punto de venta, y la misma fila cuando el cambio entra sin pasar por la API
+- [x] 1.4 Revisar las fixtures de los quince gates y los dos tests de integración que siembran estas tablas: ninguna puede hacerlo bajo `SET LOCAL ROLE authenticated` con un usuario que no sea dueño o administrador (design D3). Confirmar con PostgREST y con el backend locales que `current_setting('role', true)` vale `authenticated` en una escritura real
+- [x] 1.5 Migración: control de escritura en `fiscal_profiles` (`BEFORE INSERT OR UPDATE`, sin `DELETE`: design D2) con `_account_assert_capability` y `account_id` inmutable. Comparar contra `OLD` sólo en `UPDATE`. `REVOKE` de la función y `COMMENT`
+- [x] 1.6 Migración: reemplazar `trg_points_of_sale_guard_default` y `points_of_sale_guard_default_owner_admin` por el control de toda escritura en `points_of_sale`, con `account_id` y `fiscal_profile_id` inmutables
+- [x] 1.7 Migración: `REVOKE ALL` a `anon` y `REVOKE DELETE, TRUNCATE, REFERENCES, TRIGGER` a `authenticated` en las dos tablas
+- [x] 1.8 Migración: disparador de rastro `AFTER INSERT OR UPDATE` sobre las dos tablas (design D8)
+- [x] 1.9 Migración: retirar las policies `afip_certs_select`, `afip_certs_insert` y `afip_certs_update`
+- [x] 1.10 Script de rollback en `supabase/migrations_bak/rollback_20261100000001_fiscal_config_rol_guard.sql` (lo ejecuta y comprueba `KPI_Validation` antes de reaplicar `20261063000001`) y ensayo en el stack local (`evidence/ensayo-rollback.log`)
+- [x] 1.11 `test_punto_venta_predeterminado.sql`: (i-a) e (i-b) esperan `P0403`; (i-c) se invierte (el vendedor ya no escribe ningún campo)
 - [ ] 1.12 `supabase db reset` limpio, gate nuevo en verde, los gates fiscales existentes y `test_function_acl_gate.sql` en verde. Cablear el gate nuevo en `KPI_Validation.yml` con `run_gate_strict.py`
 
 ## 2. Entrega A: backend
 
-- [ ] 2.1 (RED) Tests de `upsert_fiscal_profile`, `create_point_of_sale` y `deactivate_point_of_sale`: 403 con `code = insufficient_role` para cada rol que no configura; éxito para dueño y administrador; un token que declara administrador cuando la base ya no lo tiene recibe 403
-- [ ] 2.2 Los tres servicios reciben la conexión y llaman `require_account_capability(conn, auth, CAN_CONFIGURE)`; el router agrega `Depends(get_db_conn)`
-- [ ] 2.3 (RED) Tests del retiro del certificado: las dos rutas no existen y `certificado_afip_path` en el cuerpo de `POST /fiscal/profile` no se guarda
-- [ ] 2.4 Quitar los dos endpoints, `create_cert_upload_url`, `set_cert_path`, `get_storage_service_client`, `CertUploadUrlRequest`, `CertUploadUrlOut`, `CertPathUpdate`, `_read_cert_from_storage` y el campo de entrada. Ajustar `test_c31_wsfe_homologacion_wiring.py`
+- [x] 2.1 (RED) Tests de `upsert_fiscal_profile`, `create_point_of_sale` y `deactivate_point_of_sale`: 403 con `code = insufficient_role` para cada rol que no configura; éxito para dueño y administrador; un token que declara administrador cuando la base ya no lo tiene recibe 403
+- [x] 2.2 Los tres servicios reciben la conexión y llaman `require_account_capability(conn, auth, CAN_CONFIGURE)`; el router agrega `Depends(get_db_conn)`
+- [x] 2.3 (RED) Tests del retiro del certificado: las dos rutas no existen y `certificado_afip_path` en el cuerpo de `POST /fiscal/profile` no se guarda
+- [x] 2.4 Quitar los dos endpoints, `create_cert_upload_url`, `set_cert_path`, `get_storage_service_client`, `CertUploadUrlRequest`, `CertUploadUrlOut`, `CertPathUpdate`, `_read_cert_from_storage` y el campo de entrada. Ajustar `test_c31_wsfe_homologacion_wiring.py`
 - [ ] 2.5 Test de integración contra Postgres real (`-m "integration and not arca"`): un vendedor y un administrador por HTTP sobre el perfil y los puntos de venta
-- [ ] 2.6 Suite del backend completa, con la cobertura por encima del umbral
+- [x] 2.6 Suite del backend completa, con la cobertura por encima del umbral
 
 ## 3. Entrega A: frontend
 
-- [ ] 3.1 (RED) Tests de `FiscalSettings`: como vendedor, campos deshabilitados, sin acciones y con el aviso; como administrador, todo editable; con los roles sin resolver, igual que hoy
-- [ ] 3.2 `FiscalSettings` y sus secciones leen `hasCapability(roles, CAN_CONFIGURE, rolesResolved)`. Aviso con los tokens del design system
-- [ ] 3.3 Quitar `SingleCertUpload` y `CertUploadSection`
-- [ ] 3.4 (RED y GREEN) Los avisos que enlazan a `/configuracion/fiscal` (`EmitInvoiceButton`, `EmitirComprobanteDialog`, `RiInvoiceDialog`, `ArcaObservations`, `sale-receipt-button`) le dicen a quien no configura que se lo pida al dueño o a un administrador
-- [ ] 3.5 Verificación visual como dueño y como vendedor, en desktop y mobile, tema claro y oscuro. Capturas en `evidence/`
+- [x] 3.1 (RED) Tests de `FiscalSettings`: como vendedor, campos deshabilitados, sin acciones y con el aviso; como administrador, todo editable; con los roles sin resolver, igual que hoy
+- [x] 3.2 `FiscalSettings` y sus secciones leen `hasCapability(roles, CAN_CONFIGURE, rolesResolved)`. Aviso con los tokens del design system
+- [x] 3.3 Quitar `SingleCertUpload` y `CertUploadSection`
+- [x] 3.4 (RED y GREEN) Los avisos que enlazan a `/configuracion/fiscal` (`EmitInvoiceButton`, `EmitirComprobanteDialog`, `RiInvoiceDialog`, `ArcaObservations`, `sale-receipt-button`) le dicen a quien no configura que se lo pida al dueño o a un administrador
+- [x] 3.5 Verificación visual como dueño y como vendedor, en desktop y mobile, tema claro y oscuro. Capturas en `evidence/`
 - [ ] 3.6 `pnpm vitest run` y `tsc` sin errores nuevos
 
 ## 4. Entrega A: cierre

@@ -17,7 +17,7 @@ from unittest.mock import AsyncMock, patch
 
 import pytest
 
-from backend.tests.conftest import TEST_ACCOUNT_ID, make_token
+from backend.tests.conftest import TEST_ACCOUNT_ID, account_roles_fetchval, make_token
 
 ACCOUNT_ID = str(TEST_ACCOUNT_ID)
 FISCAL_PROFILE_ID = "ffffffff-ffff-ffff-ffff-ffffffffffff"
@@ -122,6 +122,7 @@ class TestPointOfSaleEndpoints:
         pool, conn = mock_pool
         # fetchrow: primera para get_by_account_id del FP, segunda para create del PV
         conn.fetchrow = AsyncMock(side_effect=[FISCAL_PROFILE_ROW, PV_ROW])
+        conn.fetchval = account_roles_fetchval(["owner"])  # CAN_CONFIGURE: decide la base
         owner_token = make_token({"role": "user"})
         with patch("backend.core.database.pool", pool):
             resp = await async_client.post(
@@ -144,6 +145,7 @@ class TestPointOfSaleEndpoints:
                 ),
             ]
         )
+        conn.fetchval = account_roles_fetchval(["owner"])  # CAN_CONFIGURE: decide la base
         owner_token = make_token({"role": "user"})
         with patch("backend.core.database.pool", pool):
             resp = await async_client.post(
@@ -168,6 +170,7 @@ class TestPointOfSaleEndpoints:
         pool, conn = mock_pool
         pv_id = PV_ROW["id"]
         conn.fetchrow = AsyncMock(return_value={**PV_ROW, "is_active": False})
+        conn.fetchval = account_roles_fetchval(["owner"])  # CAN_CONFIGURE: decide la base
         owner_token = make_token({"role": "user"})
         with patch("backend.core.database.pool", pool):
             resp = await async_client.patch(

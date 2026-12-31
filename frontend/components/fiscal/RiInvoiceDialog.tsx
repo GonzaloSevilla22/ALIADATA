@@ -27,6 +27,7 @@ import {
   DialogTitle,
 } from "@/components/ui/dialog"
 import { ClientForm } from "@/components/forms/client-form"
+import { FiscalSetupAction } from "@/components/fiscal/FiscalSetupAction"
 import { DelegationNotice } from "@/components/fiscal/EmitirComprobanteDialog"
 import { PointOfSaleSelect } from "@/components/fiscal/PointOfSaleSelect"
 import { useClient } from "@/hooks/data/use-clients"
@@ -140,9 +141,12 @@ function Blockers({
         </p>
       )}
       {needsSettings && (
-        <Link href="/configuracion/fiscal" className={`${LINK_CLASS} self-start`} onClick={onNavigate}>
-          Ir a la configuración fiscal
-        </Link>
+        <FiscalSetupAction
+          label="Ir a la configuración fiscal"
+          instructionClassName="text-xs"
+          linkClassName="self-start font-medium"
+          onNavigate={onNavigate}
+        />
       )}
     </div>
   )

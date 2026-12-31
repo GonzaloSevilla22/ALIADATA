@@ -48,6 +48,11 @@ vi.mock("@/hooks/use-units-of-measure", () => ({
 vi.mock("sonner", () => ({
   toast: { success: vi.fn(), error: vi.fn(), info: vi.fn() },
 }))
+// fiscal-config-rol-guard: los avisos que mandan a configurar miran el rol de la cuenta.
+vi.mock("@/hooks/useOrgRole", () => ({
+  useOrgRole: () => ({ roles: ["owner"], rolesResolved: true }),
+}))
+
 // El perfil del usuario que imprime YA NO se usa: estos valores no deben aparecer en ningún
 // papel (el nombre, el teléfono, el email de login ni el avatar son de la persona, no de la cuenta).
 vi.mock("@/contexts/auth-context", () => ({
