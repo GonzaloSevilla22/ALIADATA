@@ -346,7 +346,7 @@ async def _anulado_mientras_se_procesaba(
 
 async def process_all_pending_documents(
     doc_repo: FiscalDocumentRepository,
-    adapter: FiscalDocumentPort | None = None,
+    adapter: FiscalDocumentPort,
     limit: int = 50,
     service_client=None,   # backward-compat, ignorado en v22
 ) -> dict:
@@ -355,7 +355,8 @@ async def process_all_pending_documents(
     Usado exclusivamente por el machine endpoint POST /fiscal/documents/process-pending-cron
     (pg_cron) con service-role connection.
 
-    v22: si `adapter` es None, se construye el adapter desde la config de plataforma.
+    v31-wsaa-ticket-cache: `adapter` es obligatorio. Lo arma el endpoint con
+    `build_cae_adapter_from_settings(conn)`, que conecta la caché del TA.
     El gate ya NO es `certificado_afip_path` per-account sino el cert de plataforma
     (AFIP_PLATFORM_CERT/KEY/CUIT en env). Un solo adapter compartido para todos los docs
     del mismo run (Auth.Cuit = cuit_emisor de cada doc — no el del representante).
@@ -378,11 +379,6 @@ async def process_all_pending_documents(
     Nota: FOR UPDATE SKIP LOCKED no se mantiene durante la llamada SOAP (larga);
     el lease de 5 minutos en next_attempt_at es el mecanismo de concurrencia.
     """
-    # v22: adapter de plataforma (no per-account cert)
-    if adapter is None:
-        from backend.services.fiscal.adapter_factory import build_cae_adapter_from_settings
-        adapter = build_cae_adapter_from_settings()
-
     docs = await doc_repo.list_pending_all(limit=limit)
 
     processed = 0

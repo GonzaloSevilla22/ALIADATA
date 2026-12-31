@@ -788,9 +788,7 @@ class WSFEAdapter(FiscalDocumentPort):
 
         result = await self._call_wsaa(_WSAA_URLS[invoice_data.ambiente], cms)
         token, sign = result[0], result[1]
-        expires_at = result[2] if len(result) == 3 else None
-        if expires_at is not None and expires_at.tzinfo is None:
-            expires_at = None
+        expires_at = result[2] if len(result) == 3 else None  # ya con huso, o None
         session.remember(token, sign)
 
         relations = _relation_count(token)

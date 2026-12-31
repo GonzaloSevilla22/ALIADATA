@@ -225,6 +225,22 @@ class TestValidity:
         assert token == _secret("TOKEN-VIEJO")
         assert s.events == ["cache_get", "loginCms", "cache_get"]
 
+    async def test_refresh_margin_uses_the_ticket_already_read_if_the_reread_finds_nothing(self):
+        """La relectura puede fallar (fallo abierto): el TA leído antes sigue sirviendo."""
+        s = Scenario(_ticket("VIEJO", 20), login=[DOWN])
+        first_read = s.cache.get
+
+        async def only_once(key):
+            found = await first_read(key)
+            s.cache.entries.clear()
+            return found
+
+        s.cache.get = only_once
+
+        token, _ = await s.token()
+
+        assert token == _secret("TOKEN-VIEJO")
+
     @pytest.mark.parametrize("minutes", [9, -60])
     async def test_at_or_below_the_floor_is_never_used(self, minutes):
         s = Scenario(_ticket("VIEJO", minutes), login=[DOWN])
