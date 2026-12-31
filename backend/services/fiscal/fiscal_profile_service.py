@@ -18,7 +18,7 @@ from fastapi import HTTPException
 
 from backend.core.errors import pg_errors_as_problems
 from backend.core.guards import require_account_capability, require_role, require_platform_admin
-from backend.core.rbac import CAN_CONFIGURE
+from backend.core.rbac import CAN_CONFIGURE, CAN_INVOICE
 from backend.repositories.fiscal_profile_repository import (
     PROFILE_TRI_STATE_FIELDS,
     FiscalProfileRepository,
@@ -208,6 +208,7 @@ async def emit_pending_cae(
     """
     import json
     require_role(auth, ["user", "admin"])
+    await require_account_capability(conn, auth, CAN_INVOICE)
 
     # factura-a-b-responsable-inscripto (D7): el guard está en la RPC; acá sus
     # rechazos salen como 4xx con el `code` estable.

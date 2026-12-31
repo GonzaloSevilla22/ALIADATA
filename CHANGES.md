@@ -4990,3 +4990,20 @@ Un presupuesto de sólo productos pasa a remito desde su detalle (`Presupuesto �
 **Superficie.** Sin pantalla nueva: formularios de cliente y proveedor, vista previa, PDF y exportación de proveedores.
 **Orden.** Después de la apertura de `factura-a-b-responsable-inscripto`, de la Entrega B de `fiscal-config-rol-guard` y de la Entrega A de `receptor-cuit-padron-arca`: reescribe las mismas funciones desde el cuerpo vivo. La Entrega B del padrón tiene que tratar las variantes de monotributo como una familia, o daría un aviso falso.
 **Espera del PO.** Las seis OQs de `proposal.md` y cuatro preguntas al contador; la de la leyenda condiciona las pantallas.
+
+## Change `fiscal-config-rol-guard` — APPLY Entrega B 2026-12-31 (governance **CRÍTICO**, aprobado por el PO)
+
+**Qué entra.** Emitir un comprobante fiscal de venta es de dueño, administrador, vendedor y cajero (`CAN_INVOICE`), con la misma regla en tres capas:
+- **Base** (migración `20261101000001_fiscal_emision_rol_guard`): `rpc_emit_pending_cae` controla el rol con `_account_assert_capability` (único cambio del cuerpo, que parte del vivo de producción; `P0401` sin rol de escritura, `P0403 insufficient_role` con un rol de carga que no emite). Por esa función pasan «Facturar», el POS con comprobante, la emisión sin venta y la llamada directa. `rpc_next_document_number` queda sin `EXECUTE` para la aplicación.
+- **Backend**: `emit_invoice`, `get_invoice_preview`, `promote_to_order` y `emit_pending_cae` exigen `require_account_capability(conn, auth, CAN_INVOICE)`.
+- **Frontend**: «Facturar» se ofrece sólo a quien puede emitir (`useCanInvoice`), en `/ventas`, `/ventas/ordenes`, «Venta registrada» y el POS.
+
+No toca `rpc_emit_sale_invoice`, `_c29_confirm_order_core` ni la emisión de suscripción.
+
+**Verificación.** Gate `test_fiscal_emision_rol_guard.sql` (7 bloques; rojo antes, verde después), los otros gates que emiten o venden en verde, rollback probado por `KPI_Validation`, test de espejo de `CAN_INVOICE` entre migración, backend y frontend, 20 casos de integración por rol contra Postgres real. Backend 5105 pasando (los 7 fallos son los de `test_invoice_pdf.py`, anteriores), cobertura 95,96 %. Frontend 7952 de 7952 antes de integrar `main`.
+
+**Hallazgos del apply.** `promote_to_order` no exigía ningún rol de cuenta (sólo el de plataforma). El POS ya rechazaba a quien no vende antes de llegar a la emisión. Un test de integración de Factura A y B afirmaba que todo rol de carga emitía: ahora comprueba la regla nueva. El subtítulo de `/ventas/ordenes` no promete facturar a quien no puede.
+
+**Coordinación.** Otras dos sesiones reescriben `rpc_emit_pending_cae` después de ésta (apertura de producción de Factura A y B, y `receptor-cuit-padron-arca`): parten de este cuerpo (md5 de `prosrc` `34dc10e07ee59ee6c3225876df28d7d9`) y rebasan el bloque de `KPI_Validation`.
+
+**Sigue.** Verificación en producción, humo del PO (§16) y Entrega C.

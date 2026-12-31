@@ -2156,6 +2156,38 @@ jobs:
             exit 1
           fi
           echo "20261102000001 idempotente: rollback ensayado, introspección OK, schema IDÉNTICO y el cuerpo de 11.0c."
+          # fiscal-config-rol-guard, Entrega B (2026-12-31, governance CRÍTICO): 20261101000001 reescribe rpc_emit_pending_cae (sólo el
+          # control de rol) a partir del cuerpo de 20261099000001 y deja rpc_next_document_number sin EXECUTE para la aplicación. Va
+          # AL FINAL: el reapply de 20261099000001 de arriba acaba de dejar el cuerpo anterior (fab_rollback había quitado el nuevo).
+          # Primero se ejecuta su rollback —que así queda PROBADO— y se comprueba que deja ese cuerpo y el EXECUTE de antes; después
+          # se reaplica dos veces: introspección en las dos, schema IDÉNTICO al de la historia completa y el cuerpo nuevo (md5).
+          # ⚠️ Toda migración POSTERIOR que redefina rpc_emit_pending_cae tiene que rebasar este paso en el mismo PR.
+          psql -v ON_ERROR_STOP=1 "$DSN" -f supabase/migrations_bak/rollback_20261101000001_fiscal_emision_rol_guard.sql > /dev/null
+          FER_ROLLED=$(psql -tA "$DSN" -c "SELECT (SELECT md5(replace(prosrc, E'\r', '')) FROM pg_proc WHERE pronamespace = 'public'::regnamespace AND proname = 'rpc_emit_pending_cae') || '/' || has_function_privilege('authenticated', 'public.rpc_next_document_number(uuid, text)', 'EXECUTE')::text")
+          if [ "$FER_ROLLED" != "a289c8f94530784c365f2b09e3ee5eff/true" ]; then
+            echo "ERROR: el rollback de 20261101000001 no dejó el estado previo (cuerpo de 11.0 y EXECUTE de authenticated): $FER_ROLLED"
+            exit 1
+          fi
+          FER_OUT1=$(psql -v ON_ERROR_STOP=1 "$DSN" -f supabase/migrations/20261101000001_fiscal_emision_rol_guard.sql 2>&1) || { echo "$FER_OUT1"; echo "ERROR: el reapply de 20261101000001 falló (sin tolerancia)."; exit 1; }
+          FER_OUT2=$(psql -v ON_ERROR_STOP=1 "$DSN" -f supabase/migrations/20261101000001_fiscal_emision_rol_guard.sql 2>&1) || { echo "$FER_OUT2"; echo "ERROR: la segunda pasada de 20261101000001 falló (sin tolerancia)."; exit 1; }
+          for FER_PASS in "$FER_OUT1" "$FER_OUT2"; do
+            if ! echo "$FER_PASS" | grep -qF 'fiscal-emision-rol-guard (introspecci'; then
+              echo "ERROR: una pasada de 20261101000001 no imprimió el OK de su bloque de introspección."
+              exit 1
+            fi
+          done
+          schema_snapshot > /tmp/schema_after_fer_reapply.txt
+          if ! diff -u /tmp/schema_full_history.txt /tmp/schema_after_fer_reapply.txt > /tmp/schema_diff_fer.txt; then
+            echo "NOT IDEMPOTENT: reaplicar 20261101000001 no dejó el schema de la historia completa (constraints + firmas de función + ACLs):"
+            cat /tmp/schema_diff_fer.txt
+            exit 1
+          fi
+          FER_BODY=$(psql -tA "$DSN" -c "SELECT md5(replace(prosrc, E'\r', '')) FROM pg_proc WHERE pronamespace = 'public'::regnamespace AND proname = 'rpc_emit_pending_cae'")
+          if [ "$FER_BODY" != "34dc10e07ee59ee6c3225876df28d7d9" ]; then
+            echo "ERROR: después de reaplicar 20261101000001, rpc_emit_pending_cae no quedó con el cuerpo de la Entrega B (md5): $FER_BODY"
+            exit 1
+          fi
+          echo "20261101000001 idempotente: rollback comprobado, introspección OK, schema IDÉNTICO y el cuerpo nuevo de rpc_emit_pending_cae."
 
       # -v ON_ERROR_STOP=1 is required: without it psql prints RAISE EXCEPTION
       # errors but still exits 0, so failing assertions show green in CI.
@@ -3667,6 +3699,13 @@ jobs:
       # el nuevo. EJECUTA las escrituras con el rol de la aplicación; BEGIN..ROLLBACK.
       - name: Run fiscal config rol guard gate (strict)
         run: python3 scripts/ci/run_gate_strict.py supabase/tests/test_fiscal_config_rol_guard.sql
+
+      # fiscal-config-rol-guard, Entrega B (2026-12-31, governance CRÍTICO): emitir un comprobante de venta es de dueño,
+      # administrador, vendedor y cajero. Depósito, compras y contable reciben P0403 sin reservar número y el observador
+      # P0401, por la emisión directa, por «Facturar» una orden y por el POS con comprobante; rpc_next_document_number no es
+      # ejecutable por la aplicación. EJECUTA las funciones con el rol de la aplicación; BEGIN..ROLLBACK.
+      - name: Run fiscal emision rol guard gate (strict)
+        run: python3 scripts/ci/run_gate_strict.py supabase/tests/test_fiscal_emision_rol_guard.sql
 
       # v31-wsaa-ticket-cache, Entrega A (2026-12-31, governance CRÍTICO): el ticket de acceso de WSAA guardado sólo lo
       # alcanza el dueño de la tabla (ACL de tabla y columna, RLS sin policies, sin vistas, funciones ni publicaciones; las

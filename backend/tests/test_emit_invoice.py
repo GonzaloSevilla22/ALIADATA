@@ -36,7 +36,7 @@ from unittest.mock import AsyncMock, MagicMock, patch
 import asyncpg
 import pytest
 
-from backend.tests.conftest import make_token
+from backend.tests.conftest import account_roles_fetchval, make_token, tenant_token
 
 # ── Workaround fpdf2 ─────────────────────────────────────────────────────────
 try:
@@ -70,6 +70,13 @@ def _issuer(iva_condition: str = "monotributista") -> AsyncMock:
     repo = AsyncMock()
     repo.get_by_account_id = AsyncMock(return_value={"iva_condition": iva_condition})
     return repo
+
+
+def _owner_conn() -> AsyncMock:
+    """La base confirma que el actor es dueño (`CAN_INVOICE`, fiscal-config-rol-guard)."""
+    conn = AsyncMock()
+    conn.fetchval = account_roles_fetchval(["owner"])
+    return conn
 
 
 # ══════════════════════════════════════════════════════════════════════════════
@@ -184,6 +191,7 @@ class TestEmitInvoiceService:
             point_of_sale_id=None,
             profile_repo=_issuer(),
             account_id=ACCOUNT_ID,
+            conn=_owner_conn(),
         )
 
         assert result["status"] == "pending_cae"
@@ -206,6 +214,7 @@ class TestEmitInvoiceService:
                 point_of_sale_id=None,
                 profile_repo=_issuer(),
                 account_id=ACCOUNT_ID,
+                conn=_owner_conn(),
             )
 
         assert exc_info.value.status_code == 403
@@ -230,6 +239,7 @@ class TestEmitInvoiceService:
                 point_of_sale_id=None,
                 profile_repo=_issuer(),
                 account_id=ACCOUNT_ID,
+                conn=_owner_conn(),
             )
 
         assert exc_info.value.status_code == 409
@@ -254,6 +264,7 @@ class TestEmitInvoiceService:
                 point_of_sale_id=None,
                 profile_repo=_issuer(),
                 account_id=ACCOUNT_ID,
+                conn=_owner_conn(),
             )
 
         assert exc_info.value.status_code == 404
@@ -278,6 +289,7 @@ class TestEmitInvoiceService:
                 point_of_sale_id=None,
                 profile_repo=_issuer(),
                 account_id=ACCOUNT_ID,
+                conn=_owner_conn(),
             )
 
         assert exc_info.value.status_code == 400
@@ -302,6 +314,7 @@ class TestEmitInvoiceService:
                 point_of_sale_id=None,
                 profile_repo=_issuer(),
                 account_id=ACCOUNT_ID,
+                conn=_owner_conn(),
             )
 
         assert exc_info.value.status_code == 403
@@ -322,6 +335,7 @@ class TestEmitInvoiceService:
             point_of_sale_id=PV_ID,
             profile_repo=_issuer(),
             account_id=ACCOUNT_ID,
+            conn=_owner_conn(),
         )
 
         repo.emit_sale_invoice.assert_called_once_with(
@@ -339,7 +353,7 @@ class TestEmitInvoiceEndpoint:
     async def test_emit_invoice_returns_200_with_pending_cae(self, async_client, mock_pool):
         """POST /sales-orders/{id}/emit-invoice → 200 con status='pending_cae'."""
         pool, conn = mock_pool
-        owner_token = make_token({"role": "user"})
+        owner_token = tenant_token(["owner"])
         conn.fetchrow = AsyncMock(
             return_value={"result": json.dumps(EMIT_RPC_RESULT)}
         )
@@ -358,7 +372,7 @@ class TestEmitInvoiceEndpoint:
     async def test_emit_invoice_already_invoiced_returns_409(self, async_client, mock_pool):
         """Segunda llamada sobre misma orden → 409 (idempotencia)."""
         pool, conn = mock_pool
-        owner_token = make_token({"role": "user"})
+        owner_token = tenant_token(["owner"])
         err = asyncpg.exceptions.RaiseError("already_invoiced")
         err.sqlstate = "P0409"
         conn.fetchrow = AsyncMock(side_effect=err)
@@ -387,7 +401,7 @@ class TestEmitInvoiceEndpoint:
     async def test_emit_invoice_with_point_of_sale_returns_200(self, async_client, mock_pool):
         """Triangulación: con point_of_sale_id → 200 normal."""
         pool, conn = mock_pool
-        owner_token = make_token({"role": "user"})
+        owner_token = tenant_token(["owner"])
         conn.fetchrow = AsyncMock(
             return_value={"result": json.dumps(EMIT_RPC_RESULT)}
         )
@@ -405,7 +419,7 @@ class TestEmitInvoiceEndpoint:
     async def test_emit_invoice_ri_emisor_returns_403(self, async_client, mock_pool):
         """OQ-1: emisor RI → 403 con mensaje accionable."""
         pool, conn = mock_pool
-        owner_token = make_token({"role": "user"})
+        owner_token = tenant_token(["owner"])
         err = asyncpg.exceptions.RaiseError("ri_not_supported")
         err.sqlstate = "P0401"
         conn.fetchrow = AsyncMock(side_effect=err)
@@ -453,7 +467,7 @@ class TestEmitInvoiceOutOfSync:
 
     async def test_emit_out_of_sync_maps_to_409_with_token(self, async_client, mock_pool):
         pool, conn = mock_pool
-        owner_token = make_token({"role": "user"})
+        owner_token = tenant_token(["owner"])
         err = asyncpg.exceptions.RaiseError(
             "sales_order_out_of_sync: la orden no coincide con su venta"
         )
@@ -481,7 +495,7 @@ class TestEmitInvoiceUnmappedSqlstate:
 
     async def test_emit_unmapped_sqlstate_does_not_leak_postgres_text(self, async_client, mock_pool):
         pool, conn = mock_pool
-        owner_token = make_token({"role": "user"})
+        owner_token = tenant_token(["owner"])
         err = asyncpg.exceptions.UndefinedColumnError('column so.secret_internal does not exist')
         err.sqlstate = "42703"
         conn.fetchrow = AsyncMock(side_effect=err)

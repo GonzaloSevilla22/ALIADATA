@@ -49,7 +49,7 @@ except ImportError:
 import requests  # noqa: E402
 import zeep.exceptions  # noqa: E402
 
-from backend.tests.conftest import TEST_ACCOUNT_ID, make_token  # noqa: E402
+from backend.tests.conftest import TEST_ACCOUNT_ID, make_token, tenant_token  # noqa: E402
 
 ACCOUNT_ID = str(TEST_ACCOUNT_ID)
 DOC_ID = "dddddddd-dddd-dddd-dddd-dddddddddddd"
@@ -121,7 +121,7 @@ class TestNoHayDisparoInmediato:
             "number": 1,
         }
         conn.fetchrow = AsyncMock(return_value={"result": json.dumps(emit_result)})
-        owner_token = make_token({"role": "user"})
+        owner_token = tenant_token(["owner"])
 
         with (
             patch("backend.core.database.pool", pool),
