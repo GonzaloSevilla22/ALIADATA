@@ -2944,23 +2944,26 @@ export type Database = {
       platform_wsaa_tickets: {
         Row: {
           ambiente: string
+          cuit_representante: string
           expires_at: string
-          sign: string
-          token: string
+          servicio: string
+          ticket_cifrado: string
           updated_at: string
         }
         Insert: {
           ambiente: string
+          cuit_representante: string
           expires_at: string
-          sign: string
-          token: string
+          servicio: string
+          ticket_cifrado: string
           updated_at?: string
         }
         Update: {
           ambiente?: string
+          cuit_representante?: string
           expires_at?: string
-          sign?: string
-          token?: string
+          servicio?: string
+          ticket_cifrado?: string
           updated_at?: string
         }
         Relationships: []
@@ -4829,36 +4832,6 @@ export type Database = {
             referencedColumns: ["id"]
           },
         ]
-      }
-      wsaa_access_tickets: {
-        Row: {
-          account_id: string
-          ambiente: string
-          cuit: string
-          expires_at: string
-          sign: string
-          token: string
-          updated_at: string
-        }
-        Insert: {
-          account_id: string
-          ambiente: string
-          cuit: string
-          expires_at: string
-          sign: string
-          token: string
-          updated_at?: string
-        }
-        Update: {
-          account_id?: string
-          ambiente?: string
-          cuit?: string
-          expires_at?: string
-          sign?: string
-          token?: string
-          updated_at?: string
-        }
-        Relationships: []
       }
     }
     Views: {

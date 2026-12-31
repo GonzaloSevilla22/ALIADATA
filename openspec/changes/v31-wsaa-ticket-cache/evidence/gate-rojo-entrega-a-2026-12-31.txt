@@ -1,0 +1,29 @@
+# Gate en ROJO, antes de la migración (tareas 1.1 y 1.2). Stack local, 2026-12-31.
+## Modo CI (ON_ERROR_STOP=1)
+BEGIN
+CREATE FUNCTION
+CREATE FUNCTION
+ERROR:  GATE PLATFORM-WSAA-TICKETS FAILED (1-3): (1) anon tiene MAINTAIN,REFERENCES,SELECT,TRIGGER sobre la tabla; (1) authenticated tiene DELETE,INSERT,MAINTAIN,REFERENCES,SELECT,TRIGGER,TRUNCATE,UPDATE sobre la tabla; (1) service_role tiene DELETE,INSERT,MAINTAIN,REFERENCES,SELECT,TRIGGER,TRUNCATE,UPDATE sobre la tabla; 
+CONTEXT:  PL/pgSQL function inline_code_block line 5 at RAISE
+exit=3
+
+## Todos los bloques (ON_ERROR_ROLLBACK=on, para ver el rojo de cada control)
+BEGIN
+CREATE FUNCTION
+CREATE FUNCTION
+ERROR:  GATE PLATFORM-WSAA-TICKETS FAILED (1-3): (1) anon tiene MAINTAIN,REFERENCES,SELECT,TRIGGER sobre la tabla; (1) authenticated tiene DELETE,INSERT,MAINTAIN,REFERENCES,SELECT,TRIGGER,TRUNCATE,UPDATE sobre la tabla; (1) service_role tiene DELETE,INSERT,MAINTAIN,REFERENCES,SELECT,TRIGGER,TRUNCATE,UPDATE sobre la tabla; 
+CONTEXT:  PL/pgSQL function inline_code_block line 5 at RAISE
+ERROR:  GATE PLATFORM-WSAA-TICKETS FAILED (4): (4) anon puede SELECT; (4) authenticated puede SELECT; (4) authenticated INSERT: 42501 pero no por privilegio de tabla (new row violates row-level security policy for table "platform_wsaa_tickets"); (4) authenticated puede UPDATE; (4) authenticated puede DELETE; (4) authenticated puede TRUNCATE; (4) service_role puede SELECT; (4) service_role INSERT no se rechaza por privilegio (23502); (4) service_role puede UPDATE; (4) service_role puede DELETE; (4) service_role puede TRUNCATE; 
+CONTEXT:  PL/pgSQL function inline_code_block line 5 at RAISE
+ERROR:  GATE PLATFORM-WSAA-TICKETS FAILED (5): la base ya tiene violaciones; el control negativo no es concluyente.
+CONTEXT:  PL/pgSQL function inline_code_block line 10 at RAISE
+ERROR:  GATE PLATFORM-WSAA-TICKETS FAILED (6): public.wsaa_access_tickets todavía existe.
+CONTEXT:  PL/pgSQL function inline_code_block line 4 at RAISE
+ERROR:  GATE PLATFORM-WSAA-TICKETS FAILED (7): la clave primaria es (ambiente) y no (ambiente,servicio,cuit_representante).
+CONTEXT:  PL/pgSQL function inline_code_block line 15 at RAISE
+ERROR:  column "servicio" of relation "platform_wsaa_tickets" does not exist
+LINE 1: ...SERT INTO public.platform_wsaa_tickets (ambiente, servicio, ...
+                                                             ^
+QUERY:  INSERT INTO public.platform_wsaa_tickets (ambiente, servicio, cuit_representante, ticket_cifrado, expires_at, updated_at) VALUES ('homologacion', 'wsfe', '99999999999', '\x00'::bytea, now() + '24 hours'::interval, now())
+CONTEXT:  PL/pgSQL function inline_code_block line 12 at EXECUTE
+ROLLBACK

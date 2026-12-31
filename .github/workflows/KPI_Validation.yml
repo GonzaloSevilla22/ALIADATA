@@ -3707,6 +3707,13 @@ jobs:
       - name: Run fiscal emision rol guard gate (strict)
         run: python3 scripts/ci/run_gate_strict.py supabase/tests/test_fiscal_emision_rol_guard.sql
 
+      # v31-wsaa-ticket-cache, Entrega A (2026-12-31, governance CRÍTICO): el ticket de acceso de WSAA guardado sólo lo
+      # alcanza el dueño de la tabla (ACL de tabla y columna, RLS sin policies, sin vistas, funciones ni publicaciones; las
+      # cinco operaciones fallan por privilegio para anon, authenticated y service_role), con control negativo por cada
+      # violación sembrada; clave por ambiente, servicio y representante; sin token ni sign; wsaa_access_tickets no existe.
+      - name: Run platform WSAA tickets closed gate (strict)
+        run: python3 scripts/ci/run_gate_strict.py supabase/tests/test_platform_wsaa_tickets_cerrada.sql
+
       # unidades-decisiones-8-9 (2026-09-27, OK del PO): migración de DATOS
       # 20261065000001 (decisiones 8 y 9 del sign-off de
       # ventas-unidades-conversion). `supabase start` ya la aplicó sobre una

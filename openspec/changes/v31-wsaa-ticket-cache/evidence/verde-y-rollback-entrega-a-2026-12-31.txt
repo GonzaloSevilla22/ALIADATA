@@ -1,0 +1,166 @@
+# Verde, segunda aplicación, rollback y gates de ACL. Stack local, 2026-12-31.
+## Gate en verde
+BEGIN
+CREATE FUNCTION
+CREATE FUNCTION
+DO
+NOTICE:  PASS (1-3): sólo el dueño en los ACL; RLS sin policies; sin publicaciones, vistas ni funciones.
+NOTICE:  PASS (4): anon, authenticated y service_role no pueden leer, insertar, actualizar, borrar ni truncar.
+DO
+NOTICE:  PASS (5): las 14 violaciones sembradas se detectaron y se deshicieron.
+DO
+NOTICE:  PASS (6): public.wsaa_access_tickets no existe.
+DO
+NOTICE:  PASS (7): clave (ambiente, servicio, cuit_representante), sin token ni sign, ticket_cifrado bytea.
+DO
+NOTICE:  PASS (8): los CHECK rechazan ambiente, servicio, CUIT y vigencia inválidos.
+DO
+ROLLBACK
+exit=0
+## Segunda aplicación con un ticket cifrado sintético guardado
+INSERT 0 1
+REVOKE
+DO
+ALTER TABLE
+NOTICE:  index "platform_wsaa_tickets_expires_at_idx" does not exist, skipping
+NOTICE:  column "token" of relation "platform_wsaa_tickets" does not exist, skipping
+NOTICE:  column "sign" of relation "platform_wsaa_tickets" does not exist, skipping
+NOTICE:  column "servicio" of relation "platform_wsaa_tickets" already exists, skipping
+NOTICE:  column "cuit_representante" of relation "platform_wsaa_tickets" already exists, skipping
+NOTICE:  column "ticket_cifrado" of relation "platform_wsaa_tickets" already exists, skipping
+NOTICE:  table "wsaa_access_tickets" does not exist, skipping
+DO
+COMMENT
+COMMENT
+COMMENT
+COMMENT
+COMMENT
+COMMENT
+COMMENT
+exit=0
+   ambiente   | servicio | ticket_cifrado 
+--------------+----------+----------------
+ homologacion | wsfe     | deadbeef
+(1 row)
+
+DELETE 1
+## Aborto si wsaa_access_tickets tiene filas (recreada con una fila sintética, todo dentro de una transacción deshecha)
+ERROR:  v31-wsaa-ticket-cache: public.wsaa_access_tickets tiene 1 fila(s); no se elimina. Revisar antes de seguir.
+exit=3
+## Rollback (dos veces)
+BEGIN
+DO
+ALTER TABLE
+ALTER TABLE
+ALTER TABLE
+CREATE INDEX
+COMMENT
+CREATE TABLE
+REVOKE
+REVOKE
+CREATE INDEX
+ALTER TABLE
+NOTICE:  policy "wsaa_tickets_owner_only" for relation "public.wsaa_access_tickets" does not exist, skipping
+DROP POLICY
+CREATE POLICY
+COMMIT
+exit=0
+BEGIN
+DO
+NOTICE:  constraint "platform_wsaa_tickets_servicio_check" of relation "platform_wsaa_tickets" does not exist, skipping
+NOTICE:  constraint "platform_wsaa_tickets_cuit_check" of relation "platform_wsaa_tickets" does not exist, skipping
+NOTICE:  constraint "platform_wsaa_tickets_vigencia_check" of relation "platform_wsaa_tickets" does not exist, skipping
+ALTER TABLE
+NOTICE:  column "servicio" of relation "platform_wsaa_tickets" does not exist, skipping
+NOTICE:  column "cuit_representante" of relation "platform_wsaa_tickets" does not exist, skipping
+NOTICE:  column "ticket_cifrado" of relation "platform_wsaa_tickets" does not exist, skipping
+NOTICE:  column "token" of relation "platform_wsaa_tickets" already exists, skipping
+NOTICE:  column "sign" of relation "platform_wsaa_tickets" already exists, skipping
+ALTER TABLE
+ALTER TABLE
+CREATE INDEX
+NOTICE:  relation "platform_wsaa_tickets_expires_at_idx" already exists, skipping
+COMMENT
+CREATE TABLE
+NOTICE:  relation "wsaa_access_tickets" already exists, skipping
+REVOKE
+REVOKE
+CREATE INDEX
+NOTICE:  relation "wsaa_access_tickets_expires_at_idx" already exists, skipping
+ALTER TABLE
+DROP POLICY
+CREATE POLICY
+COMMIT
+exit=0
+        relname        |            relacl            | relrowsecurity |                           cols                            | pol 
+-----------------------+------------------------------+----------------+-----------------------------------------------------------+-----
+ platform_wsaa_tickets | {postgres=arwdDxtm/postgres} | t              | ambiente,expires_at,updated_at,token,sign                 |   0
+ wsaa_access_tickets   | {postgres=arwdDxtm/postgres} | t              | account_id,cuit,ambiente,token,sign,expires_at,updated_at |   1
+(2 rows)
+
+## Gate tras el rollback (tiene que fallar, pero NO por privilegios)
+NOTICE:  PASS (1-3): sólo el dueño en los ACL; RLS sin policies; sin publicaciones, vistas ni funciones.
+NOTICE:  PASS (4): anon, authenticated y service_role no pueden leer, insertar, actualizar, borrar ni truncar.
+NOTICE:  PASS (5): las 14 violaciones sembradas se detectaron y se deshicieron.
+ERROR:  GATE PLATFORM-WSAA-TICKETS FAILED (6): public.wsaa_access_tickets todavía existe.
+ERROR:  GATE PLATFORM-WSAA-TICKETS FAILED (7): la clave primaria es (ambiente) y no (ambiente,servicio,cuit_representante).
+ERROR:  column "servicio" of relation "platform_wsaa_tickets" does not exist
+## Reaplicar la migración (la base local queda con ella)
+REVOKE
+DO
+ALTER TABLE
+NOTICE:  constraint "platform_wsaa_tickets_servicio_check" of relation "platform_wsaa_tickets" does not exist, skipping
+NOTICE:  constraint "platform_wsaa_tickets_cuit_check" of relation "platform_wsaa_tickets" does not exist, skipping
+NOTICE:  constraint "platform_wsaa_tickets_vigencia_check" of relation "platform_wsaa_tickets" does not exist, skipping
+DO
+COMMENT
+COMMENT
+COMMENT
+COMMENT
+COMMENT
+COMMENT
+COMMENT
+exit=0
+        relname        |            relacl            | relrowsecurity |                                   cols                                    | pol 
+-----------------------+------------------------------+----------------+---------------------------------------------------------------------------+-----
+ platform_wsaa_tickets | {postgres=arwdDxtm/postgres} | t              | ambiente,expires_at,updated_at,servicio,cuit_representante,ticket_cifrado |   0
+(1 row)
+
+## Gate final
+BEGIN
+CREATE FUNCTION
+CREATE FUNCTION
+NOTICE:  PASS (1-3): sólo el dueño en los ACL; RLS sin policies; sin publicaciones, vistas ni funciones.
+DO
+DO
+NOTICE:  PASS (4): anon, authenticated y service_role no pueden leer, insertar, actualizar, borrar ni truncar.
+NOTICE:  PASS (5): las 14 violaciones sembradas se detectaron y se deshicieron.
+NOTICE:  PASS (6): public.wsaa_access_tickets no existe.
+NOTICE:  PASS (7): clave (ambiente, servicio, cuit_representante), sin token ni sign, ticket_cifrado bytea.
+DO
+DO
+DO
+NOTICE:  PASS (8): los CHECK rechazan ambiente, servicio, CUIT y vigencia inválidos.
+DO
+ROLLBACK
+exit=0
+## test_function_acl_gate
+NOTICE:  ACL GATE OK: sin triggers SECURITY DEFINER expuestos; anon-executable dentro de la allowlist (5 firmas permitidas); 46 helpers solo-DEFINER intactos; helpers internos authenticated-executable dentro de su allowlist (1 firmas permitidas); 7 funciones que recorren el outbox enumeradas, de las cuales 4 con exposición justificada
+DO
+exit=0
+## test_anon_table_writes_revoked
+BEGIN
+NOTICE:  PASS (a): 97 tablas base de public+community revisadas, ninguna con INSERT/UPDATE/DELETE/TRUNCATE para anon fuera de la allowlist (vacía).
+DO
+NOTICE:  PASS (b) [public]: el default privilege de postgres en public no incluye a anon para INSERT/UPDATE/DELETE/TRUNCATE.
+NOTICE:  PASS (b) [community]: el default privilege de postgres en community no incluye a anon para INSERT/UPDATE/DELETE/TRUNCATE.
+DO
+NOTICE:  table "_gate_anon_table_writes_probe" does not exist, skipping
+NOTICE:  PASS (c) [public]: una tabla nueva creada por postgres en public nace sin INSERT/UPDATE/DELETE/TRUNCATE para anon (comportamiento real).
+NOTICE:  table "_gate_anon_table_writes_probe" does not exist, skipping
+DO
+NOTICE:  PASS (c) [community]: una tabla nueva creada por postgres en community nace sin INSERT/UPDATE/DELETE/TRUNCATE para anon (comportamiento real).
+NOTICE:  PASS (d): 16 tablas representativas (public+community) rechazan el INSERT de anon con "permission denied for table" (capa de GRANT, no RLS).
+DO
+ROLLBACK
+exit=0
