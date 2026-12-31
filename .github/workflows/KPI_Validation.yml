@@ -2083,7 +2083,7 @@ jobs:
           fi
           FDA_BODIES=$(psql -tA "$DSN" -c "SELECT count(*) FROM pg_proc p JOIN pg_namespace n ON n.oid = p.pronamespace AND n.nspname = 'public' JOIN (VALUES
               ('rpc_emit_pending_cae', 'a289c8f94530784c365f2b09e3ee5eff'),
-              ('rpc_emit_subscription_payment_cae', 'f217813196187fafc38d61f7a538dc0f'),
+              ('rpc_emit_subscription_payment_cae', 'be61cf34d64cb2f6f61b18af633aa97e'),
               ('rpc_fiscal_document_claim_pending', '7ecbfa5cc556424e17f92c30e6a25e5e'),
               ('rpc_fiscal_document_authorize', '689a163deb812867f99b1a850aec85f2')) AS e(fn, h) ON e.fn = p.proname AND e.h = md5(replace(p.prosrc, E'\r', ''))")
           if [ "$FDA_BODIES" != "4" ]; then

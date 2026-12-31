@@ -1,0 +1,13 @@
+NOTICE:  PASS (setup): cuentas monotributistas y RI en los dos ambientes.
+NOTICE:  PASS (0): columna, CHECK, disparadores, una sola versión de cada función y permisos.
+NOTICE:  PASS (1): venta, suscripción e INSERT directo sellan el ambiente.
+NOTICE:  PASS (2): la Factura C se envía y reconcilia en el ambiente en el que se emitió.
+NOTICE:  PASS (3): la autorización congela el ambiente del comprobante aunque el perfil haya cambiado.
+NOTICE:  PASS (4): la B de un RI conserva homologación y producción sigue cerrada.
+NOTICE:  PASS (5): el ambiente escrito no cambia; de NULL a un valor se permite.
+NOTICE:  PASS (6): no puede existir un pendiente sin ambiente ni un valor inválido.
+NOTICE:  PASS (7): la llamada directa exige domicilio en la A y el documento del cliente; la C no cambia.
+NOTICE:  PASS (8): la fecha de confirmación la pone el servidor.
+ERROR:  GATE AMBIENTE (9) ajeno: no lo frenó el control de plataforma: unauthorized: only owner or admin can number fiscal documents
+-- sólo el caso (c): escritor de la cuenta emisora sin ser admin de plataforma (antes del guard)
+ERROR:  GATE AMBIENTE (9) escritor no admin de plataforma (emitió): esperaba [P0401], obtuve [<null>]

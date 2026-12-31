@@ -2,7 +2,7 @@
 -- ROLLBACK de 20261099000001_fiscal_documento_ambiente (entrega 11.0).
 -- Devuelve las cuatro funciones a sus cuerpos vivos del 2026-12-31 y retira
 -- disparadores, CHECK y columna. Reabre el hueco del ambiente y los residuos de
--- D20/D21: usar sólo ante una regresión. Quitar la columna pierde el dato.
+-- D20/D21/D22: usar sólo ante una regresión. Quitar la columna pierde el dato.
 -- =============================================================================
 BEGIN;
 CREATE OR REPLACE FUNCTION public.rpc_emit_pending_cae(p_comprobante_type text, p_total numeric, p_client_id uuid DEFAULT NULL::uuid, p_point_of_sale_id uuid DEFAULT NULL::uuid, p_receptor_doc_tipo integer DEFAULT NULL::integer, p_receptor_doc_nro text DEFAULT NULL::text, p_neto numeric DEFAULT NULL::numeric, p_iva_amount numeric DEFAULT NULL::numeric, p_iva_alicuota_id integer DEFAULT NULL::integer, p_iva_breakdown jsonb DEFAULT NULL::jsonb, p_receptor_address text DEFAULT NULL::text)

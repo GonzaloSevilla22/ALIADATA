@@ -316,3 +316,24 @@ Para un emisor Responsable Inscripto, `rpc_emit_pending_cae` SHALL rechazar, ant
 - **GIVEN** un monotributista con un cliente y un documento tipeado distinto
 - **WHEN** emite una Factura C
 - **THEN** se emite como antes
+
+---
+
+### Requirement: La factura de un pago de suscripción exige administrador de plataforma
+`rpc_emit_subscription_payment_cae` SHALL rechazar con `P0401`, antes de leer el recibo y de reservar número, a quien no sea administrador de plataforma, incluida una llamada sin usuario y la de un owner o admin de la cuenta emisora. El administrador de plataforma SHALL seguir emitiendo por el endpoint del backend.
+
+#### Scenario: Escritor de la cuenta emisora que no es administrador de plataforma
+
+- **WHEN** llama a la RPC con un recibo válido
+- **THEN** se rechaza sin comprobante ni avance de la numeración
+
+#### Scenario: Llamada sin usuario
+
+- **WHEN** se llama a la RPC sin sesión de usuario
+- **THEN** se rechaza
+
+#### Scenario: Administrador de plataforma
+
+- **WHEN** factura un pago desde el panel de administración
+- **THEN** se emite la Factura C en `pending_cae` con el ambiente del perfil
+

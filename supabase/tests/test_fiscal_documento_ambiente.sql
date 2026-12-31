@@ -14,6 +14,7 @@
 --   (6) CHECK: ni un pendiente sin ambiente ni un valor inválido.
 --   (7) D20: domicilio y documento del receptor por la llamada directa.
 --   (8) D21: la confirmación de la modalidad la fecha el servidor.
+--   (9) D22: la factura de un pago de suscripción exige administrador de plataforma.
 --
 -- Todo dentro de una transacción con ROLLBACK: no deja fixtures. Sin ramas de
 -- degradación. Para medir en rojo, correr sin ON_ERROR_STOP: cada bloque tiene
@@ -258,6 +259,7 @@ BEGIN
   UPDATE public.profiles SET role = 'user' WHERE role = 'admin';
   UPDATE public.profiles SET role = 'admin' WHERE id = pg_temp.id('mh.user');
   SET LOCAL session_replication_role = origin;
+  PERFORM pg_temp.login('mh');
   FOR r IN SELECT unnest(ARRAY['homologacion', 'produccion']) AS amb LOOP
     PERFORM pg_temp.switch('mh', r.amb);
     INSERT INTO public.billing_events (user_id, event_type, to_plan, amount)
@@ -493,5 +495,78 @@ BEGIN
   RAISE NOTICE 'PASS (8): la fecha de confirmación la pone el servidor.';
 END $$;
 ROLLBACK TO SAVEPOINT b8;
+
+-- ═════════════════════════════════════════════════════════════════════════════
+SAVEPOINT b9;
+DO $$
+DECLARE
+  r record; v_res jsonb; v_receipt uuid; v_call text; v_member uuid; v_oid oid; v_pv uuid;
+  v_token CONSTANT text := 'only a platform admin';
+BEGIN
+  SET LOCAL session_replication_role = replica;
+  UPDATE public.profiles SET role = 'user' WHERE role = 'admin';
+  UPDATE public.profiles SET role = 'admin' WHERE id = pg_temp.id('mh.user');
+  SET LOCAL session_replication_role = origin;
+
+  -- Recibo propio y válido de un usuario que no es administrador de plataforma.
+  INSERT INTO public.billing_events (user_id, event_type, to_plan, amount)
+  VALUES (pg_temp.id('mp.user'), 'subscription_payment_approved', 'inicial', 1000) RETURNING id INTO v_receipt;
+  v_call := format('SELECT public.rpc_emit_subscription_payment_cae(%L, %L)', v_receipt, pg_temp.id('mh.pv'));
+
+  -- a) Usuario sin relación con la cuenta emisora, como authenticated.
+  PERFORM pg_temp.login('mp');
+  SET LOCAL ROLE authenticated;
+  SELECT * INTO r FROM pg_temp.try(v_call);
+  RESET ROLE;
+  PERFORM pg_temp.eq('(9) ajeno (' || COALESCE(r.o_msg, 'sin error') || ')', r.o_state, 'P0401');
+  IF position(v_token in r.o_msg) = 0 THEN
+    RAISE EXCEPTION 'GATE AMBIENTE (9) ajeno: no lo frenó el control de plataforma: %', r.o_msg;
+  END IF;
+  -- Rechaza antes de leer nada: un recibo inexistente no se distingue.
+  PERFORM pg_temp.rejects('(9) antes de leer el recibo', 'mp',
+    format('SELECT public.rpc_emit_subscription_payment_cae(%L)', gen_random_uuid()), 'P0401', v_token);
+
+  -- b) Sin usuario (servicio o psql sin claims).
+  PERFORM set_config('request.jwt.claims', '', true);
+  PERFORM set_config('request.jwt.claim.sub', '', true);
+  SELECT * INTO r FROM pg_temp.try(v_call);
+  PERFORM pg_temp.eq('(9) sin auth.uid() (' || COALESCE(r.o_msg, 'sin error') || ')', r.o_state, 'P0401');
+  IF position(v_token in r.o_msg) = 0 THEN
+    RAISE EXCEPTION 'GATE AMBIENTE (9) sin auth.uid(): %', r.o_msg;
+  END IF;
+
+  -- c) Administrador de la cuenta emisora que NO es administrador de plataforma.
+  INSERT INTO public.account_members (account_id, user_id, role)
+  VALUES (pg_temp.id('mh.account'), pg_temp.id('mp.user'), 'member') RETURNING id INTO v_member;
+  DELETE FROM public.account_member_roles WHERE member_id = v_member;
+  INSERT INTO public.account_member_roles (account_id, member_id, role)
+  VALUES (pg_temp.id('mh.account'), v_member, 'admin');
+  PERFORM pg_temp.login('mp');
+  PERFORM pg_temp.eq('(9) control: es escritor de la cuenta emisora',
+    public.is_account_writer(pg_temp.id('mh.account'))::text, 'true');
+  SELECT count(*) || '/' || (SELECT COALESCE(sum(last_number), 0) FROM public.document_sequences
+                              WHERE point_of_sale_id = pg_temp.id('mh.pv'))
+    INTO v_call FROM public.fiscal_documents WHERE account_id = pg_temp.id('mh.account');
+  SELECT * INTO r FROM pg_temp.try(format('SELECT public.rpc_emit_subscription_payment_cae(%L, %L)', v_receipt, pg_temp.id('mh.pv')));
+  PERFORM pg_temp.eq('(9) escritor no admin de plataforma (' || COALESCE(r.o_msg, 'emitió') || ')', r.o_state, 'P0401');
+  PERFORM pg_temp.eq('(9) sin comprobante ni número',
+    (SELECT count(*) || '/' || (SELECT COALESCE(sum(last_number), 0) FROM public.document_sequences
+                                 WHERE point_of_sale_id = pg_temp.id('mh.pv'))
+       FROM public.fiscal_documents WHERE account_id = pg_temp.id('mh.account')), v_call);
+
+  -- d) Control positivo: el administrador de plataforma emite, con el ambiente sellado.
+  PERFORM pg_temp.login('mh');
+  v_pv := pg_temp.id('mh.pv');
+  SET LOCAL ROLE authenticated;
+  v_res := public.rpc_emit_subscription_payment_cae(v_receipt::text, v_pv);
+  RESET ROLE;
+  PERFORM pg_temp.eq('(9) el admin emite', v_res->>'status', 'pending_cae');
+  PERFORM pg_temp.eq('(9) con el ambiente sellado', pg_temp.amb((v_res->>'fiscal_document_id')::uuid), 'homologacion');
+
+  v_oid := 'public.rpc_emit_subscription_payment_cae(text, uuid, integer, text)'::regprocedure;
+  PERFORM pg_temp.eq('(9) anon sigue sin EXECUTE', has_function_privilege('anon', v_oid, 'EXECUTE')::text, 'false');
+  RAISE NOTICE 'PASS (9): la factura de una suscripción sólo la emite un administrador de plataforma.';
+END $$;
+ROLLBACK TO SAVEPOINT b9;
 
 ROLLBACK;

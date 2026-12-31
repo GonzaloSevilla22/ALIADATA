@@ -376,6 +376,14 @@ Usa `clock_timestamp()` y no `now()`: la fecha se compara contra `arca_observado
 
 *Alternativa descartada:* privilegios por columna más una RPC `SECURITY DEFINER` para confirmar. Es el patrón canónico para columnas de privilegio, pero obliga a cambiar el upsert del backend y rompe las dos combinaciones de despliegue. Candidato aparte: cerrar la escritura directa de `fiscal_profiles` en general.
 
+### D22 — La factura de un pago de suscripción exige administrador de plataforma (11.0b)
+
+**Problema.** `rpc_emit_subscription_payment_cae` es `SECURITY DEFINER`, tiene `EXECUTE` para `authenticated` y no controlaba quién la llama; sólo el backend (`require_platform_admin`). Lo que sí frenaba por PostgREST era la numeración: `rpc_next_document_number` exige ser owner o admin de la cuenta emisora. El hueco era, entonces: un owner o admin de la cuenta emisora **que no es administrador de plataforma** podía emitir la Factura C de cualquier pago y elegir el documento del receptor (probado en rojo, `evidence/d22-rojo.log`); y cualquier usuario con sesión llegaba a leer el recibo y el control de duplicado antes del rechazo.
+
+**Decisión (PO, 2026-12-31).** Primera sentencia de la función: `IF NOT public.is_admin()` → `P0401`. `is_admin()` es el mismo predicado que `require_platform_admin` (`profiles.role = 'admin'` del `auth.uid()`). Sin `auth.uid()` también rechaza. Firma y permisos iguales: el backend la llama con la conexión del usuario administrador. El único llamador es `POST /fiscal/documents/emit-subscription-payment`.
+
+*Alternativa descartada:* quitar `EXECUTE` a `authenticated` y pasar el endpoint a una conexión de servicio. Obliga a cambiar el backend y rompe con el orden de despliegue.
+
 ### Notas de implementación de A2
 
 - **Emisión y vista previa responden distinto ante el mismo `P0422`.** La emisión conserva su contrato (`P0422` → 409) y devuelve `code = invoice_data_incomplete` con la lista en `blockers`; `invoice_plan_changed` lleva su `code`. La vista previa usa el mapeo estándar (`invoice_preview_not_applicable` → 422) y devuelve los bloqueos en el cuerpo, con 200.

@@ -67,8 +67,8 @@ DECLARE
   -- md5 de pg_get_functiondef VIVO de prod (sin \r), medido 2026-09-26 antes
   -- de escribir la migración. D5: la facturación de suscripciones no cambia.
   -- factura-a-b-responsable-inscripto 11.0a (20261099000001): la reescribe a
-  -- propósito para sellar `ambiente` en el INSERT (antes a74f5160…).
-  v_sub_md5 CONSTANT text := 'a3a35b193c0f36d2c8802583bfde1d1b';
+  -- propósito para sellar `ambiente` en el INSERT y exigir admin de plataforma (antes a74f5160…).
+  v_sub_md5 CONSTANT text := 'b49a89c92a0b6aad13913263ad8efc68';
   v_oid      oid;
   v_count    integer;
   v_secdef   boolean;

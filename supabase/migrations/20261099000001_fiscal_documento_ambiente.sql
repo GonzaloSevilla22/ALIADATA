@@ -7,7 +7,10 @@
 -- perfil al reclamarlo: una Factura C de homologación salía REAL si el perfil
 -- pasaba a producción antes del envío. Además quedaban dos residuos del acceso
 -- directo por PostgREST (Factura A sin domicilio o con documento ajeno;
--- factura_a_confirmada_at escribible con cualquier fecha).
+-- factura_a_confirmada_at escribible con cualquier fecha). Y
+-- rpc_emit_subscription_payment_cae (EXECUTE para authenticated) no controlaba
+-- que quien llama sea administrador de plataforma: sólo la numeración exigía ser
+-- owner/admin de la cuenta emisora.
 --
 -- QUÉ HACE (design D19, D20, D21):
 --   1. fiscal_documents.ambiente + CHECK de valores + CHECK «pendiente ⇒ ambiente».
@@ -23,6 +26,7 @@
 --   5. D20: la rama RI de rpc_emit_pending_cae exige domicilio en la A y el
 --      documento del cliente. La rama de Factura C no cambia.
 --   6. D21: factura_a_confirmada_at la fecha el servidor.
+--   7. D22: rpc_emit_subscription_payment_cae exige is_admin() (P0401).
 --
 -- CONVIVENCIA: no cambia ninguna firma ni la forma de ningún resultado. El
 -- backend desplegado funciona igual antes y después.
@@ -53,7 +57,7 @@ DECLARE
 BEGIN
   FOR r IN SELECT * FROM (VALUES
     ('public.rpc_emit_pending_cae(text, numeric, uuid, uuid, integer, text, numeric, numeric, integer, jsonb, text)', 'f93c829c88a9455a10d10be07ad9da24', 'a289c8f94530784c365f2b09e3ee5eff'),
-    ('public.rpc_emit_subscription_payment_cae(text, uuid, integer, text)', 'e74c2ca7524c74cbeb3fa6640ecc3403', 'f217813196187fafc38d61f7a538dc0f'),
+    ('public.rpc_emit_subscription_payment_cae(text, uuid, integer, text)', 'e74c2ca7524c74cbeb3fa6640ecc3403', 'be61cf34d64cb2f6f61b18af633aa97e'),
     ('public.rpc_fiscal_document_claim_pending(uuid, integer)', '77764ced80a0eb18e0b3ec70fcb7c91e', '7ecbfa5cc556424e17f92c30e6a25e5e'),
     ('public.rpc_fiscal_document_authorize(uuid, text, date, bigint, date, jsonb)', '898c21d354479894b2bbd3cd9e45bd65', '689a163deb812867f99b1a850aec85f2')
   ) AS t(sig, md5_old, md5_new)
@@ -386,7 +390,7 @@ $function$;
 REVOKE ALL ON FUNCTION public.rpc_emit_pending_cae(text, numeric, uuid, uuid, integer, text, numeric, numeric, integer, jsonb, text) FROM PUBLIC, anon;
 GRANT EXECUTE ON FUNCTION public.rpc_emit_pending_cae(text, numeric, uuid, uuid, integer, text, numeric, numeric, integer, jsonb, text) TO authenticated, service_role;
 
--- 4.2 Emisión por pago de suscripción: sello.
+-- 4.2 Emisión por pago de suscripción: sello + D22.
 CREATE OR REPLACE FUNCTION public.rpc_emit_subscription_payment_cae(p_receipt_id text, p_point_of_sale_id uuid DEFAULT NULL::uuid, p_receptor_doc_tipo integer DEFAULT 99, p_receptor_doc_nro text DEFAULT NULL::text)
  RETURNS jsonb
  LANGUAGE plpgsql
@@ -403,6 +407,13 @@ DECLARE
   v_doc_id           uuid;
   v_receipt_uuid     uuid;
 BEGIN
+  -- factura-a-b-responsable-inscripto 11.0b (D22): antes de leer nada y de
+  -- reservar número. Sin auth.uid() también rechaza.
+  IF NOT public.is_admin() THEN
+    RAISE EXCEPTION 'unauthorized: only a platform admin can emit subscription payment documents'
+      USING ERRCODE = 'P0401';
+  END IF;
+
   BEGIN
     v_receipt_uuid := p_receipt_id::uuid;
   EXCEPTION WHEN invalid_text_representation THEN

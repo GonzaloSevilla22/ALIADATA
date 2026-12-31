@@ -1,0 +1,47 @@
+# Con el rollback aplicado (base sin 20261099000001)
+FFFFF                                                                    [100%]
+================================== FAILURES ===================================
+E   AssertionError: assert 'produccion' == 'homologacion'
+      
+      - homologacion
+      + produccion
+---------------------------- Captured stdout call -----------------------------
+INFO backend.services.fiscal.cae_relay_processor: CAERelayProcessor: doc 31b15139-82bc-4d1b-b9ad-7dd243f17439 autorizado con CAE 86250464989491
+------------------------------ Captured log call ------------------------------
+INFO     backend.services.fiscal.cae_relay_processor:cae_relay_processor.py:330 CAERelayProcessor: doc 31b15139-82bc-4d1b-b9ad-7dd243f17439 autorizado con CAE 86250464989491
+C:\Users\Usuario\Desktop\EIE\v0-saa-s-empresarial-completo\.claude\worktrees\agent-a154311e8623d64e7\backend\tests\test_fiscal_documento_ambiente_integration.py:82: AssertionError: assert 'produccion' == 'homologacion'
+E   AssertionError: assert 'homologacion' == 'produccion'
+      
+      - produccion
+      + homologacion
+---------------------------- Captured stdout call -----------------------------
+INFO backend.services.fiscal.cae_relay_processor: CAERelayProcessor: doc 79bcd06d-0afd-4962-a7f5-fa73870c0ac6 autorizado con CAE 86250464989491
+------------------------------ Captured log call ------------------------------
+INFO     backend.services.fiscal.cae_relay_processor:cae_relay_processor.py:330 CAERelayProcessor: doc 79bcd06d-0afd-4962-a7f5-fa73870c0ac6 autorizado con CAE 86250464989491
+C:\Users\Usuario\Desktop\EIE\v0-saa-s-empresarial-completo\.claude\worktrees\agent-a154311e8623d64e7\backend\tests\test_fiscal_documento_ambiente_integration.py:82: AssertionError: assert 'homologacion' == 'produccion'
+E   AssertionError: assert 'homologacion' == 'produccion'
+      
+      - produccion
+      + homologacion
+---------------------------- Captured stdout call -----------------------------
+CRITICAL backend.services.fiscal.wsfe_adapter: WSFEAdapter.reconcile_submitted: el comprobante 3590-7 SÍ existe en ARCA con CAE 86250464989491 — el documento 2ff9a3f0-edc5-48cc-b1dc-52dcadafb3ce se autoriza con ese CAE, no se pide uno nuevo.
+CRITICAL backend.services.fiscal.cae_relay_processor: CAERelayProcessor: doc 2ff9a3f0-edc5-48cc-b1dc-52dcadafb3ce RECONCILIADO — el comprobante 7 ya existía en ARCA con CAE 86250464989491. Se adoptó ese CAE en vez de pedir uno nuevo (que habría sido una segunda factura real).
+------------------------------ Captured log call ------------------------------
+CRITICAL backend.services.fiscal.wsfe_adapter:wsfe_adapter.py:844 WSFEAdapter.reconcile_submitted: el comprobante 3590-7 SÍ existe en ARCA con CAE 86250464989491 — el documento 2ff9a3f0-edc5-48cc-b1dc-52dcadafb3ce se autoriza con ese CAE, no se pide uno nuevo.
+CRITICAL backend.services.fiscal.cae_relay_processor:cae_relay_processor.py:472 CAERelayProcessor: doc 2ff9a3f0-edc5-48cc-b1dc-52dcadafb3ce RECONCILIADO — el comprobante 7 ya existía en ARCA con CAE 86250464989491. Se adoptó ese CAE en vez de pedir uno nuevo (que habría sido una segunda factura real).
+C:\Users\Usuario\Desktop\EIE\v0-saa-s-empresarial-completo\.claude\worktrees\agent-a154311e8623d64e7\backend\tests\test_fiscal_documento_ambiente_integration.py:108: AssertionError: assert 'homologacion' == 'produccion'
+E   KeyError: 'ambiente'
+---------------------------- Captured stdout call -----------------------------
+INFO backend.services.fiscal.cae_relay_processor: CAERelayProcessor: doc 8c7035b4-ead8-4dea-a529-732324857458 autorizado con CAE 86250464989491
+------------------------------ Captured log call ------------------------------
+INFO     backend.services.fiscal.cae_relay_processor:cae_relay_processor.py:330 CAERelayProcessor: doc 8c7035b4-ead8-4dea-a529-732324857458 autorizado con CAE 86250464989491
+C:\Users\Usuario\Desktop\EIE\v0-saa-s-empresarial-completo\.claude\worktrees\agent-a154311e8623d64e7\backend\tests\test_fiscal_documento_ambiente_integration.py:129: KeyError: 'ambiente'
+E   KeyError: 'ambiente'
+C:\Users\Usuario\Desktop\EIE\v0-saa-s-empresarial-completo\.claude\worktrees\agent-a154311e8623d64e7\backend\tests\test_fiscal_documento_ambiente_integration.py:161: KeyError: 'ambiente'
+=========================== short test summary info ===========================
+FAILED backend\tests\test_fiscal_documento_ambiente_integration.py::test_factura_c_is_sent_in_the_environment_it_was_emitted[homologacion-produccion]
+FAILED backend\tests\test_fiscal_documento_ambiente_integration.py::test_factura_c_is_sent_in_the_environment_it_was_emitted[produccion-homologacion]
+FAILED backend\tests\test_fiscal_documento_ambiente_integration.py::test_a_marked_document_is_reconciled_in_the_environment_it_was_sent
+FAILED backend\tests\test_fiscal_documento_ambiente_integration.py::test_factura_c_of_a_monotributista_in_production_is_authorized_as_before
+FAILED backend\tests\test_fiscal_documento_ambiente_integration.py::test_subscription_invoice_endpoint_still_emits_for_the_platform_admin_only
+5 failed in 12.69s
