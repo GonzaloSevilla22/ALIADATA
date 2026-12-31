@@ -175,13 +175,14 @@ export default function SalesOrdersPage() {
                     propio renglón (basis-full) para que el CAE no desborde. */}
                 <div className="flex min-w-0 basis-full items-center sm:basis-auto sm:shrink-0">
                   {fiscal ? (
-                    <FiscalInvoiceSummary fiscal={fiscal} onStatusChange={refreshOrders} />
+                    <FiscalInvoiceSummary fiscal={fiscal} clientId={order.client_id} onStatusChange={refreshOrders} />
                   ) : (
                     <EmitInvoiceButton
                       salesOrderId={order.id}
                       salesOrderStatus={order.status}
                       fiscalDocumentId={order.fiscal_document_id}
                       ivaConditionEmisor={fiscalProfile?.ivaCondition ?? null}
+                      clientId={order.client_id}
                     />
                   )}
                 </div>

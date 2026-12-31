@@ -708,7 +708,7 @@ export function SaleOperationsList({
                         // "Verificar en ARCA". venta-editable-vs-promocion-legacy:
                         // cuando el relay autoriza, la fila se refresca sola (y
                         // el refetch trae el CAE).
-                        <FiscalInvoiceSummary fiscal={op.fiscal} onStatusChange={() => onRefetch()} />
+                        <FiscalInvoiceSummary fiscal={op.fiscal} clientId={op.clientId || null} onStatusChange={() => onRefetch()} />
                       )}
                       {promoted && !hasLiveDoc ? (
                         // Preparada en esta sesión y todavía sin comprobante
@@ -719,6 +719,7 @@ export function SaleOperationsList({
                           fiscalDocumentId={null}
                           ivaConditionEmisor={fiscalProfile?.ivaCondition ?? null}
                           label="Emitir comprobante"
+                          clientId={op.clientId || null}
                           onEmitFailed={() => clearPromoted(op.key)}
                         />
                       ) : op.isFiscallyLocked || op.fiscal?.voidable ? (

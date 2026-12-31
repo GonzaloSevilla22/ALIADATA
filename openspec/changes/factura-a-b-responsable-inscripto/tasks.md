@@ -121,6 +121,7 @@
 - [ ] 10.4 Verificar cada una: CAE, número siguiente al último de ARCA, `FECompConsultar` igual a lo enviado, QR y PDF. Anotar las observaciones devueltas. Evidencia sin CUIT ni nombres
 - [ ] 10.5 Si ARCA rechaza al emisor con 10000 por no ser RI: detenerse y volver al PO con las opciones del punto 4 del proposal
 - [ ] 10.6 [PO] Conseguir las respuestas de la primera cuenta RI (proposal, puntos 5 a 9) y del contador (punto 10)
+- [x] 10.7 Observación 10238 (CUIT del receptor inexistente) como alerta con acción para corregir el cliente; alertas visibles también en Factura C; texto de la 10234 con dónde se anula. Sólo frontend (D16)
 
 ## 11. Apertura de producción (PR C)
 

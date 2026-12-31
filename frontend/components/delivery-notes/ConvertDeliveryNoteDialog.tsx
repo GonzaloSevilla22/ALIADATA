@@ -188,6 +188,7 @@ function ConvertDeliveryNoteDialogBody({ deliveryNote, open, onOpenChange }: Con
         <SaleCheckoutSuccess
           salesOrderId={result.sales_order_id}
           total={Number(result.total)}
+          clientId={deliveryNote.client_id}
           replayed={result.replayed}
           onClose={close}
         />

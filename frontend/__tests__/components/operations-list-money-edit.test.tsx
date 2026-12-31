@@ -15,6 +15,8 @@ import type { Purchase, Sale } from "@/lib/types"
 import type { PaginationMeta } from "@/lib/pagination-utils"
 
 const historyMock = vi.fn()
+// La alerta 10238 importa el formulario de cliente, que arrastra el cliente del backend.
+vi.mock("@/components/fiscal/ClientFixDialog", () => ({ ClientFixDialog: () => null }))
 vi.mock("@/hooks/data/use-operation-edit", () => ({
   useOperationEditHistory: (...a: unknown[]) => historyMock(...a),
 }))

@@ -5,7 +5,8 @@
  * A y B sin sesión ni backend. `?ri=<caso>`:
  *   a, b, bloqueada, sin-cliente, cargando, error, cerrada → botón REAL con la
  *     vista previa simulada;
- *   observaciones → `FiscalInvoiceSummary` autorizado con la 10234 y con avisos;
+ *   observaciones → `FiscalInvoiceSummary` autorizado con la 10234, con avisos y
+ *     con la 10238 (con cliente en una A, sin cliente en una C);
  *   cliente, producto, config → los tres formularios reales;
  *   ventas → el listado REAL de /ventas con un emisor RI (Facturar → Emitir);
  *   ordenes → la página REAL de /ventas/ordenes (la que también usa el POS);
@@ -88,9 +89,11 @@ const PRODUCT: Product = {
   margin: 59, stock: 10, minStock: 2, isVariant: false, stockControlType: "tracked", ivaRate: "10.50",
 }
 
-const authorized = (id: string, numero: string, codes: number[]): SaleFiscalState => ({
+const authorized = (
+  id: string, numero: string, codes: number[], comprobanteType = "factura_a",
+): SaleFiscalState => ({
   documentId: id, status: "authorized", label: numero, submittedToArca: true, frozen: false, voidable: false,
-  cae: "71234567890123", caeDueDate: "2027-01-09", comprobanteType: "factura_a",
+  cae: "71234567890123", caeDueDate: "2027-01-09", comprobanteType,
   observations: codes.map((code) => ({ code, message: "Observación de ejemplo" })),
 })
 
@@ -171,6 +174,12 @@ function Case({ caso }: { caso: string }) {
         </div>
         <div className="rounded-lg border border-border bg-card p-3">
           <FiscalInvoiceSummary fiscal={authorized("fd-2", "0001-00000008", [10063, 10188, 99999])} />
+        </div>
+        <div className="rounded-lg border border-border bg-card p-3">
+          <FiscalInvoiceSummary fiscal={authorized("fd-3", "0001-00000009", [10238])} clientId={CLIENT.id} />
+        </div>
+        <div className="rounded-lg border border-border bg-card p-3">
+          <FiscalInvoiceSummary fiscal={authorized("fd-4", "0001-00000010", [10238], "factura_c")} />
         </div>
       </div>
     )

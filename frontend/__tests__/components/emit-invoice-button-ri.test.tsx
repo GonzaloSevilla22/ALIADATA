@@ -378,7 +378,7 @@ describe("observaciones de ARCA en el resultado de la emisión", () => {
 
     await user.click(await screen.findByRole("button", { name: "badge" }))
 
-    expect(await screen.findByRole("alert")).toHaveTextContent("hay que anularla con una nota de crédito")
+    expect(await screen.findByRole("alert")).toHaveTextContent("Hay que anularla con una nota de crédito")
     expect(screen.getByRole("link", { name: /configuración fiscal/i })).toHaveAttribute("href", "/configuracion/fiscal")
   })
 })
@@ -402,6 +402,7 @@ describe("monotributista — sin cambios", () => {
     expect(previewCalls()).toBe(0)
 
     await user.click(await screen.findByRole("button", { name: "badge" }))
-    expect(screen.queryByRole("alert")).toBeNull()
+    // Una orden de anular no se esconde: las alertas salen también en Factura C.
+    expect(await screen.findByRole("alert")).toHaveTextContent("Hay que anularla")
   })
 })
