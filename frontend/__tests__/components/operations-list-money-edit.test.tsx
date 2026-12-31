@@ -15,6 +15,8 @@ import type { Purchase, Sale } from "@/lib/types"
 import type { PaginationMeta } from "@/lib/pagination-utils"
 
 const historyMock = vi.fn()
+// fiscal-config-rol-guard: «Facturar» depende del rol de la cuenta (`useCanInvoice`).
+vi.mock("@/hooks/useOrgRole", () => ({ useOrgRole: () => ({ roles: ["owner"], rolesResolved: true }) }))
 vi.mock("@/hooks/data/use-operation-edit", () => ({
   useOperationEditHistory: (...a: unknown[]) => historyMock(...a),
 }))

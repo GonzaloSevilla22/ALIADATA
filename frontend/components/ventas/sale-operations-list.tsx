@@ -59,6 +59,7 @@ import { EmitInvoiceButton } from "@/components/fiscal/EmitInvoiceButton"
 import { FiscalInvoiceSummary } from "@/components/fiscal/FiscalInvoiceSummary"
 import { useFiscalProfile } from "@/hooks/data/use-fiscal-profile"
 import { usePromoteToOrder } from "@/hooks/data/use-promote-to-order"
+import { useCanInvoice } from "@/hooks/useCanInvoice"
 import { PaymentMethodSelect } from "@/components/payment-methods/PaymentMethodSelect"
 
 // edicion-operaciones-con-dinero (tanda B, D15): la edición ya NO se bloquea por dinero (cargo de cuenta corriente, caja o banco): el
@@ -239,6 +240,8 @@ export function SaleOperationsList({
   // preguntar).
   const { profile: fiscalProfile } = useFiscalProfile()
   const promoteMutation            = usePromoteToOrder()
+  // fiscal-config-rol-guard: «Facturar» sólo para quien puede emitir.
+  const canInvoice                 = useCanInvoice()
 
   const isDateFilterActive = !!(dateFrom || dateTo)
 
@@ -736,7 +739,7 @@ export function SaleOperationsList({
                             ? "Comprobante enviado a ARCA"
                             : "Comprobante pendiente de emisión"}
                         </span>
-                      ) : op.operationId ? (
+                      ) : !canInvoice ? null : op.operationId ? (
                         // Venta con operationId: mostrar botón "Facturar" (step 1)
                         <Button
                           size="sm"

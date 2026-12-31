@@ -16,6 +16,8 @@ import { PurchaseOperationsList } from "@/components/compras/purchase-operations
 import type { Purchase, Sale } from "@/lib/types"
 import type { PaginationMeta } from "@/lib/pagination-utils"
 
+// fiscal-config-rol-guard: «Facturar» depende del rol de la cuenta (`useCanInvoice`).
+vi.mock("@/hooks/useOrgRole", () => ({ useOrgRole: () => ({ roles: ["owner"], rolesResolved: true }) }))
 // edicion-operaciones-con-dinero (tanda C): el detalle expandido monta el historial de cambios, que consulta por react-query + python-client.
 vi.mock("@/hooks/data/use-operation-edit", () => ({
   useOperationEditHistory: () => ({ data: [], isLoading: false, isError: false, refetch: vi.fn() }),

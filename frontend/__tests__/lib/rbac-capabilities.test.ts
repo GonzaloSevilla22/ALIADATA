@@ -12,7 +12,14 @@
 import { describe, it, expect } from "vitest"
 import fs from "node:fs"
 import path from "node:path"
-import { CAN_CONFIGURE, CAN_CORRECT_MONEY, CAN_QUOTE, CAN_STOCK, hasCapability } from "@/lib/rbac-capabilities"
+import {
+  CAN_CONFIGURE,
+  CAN_CORRECT_MONEY,
+  CAN_INVOICE,
+  CAN_QUOTE,
+  CAN_STOCK,
+  hasCapability,
+} from "@/lib/rbac-capabilities"
 
 const ROOT = path.resolve(__dirname, "../../..")
 
@@ -63,6 +70,21 @@ describe("CAN_CONFIGURE — atado al backend (presupuestos-modulo, tarea 5.11)",
   it("un vendedor no configura la cuenta; un admin sí", () => {
     expect(hasCapability(["seller"], CAN_CONFIGURE, true)).toBe(false)
     expect(hasCapability(["admin"], CAN_CONFIGURE, true)).toBe(true)
+  })
+})
+
+describe("CAN_INVOICE — atado al backend (fiscal-config-rol-guard, task 6.4)", () => {
+  it("es owner, admin, seller y cashier", () => {
+    expect([...CAN_INVOICE].sort()).toEqual(["admin", "cashier", "owner", "seller"])
+  })
+
+  it("coincide con CAN_INVOICE de backend/core/rbac.py", () => {
+    expect([...CAN_INVOICE].sort()).toEqual(pythonCapability("CAN_INVOICE"))
+  })
+
+  it("un usuario de depósito no factura; un cajero sí", () => {
+    expect(hasCapability(["stock"], CAN_INVOICE, true)).toBe(false)
+    expect(hasCapability(["cashier"], CAN_INVOICE, true)).toBe(true)
   })
 })
 
