@@ -2188,6 +2188,41 @@ jobs:
             exit 1
           fi
           echo "20261101000001 idempotente: rollback comprobado, introspección OK, schema IDÉNTICO y el cuerpo nuevo de rpc_emit_pending_cae."
+          # factura-a-b-responsable-inscripto, apertura paso 2 (2026-12-31, governance CRÍTICO): 20261103000001 quita la condición
+          # que cerraba producción en _fiscal_sale_invoice_plan y rpc_emit_pending_cae. Va AL FINAL: los reapply de arriba
+          # (20261098000001, 20261099000001 y 20261101000001) acaban de dejar los dos cuerpos CERRADOS. Se aplica, se ensaya su
+          # rollback desde el estado abierto (tiene que dejar los dos cuerpos de partida, md5) y se reaplica dos veces:
+          # introspección en las dos, schema IDÉNTICO al de la historia completa y los dos cuerpos nuevos (md5).
+          # ⚠️ Toda migración POSTERIOR que redefina alguna de estas funciones tiene que rebasar este paso en el mismo PR.
+          RIP_MIG=supabase/migrations/20261103000001_ri_produccion_abierta.sql
+          RIP_BODIES_SQL="SELECT string_agg(md5(replace(prosrc, E'\r', '')), '/' ORDER BY proname) FROM pg_proc WHERE pronamespace = 'public'::regnamespace AND proname IN ('_fiscal_sale_invoice_plan', 'rpc_emit_pending_cae')"
+          psql -v ON_ERROR_STOP=1 "$DSN" -f "$RIP_MIG" > /dev/null
+          psql -v ON_ERROR_STOP=1 "$DSN" -f supabase/migrations_bak/rollback_20261103000001_ri_produccion_abierta.sql > /dev/null
+          RIP_ROLLED=$(psql -tA "$DSN" -c "$RIP_BODIES_SQL")
+          if [ "$RIP_ROLLED" != "ea8cc580f72a005d7f595a181e073b42/34dc10e07ee59ee6c3225876df28d7d9" ]; then
+            echo "ERROR: el rollback de 20261103000001 no dejó los dos cuerpos de partida: $RIP_ROLLED"
+            exit 1
+          fi
+          RIP_OUT1=$(psql -v ON_ERROR_STOP=1 "$DSN" -f "$RIP_MIG" 2>&1) || { echo "$RIP_OUT1"; echo "ERROR: el reapply de 20261103000001 falló (sin tolerancia)."; exit 1; }
+          RIP_OUT2=$(psql -v ON_ERROR_STOP=1 "$DSN" -f "$RIP_MIG" 2>&1) || { echo "$RIP_OUT2"; echo "ERROR: la segunda pasada de 20261103000001 falló (sin tolerancia)."; exit 1; }
+          for RIP_PASS in "$RIP_OUT1" "$RIP_OUT2"; do
+            if ! echo "$RIP_PASS" | grep -qF 'ri-produccion-abierta (introspecci'; then
+              echo "ERROR: una pasada de 20261103000001 no imprimió el OK de su bloque de introspección."
+              exit 1
+            fi
+          done
+          schema_snapshot > /tmp/schema_after_rip_reapply.txt
+          if ! diff -u /tmp/schema_full_history.txt /tmp/schema_after_rip_reapply.txt > /tmp/schema_diff_rip.txt; then
+            echo "NOT IDEMPOTENT: reaplicar 20261103000001 no dejó el schema de la historia completa (constraints + firmas de función + ACLs):"
+            cat /tmp/schema_diff_rip.txt
+            exit 1
+          fi
+          RIP_BODIES=$(psql -tA "$DSN" -c "$RIP_BODIES_SQL")
+          if [ "$RIP_BODIES" != "491319cdca250c0c88ef9caa0eaad9ff/6a793a4429f6ad4f9579d41a4b3d242e" ]; then
+            echo "ERROR: después de reaplicar 20261103000001 los cuerpos no son los de la apertura: $RIP_BODIES"
+            exit 1
+          fi
+          echo "20261103000001 idempotente: rollback ensayado, introspección OK, schema IDÉNTICO y los dos cuerpos con producción abierta."
 
       # -v ON_ERROR_STOP=1 is required: without it psql prints RAISE EXCEPTION
       # errors but still exits 0, so failing assertions show green in CI.

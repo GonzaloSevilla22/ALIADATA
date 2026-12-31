@@ -54,7 +54,7 @@ layout ni scroll ante `wheel`/`touchmove` (RED de `tasks.md` 1.1/2.1).
   puede provocar a demanda: la emisión rechazada por `sales_order_out_of_sync`
   (la fila tiene que volver a "Facturar") y la preparación rechazada por
   `operation_inconsistent`. Los toasts los pinta el `<Toaster>` del layout raíz.
-  Con `?ri=a|b|bloqueada|sin-cliente|cargando|error|cerrada|observaciones|cliente|producto|config|ventas|ordenes|conversion`
+  Con `?ri=a|b|bloqueada|sin-cliente|cargando|error|observaciones|cliente|producto|config|ventas|ordenes|conversion`
   (factura-a-b-responsable-inscripto) monta las superficies de un Responsable
   Inscripto. Spec: `e2e/harness/factura-ab-visual.spec.ts` (capturas en
   `FACTURA_AB_SHOT_DIR`, por defecto `test-results/factura-ab`).
