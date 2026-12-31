@@ -1,0 +1,21 @@
+     × es el dueño y el administrador 5ms
+     × coincide con CAN_CONFIRM_RECEPTOR de backend/core/rbac.py 2ms
+     × null borra y undefined no viaja 45ms
+     × vaciar CUIT / DNI manda null 1496ms
+     × vaciar Razón social manda null 701ms
+     × lo que no se toca no viaja: una lectura incompleta nunca borra 502ms
+     × lo que se cambia viaja 1375ms
+     × en el alta, lo cargado viaja y lo vacío no 1464ms
+     × abre un diálogo con el motivo, sin toast y sin desmontar la fila 2613ms
+     × con dos puntos de venta cierra la elección y muestra el freno 1815ms
+     × el dueño confirma en dos pasos y el diálogo se cierra 1440ms
+     × corregir el cliente guarda y cierra 1200ms
+     × un vendedor no ve la confirmación y lee a quién pedírsela 1185ms
+     × un rechazo de la confirmación se muestra y el freno sigue 1373ms
+     × sin cliente a mano lleva a la lista y no ofrece confirmar 1200ms
+     × client_cuit_observed: ofrece corregir el CUIT y confirmar, sin poder emitir 976ms
+     × client_cuit_not_in_padron: ofrece corregir el CUIT y confirmar, sin poder emitir 415ms
+     × al confirmar se recalcula y deja emitir 1385ms
+     × un freno que aparece al emitir recalcula sin cerrar 1672ms
+ Test Files  4 failed (4)
+      Tests  19 failed (19)
