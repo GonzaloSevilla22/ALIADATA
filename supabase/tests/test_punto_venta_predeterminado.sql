@@ -66,7 +66,9 @@ DECLARE
     'public.rpc_emit_subscription_payment_cae(text, uuid, integer, text)';
   -- md5 de pg_get_functiondef VIVO de prod (sin \r), medido 2026-09-26 antes
   -- de escribir la migración. D5: la facturación de suscripciones no cambia.
-  v_sub_md5 CONSTANT text := 'a74f516057f5346fe88d8ba026f918d8';
+  -- factura-a-b-responsable-inscripto 11.0a (20261099000001): la reescribe a
+  -- propósito para sellar `ambiente` en el INSERT (antes a74f5160…).
+  v_sub_md5 CONSTANT text := 'a3a35b193c0f36d2c8802583bfde1d1b';
   v_oid      oid;
   v_count    integer;
   v_secdef   boolean;

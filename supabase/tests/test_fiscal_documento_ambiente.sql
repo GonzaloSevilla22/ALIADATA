@@ -253,8 +253,11 @@ BEGIN
   PERFORM pg_temp.eq('(1) emitida en homologacion', pg_temp.amb(pg_temp.emit_c('mh')), 'homologacion');
 
   -- Suscripción: perfil del admin de plataforma, en los dos ambientes.
+  -- El rol de plataforma sólo se cambia desde el panel (disparador): se salta acá.
+  SET LOCAL session_replication_role = replica;
   UPDATE public.profiles SET role = 'user' WHERE role = 'admin';
   UPDATE public.profiles SET role = 'admin' WHERE id = pg_temp.id('mh.user');
+  SET LOCAL session_replication_role = origin;
   FOR r IN SELECT unnest(ARRAY['homologacion', 'produccion']) AS amb LOOP
     PERFORM pg_temp.switch('mh', r.amb);
     INSERT INTO public.billing_events (user_id, event_type, to_plan, amount)

@@ -1,0 +1,1 @@
+psql:supabase/tests/test_factura_ab_responsable_inscripto.sql:857: ERROR:  invoice_data_incomplete: ARCA indicó que tu habilitación para emitir Factura A está pendiente. Resolvé el trámite y volvé a confirmar la modalidad en la configuración fiscal.

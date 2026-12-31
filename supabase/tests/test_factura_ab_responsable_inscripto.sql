@@ -739,22 +739,23 @@ ROLLBACK TO SAVEPOINT b9;
 
 -- ═════════════════════════════════════════════════════════════════════════════
 -- (10) Factura C: referencia tomada ejecutando el código ANTERIOR a la
--- migración (este bloque pasa igual antes y después).
+-- migración (este bloque pasa igual antes y después). Desde 20261099000001
+-- (11.0a) la fila suma `ambiente`; el resto de la referencia no cambió.
 SAVEPOINT b10;
 DO $$
 DECLARE r record; v_o uuid; d public.fiscal_documents; v_got jsonb; v_items text; v_sales text; v_n int := 0;
 BEGIN
   FOR r IN SELECT * FROM (VALUES
     ('sin cliente', NULL,
-     '{"total": 150.00, "status": "pending_cae", "attempts": 0, "punto_de_venta": 1, "comprobante_type": "factura_c"}'),
+     '{"total": 150.00, "status": "pending_cae", "attempts": 0, "punto_de_venta": 1, "comprobante_type": "factura_c", "ambiente": "homologacion"}'),
     ('consumidor final con DNI', 'm.cf',
-     '{"total": 150.00, "status": "pending_cae", "attempts": 0, "punto_de_venta": 1, "comprobante_type": "factura_c",
+     '{"total": 150.00, "status": "pending_cae", "attempts": 0, "punto_de_venta": 1, "comprobante_type": "factura_c", "ambiente": "homologacion",
        "receptor_iva_condition": "consumidor_final"}'),
     ('monotributista con CUIT', 'm.mono',
-     '{"total": 150.00, "status": "pending_cae", "attempts": 0, "punto_de_venta": 1, "comprobante_type": "factura_c",
+     '{"total": 150.00, "status": "pending_cae", "attempts": 0, "punto_de_venta": 1, "comprobante_type": "factura_c", "ambiente": "homologacion",
        "receptor_doc_tipo": 96, "receptor_doc_nro": "20555555552", "receptor_iva_condition": "monotributista"}'),
     ('RI con CUIT', 'm.ri',
-     '{"total": 150.00, "status": "pending_cae", "attempts": 0, "punto_de_venta": 1, "comprobante_type": "factura_c",
+     '{"total": 150.00, "status": "pending_cae", "attempts": 0, "punto_de_venta": 1, "comprobante_type": "factura_c", "ambiente": "homologacion",
        "receptor_doc_tipo": 80, "receptor_doc_nro": "30444444447", "receptor_iva_condition": "responsable_inscripto",
        "receptor_legal_name": "RI Mono SA"}')
   ) AS t(label, client, want)

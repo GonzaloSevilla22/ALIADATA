@@ -1,0 +1,44 @@
+Connecting to local database...
+Applying migration 20261099000001_fiscal_documento_ambiente.sql...
+NOTICE (00000): trigger "trg_fiscal_document_ambiente_sello" for relation "public.fiscal_documents" does not exist, skipping
+NOTICE (00000): trigger "trg_fiscal_document_ambiente_inmutable" for relation "public.fiscal_documents" does not exist, skipping
+NOTICE (00000): trigger "trg_fiscal_profile_factura_a_confirmada" for relation "public.fiscal_profiles" does not exist, skipping
+NOTICE (00000): fiscal-documento-ambiente (introspección): OK. Comprobantes terminales sin ambiente registrado: 10.
+Local database is up to date.
+A new version of Supabase CLI is available: v3.8.0 (currently installed v2.105.0)
+We recommend updating regularly for new features and bug fixes: https://supabase.com/docs/guides/cli/getting-started#updating-the-supabase-cli
+                        caso                         |   status    |     foto     |    perfil    |   ambiente   | resultado 
+-----------------------------------------------------+-------------+--------------+--------------+--------------+-----------
+ homologacion: anulado sin foto                      | voided      |              | homologacion |              | OK
+ homologacion: autorizado con foto del otro ambiente | authorized  | produccion   | homologacion | produccion   | OK
+ homologacion: autorizado con foto inválida          | authorized  | otro         | homologacion |              | OK
+ homologacion: autorizado sin foto                   | authorized  |              | homologacion |              | OK
+ homologacion: pendiente congelado                   | pending_cae |              | homologacion | homologacion | OK
+ homologacion: pendiente marcado                     | pending_cae |              | homologacion | homologacion | OK
+ homologacion: pendiente nuevo                       | pending_cae |              | homologacion | homologacion | OK
+ homologacion: rechazado sin foto                    | rejected    |              | homologacion |              | OK
+ produccion: anulado sin foto                        | voided      |              | produccion   |              | OK
+ produccion: autorizado con foto del otro ambiente   | authorized  | homologacion | produccion   | homologacion | OK
+ produccion: autorizado con foto inválida            | authorized  | otro         | produccion   |              | OK
+ produccion: autorizado sin foto                     | authorized  |              | produccion   |              | OK
+ produccion: pendiente congelado                     | pending_cae |              | produccion   | produccion   | OK
+ produccion: pendiente marcado                       | pending_cae |              | produccion   | produccion   | OK
+ produccion: pendiente nuevo                         | pending_cae |              | produccion   | produccion   | OK
+ produccion: rechazado sin foto                      | rejected    |              | produccion   |              | OK
+(16 rows)
+
+ filas_mal 
+-----------
+         0
+(1 row)
+
+ filas_con_otra_columna_cambiada 
+---------------------------------
+                               0
+(1 row)
+
+ events_nuevos | historial_nuevo | notificaciones_nuevas 
+---------------+-----------------+-----------------------
+             0 |               0 |                     0
+(1 row)
+

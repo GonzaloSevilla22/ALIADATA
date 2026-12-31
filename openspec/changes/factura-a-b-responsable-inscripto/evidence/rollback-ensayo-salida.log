@@ -1,0 +1,51 @@
+== con la migración
+              proname              |               md5                | comment |                                 proacl                                 
+-----------------------------------+----------------------------------+---------+------------------------------------------------------------------------
+ rpc_emit_pending_cae              | e2df79b7e589fb80ba29d973e676ea61 | t       | {postgres=X/postgres,authenticated=X/postgres,service_role=X/postgres}
+ rpc_emit_subscription_payment_cae | a3a35b193c0f36d2c8802583bfde1d1b | t       | {postgres=X/postgres,authenticated=X/postgres,service_role=X/postgres}
+ rpc_fiscal_document_authorize     | bd9351084a2a7dd41e8528585d37b1f5 | t       | {postgres=X/postgres,service_role=X/postgres}
+ rpc_fiscal_document_claim_pending | 014b18bb1ddc6d7c88eefc18c369f90a | t       | {postgres=X/postgres,service_role=X/postgres}
+(4 rows)
+
+ col | checks | triggers 
+-----+--------+----------
+   1 |      2 |        3
+(1 row)
+
+== rollback
+rollback OK
+              proname              |               md5                | comment |                                 proacl                                 
+-----------------------------------+----------------------------------+---------+------------------------------------------------------------------------
+ rpc_emit_pending_cae              | b4c6bfeaa7aa12192524faee1b7b3675 | t       | {postgres=X/postgres,authenticated=X/postgres,service_role=X/postgres}
+ rpc_emit_subscription_payment_cae | a74f516057f5346fe88d8ba026f918d8 | t       | {postgres=X/postgres,authenticated=X/postgres,service_role=X/postgres}
+ rpc_fiscal_document_authorize     | ead94f48ae021cbb902dbd826033c251 | t       | {postgres=X/postgres,service_role=X/postgres}
+ rpc_fiscal_document_claim_pending | 7dbe50162a26a18a2788b478a74a8a79 | t       | {postgres=X/postgres,service_role=X/postgres}
+(4 rows)
+
+ col | checks | triggers 
+-----+--------+----------
+   0 |      0 |        0
+(1 row)
+
+== migración otra vez (psql, dos pasadas)
+NOTICE:  trigger "trg_fiscal_document_ambiente_sello" for relation "public.fiscal_documents" does not exist, skipping
+NOTICE:  trigger "trg_fiscal_document_ambiente_inmutable" for relation "public.fiscal_documents" does not exist, skipping
+NOTICE:  trigger "trg_fiscal_profile_factura_a_confirmada" for relation "public.fiscal_profiles" does not exist, skipping
+NOTICE:  fiscal-documento-ambiente (introspección): OK. Comprobantes terminales sin ambiente registrado: 10.
+pasada 1 OK
+NOTICE:  column "ambiente" of relation "fiscal_documents" already exists, skipping
+NOTICE:  fiscal-documento-ambiente (introspección): OK. Comprobantes terminales sin ambiente registrado: 10.
+pasada 2 OK
+              proname              |               md5                | comment |                                 proacl                                 
+-----------------------------------+----------------------------------+---------+------------------------------------------------------------------------
+ rpc_emit_pending_cae              | e2df79b7e589fb80ba29d973e676ea61 | t       | {postgres=X/postgres,authenticated=X/postgres,service_role=X/postgres}
+ rpc_emit_subscription_payment_cae | a3a35b193c0f36d2c8802583bfde1d1b | t       | {postgres=X/postgres,authenticated=X/postgres,service_role=X/postgres}
+ rpc_fiscal_document_authorize     | bd9351084a2a7dd41e8528585d37b1f5 | t       | {postgres=X/postgres,service_role=X/postgres}
+ rpc_fiscal_document_claim_pending | 014b18bb1ddc6d7c88eefc18c369f90a | t       | {postgres=X/postgres,service_role=X/postgres}
+(4 rows)
+
+ col | checks | triggers 
+-----+--------+----------
+   1 |      2 |        3
+(1 row)
+
