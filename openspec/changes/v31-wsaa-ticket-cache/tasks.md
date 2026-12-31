@@ -25,24 +25,24 @@ Governance CRÍTICO. Nada de esto empieza sin la aprobación del PO (0.1). Cada 
 
 ## 3. Entrega B: puerto, cifrado y repository
 
-- [ ] 3.1 Precondición: 2.2 hecha y Entrega A de `fiscal-config-rol-guard` mergeada, o rebase acordado. Anotar la línea base de la suite fiscal
-- [ ] 3.2 (RED) `WsaaTicket`: `repr` y `str` sin token ni sign
-- [ ] 3.3 (RED) Cifrado: ida y vuelta; dos guardados del mismo ticket dan bytes distintos; falla con el otro ambiente, otro servicio, otro CUIT, otra clave privada, un byte alterado o una versión desconocida; vencimiento de la columna distinto del cifrado es ilegible
-- [ ] 3.4 (RED) Caché: ambiente apagado no toca la base; tabla o columna inexistente, falta de privilegio, demora y fila ilegible devuelven «sin ticket» y no levantan; guardar tampoco levanta; CUIT con guiones usa la misma fila que sin guiones
-- [ ] 3.5 `ticket_cache_port.py` asíncrono con `WsaaTicket`; `platform_wsaa_ticket_repository.py` con la tabla calificada por esquema y cota de 2 s por consulta; `platform_ticket_cache.py`
-- [ ] 3.6 (RED) Integración contra Postgres real (`-m "integration and not arca"`): guardar y leer; un vencimiento anterior no pisa a uno posterior; uno igual o posterior sí; después de una consulta cortada por demora la conexión sigue sirviendo
-- [ ] 3.7 Eliminar `wsaa_ticket_cache.py`. Migrar los fakes de los cuatro archivos de D3
+- [x] 3.1 Precondición: 2.2 hecha y Entrega A de `fiscal-config-rol-guard` mergeada, o rebase acordado. Anotar la línea base de la suite fiscal — 2.2 hecha; Entrega A de `fiscal-config-rol-guard` ya en `main` (`20261100000001`). Línea base: hermética 5048 pasan / 7 fallan (`test_invoice_pdf`, preexistentes) / 1 salta, cobertura 96 %; integración 199 pasan
+- [x] 3.2 (RED) `WsaaTicket`: `repr` y `str` sin token ni sign
+- [x] 3.3 (RED) Cifrado: ida y vuelta; dos guardados del mismo ticket dan bytes distintos; falla con el otro ambiente, otro servicio, otro CUIT, otra clave privada, un byte alterado o una versión desconocida; vencimiento de la columna distinto del cifrado es ilegible
+- [x] 3.4 (RED) Caché: ambiente apagado no toca la base; tabla o columna inexistente, falta de privilegio, demora y fila ilegible devuelven «sin ticket» y no levantan; guardar tampoco levanta; CUIT con guiones usa la misma fila que sin guiones
+- [x] 3.5 `ticket_cache_port.py` asíncrono con `WsaaTicket`; `platform_wsaa_ticket_repository.py` con la tabla calificada por esquema y cota de 2 s por consulta; `platform_ticket_cache.py`
+- [x] 3.6 (RED) Integración contra Postgres real (`-m "integration and not arca"`): guardar y leer; un vencimiento anterior no pisa a uno posterior; uno igual o posterior sí; después de una consulta cortada por demora la conexión sigue sirviendo — el rojo se demostró por mutación (sin el `WHERE` de «gana el más tardío» y con cota de 30 s), porque la implementación de 3.5 ya existía
+- [x] 3.7 Eliminar `wsaa_ticket_cache.py`. Migrar los fakes de los cuatro archivos de D3
 
 ## 4. Entrega B: el adapter
 
-- [ ] 4.1 (RED) Vigencia: cada fila de la tabla de D6, con el ingreso aceptado y fallido; relectura única después de un ingreso fallido; expiración ilegible o sin huso no se guarda
-- [ ] 4.2 (RED) Ambiente: las cuatro combinaciones de juegos configurados por los dos ambientes; sin juego falla antes de mirar la caché
-- [ ] 4.3 (RED) Emisión con 600 y con 601 en `FECompUltimoAutorizado`: ticket de la caché renueva y repite una vez; ticket nuevo no renueva; ingreso fallido con ticket distinto en la caché usa ése; ingreso fallido sin él devuelve el error de hoy; ningún camino borra la fila; otros códigos no renuevan
-- [ ] 4.4 (RED) Reconciliación con 600 y con 601 en `FECompConsultar` y en el cross-check del 602: una sola renovación por invocación; al agotarse, `unknown` con la marca intacta
-- [ ] 4.5 (RED) Reglas intactas: 600 y 601 en `FECAESolicitar` no renuevan ni reenvían y congelan; después de una renovación la marca se escribe antes del envío y con el número de la última consulta; un comprobante marcado nunca llega a `request_cae`; el stub y sus dos guards no cambian; ninguna operación de la caché entre la marca y el guardado del CAE
-- [ ] 4.6 (RED) Presupuesto: actualizar `test_presupuesto_total_peor_caso_queda_bajo_el_lease` a 2 clientes, 4 operaciones y 2 consultas; test nuevo que cuenta las llamadas de cada rama
-- [ ] 4.7 (RED) Secretos: con valores centinela, recorrer las fallas de 3.4, 4.1, 4.3 y 4.4 y verificar logs, excepciones y `last_error`
-- [ ] 4.8 Implementar D6 y D7 en `wsfe_adapter.py`. `WSFEUltimoAutorizadoIlegibleError` lleva los códigos. Un solo cliente de WSFEv1 por invocación. INFO por ingreso con la cantidad de relaciones (D12)
+- [x] 4.1 (RED) Vigencia: cada fila de la tabla de D6, con el ingreso aceptado y fallido; relectura única después de un ingreso fallido; expiración ilegible o sin huso no se guarda — `test_wsfe_ticket_policy.py`
+- [x] 4.2 (RED) Ambiente: las cuatro combinaciones de juegos configurados por los dos ambientes; sin juego falla antes de mirar la caché
+- [x] 4.3 (RED) Emisión con 600 y con 601 en `FECompUltimoAutorizado`: ticket de la caché renueva y repite una vez; ticket nuevo no renueva; ingreso fallido con ticket distinto en la caché usa ése; ingreso fallido sin él devuelve el error de hoy; ningún camino borra la fila; otros códigos no renuevan
+- [x] 4.4 (RED) Reconciliación con 600 y con 601 en `FECompConsultar` y en el cross-check del 602: una sola renovación por invocación; al agotarse, `unknown` con la marca intacta
+- [x] 4.5 (RED) Reglas intactas: 600 y 601 en `FECAESolicitar` no renuevan ni reenvían y congelan; después de una renovación la marca se escribe antes del envío y con el número de la última consulta; un comprobante marcado nunca llega a `request_cae`; el stub y sus dos guards no cambian; ninguna operación de la caché entre la marca y el guardado del CAE
+- [x] 4.6 (RED) Presupuesto: actualizar `test_presupuesto_total_peor_caso_queda_bajo_el_lease` a 2 clientes, 4 operaciones y 2 consultas; test nuevo que cuenta las llamadas de cada rama
+- [x] 4.7 (RED) Secretos: con valores centinela, recorrer las fallas de 3.4, 4.1, 4.3 y 4.4 y verificar logs, excepciones y `last_error`
+- [x] 4.8 Implementar D6 y D7 en `wsfe_adapter.py`. `WSFEUltimoAutorizadoIlegibleError` lleva los códigos. Un solo cliente de WSFEv1 por invocación. INFO por ingreso con la cantidad de relaciones (D12)
 
 ## 5. Entrega B: conexión
 
