@@ -46,13 +46,13 @@ Governance CRÍTICO. Nada de esto empieza sin la aprobación del PO (0.1). Cada 
 
 ## 5. Entrega B: conexión
 
-- [ ] 5.1 (RED) Candado: falla si algún módulo de `backend/` fuera de la factory instancia `WSFEAdapter` o llama a `build_cae_adapter`. Verificar que falla con una violación sembrada
-- [ ] 5.2 (RED) `AFIP_TA_CACHE_AMBIENTES`: por defecto sólo `homologacion`; `ninguno` apaga; un nombre desconocido se ignora con advertencia y no impide el arranque
-- [ ] 5.3 `build_cae_adapter_from_settings(conn)` con la conexión obligatoria; `routers/fiscal.py` y el script de backfill la pasan; quitar la rama `adapter is None` y volver obligatorio el argumento
-- [ ] 5.4 Docstrings de la factory, del endpoint del cron y del script (su ensayo puede guardar un ticket)
-- [ ] 5.5 (RED) Integración con WSAA y WSFEv1 simulados y el endpoint real del cron: dos comprobantes de cuentas distintas en homologación hacen un ingreso; dos ticks seguidos también; en producción, un ingreso por comprobante y ninguna fila; con `ticket_cifrado` inexistente los dos se autorizan
-- [ ] 5.6 Suite completa del backend con la cobertura sobre el umbral; `check_backend_table_refs.py` en verde
-- [ ] 5.7 Revisión adversarial del diff antes del PR: doble envío, ticket cruzado de ambiente, filtración del ticket, caché inerte
+- [x] 5.1 (RED) Candado: falla si algún módulo de `backend/` fuera de la factory instancia `WSFEAdapter` o llama a `build_cae_adapter`. Verificar que falla con una violación sembrada — `test_wsfe_ticket_wiring.py`; violación sembrada en un módulo real y en fuentes de prueba: detectada
+- [x] 5.2 (RED) `AFIP_TA_CACHE_AMBIENTES`: por defecto sólo `homologacion`; `ninguno` apaga; un nombre desconocido se ignora con advertencia y no impide el arranque
+- [x] 5.3 `build_cae_adapter_from_settings(conn)` con la conexión obligatoria; `routers/fiscal.py` y el script de backfill la pasan; quitar la rama `adapter is None` y volver obligatorio el argumento
+- [x] 5.4 Docstrings de la factory, del endpoint del cron y del script (su ensayo puede guardar un ticket)
+- [x] 5.5 (RED) Integración con WSAA y WSFEv1 simulados y el endpoint real del cron: dos comprobantes de cuentas distintas en homologación hacen un ingreso; dos ticks seguidos también; en producción, un ingreso por comprobante y ninguna fila; con `ticket_cifrado` inexistente los dos se autorizan — `test_wsfe_ticket_wiring_integration.py`; la columna inexistente se simula reescribiendo su nombre en el SQL, sin DDL sobre el stack compartido
+- [x] 5.6 Suite completa del backend con la cobertura sobre el umbral; `check_backend_table_refs.py` en verde — 5184 pasan / 7 preexistentes / 1 salta, cobertura 97 %; integración 210; referencias de tablas en verde (con `psql` del contenedor)
+- [x] 5.7 Revisión adversarial del diff antes del PR: doble envío, ticket cruzado de ambiente, filtración del ticket, caché inerte — `evidence/revision-adversarial-entrega-b-2026-12-31.md`
 
 ## 6. Entrega B: verificación en homologación
 
