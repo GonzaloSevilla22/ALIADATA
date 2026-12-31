@@ -234,6 +234,25 @@ La configuración fiscal (perfil y puntos de venta) pasa a ser sólo del dueño 
 
 Si algo de esto falla, avisame con la pantalla y el rol del usuario.
 
+## 17. `receptor-condiciones-iva-restantes` — aprobar la propuesta (governance CRÍTICO)
+
+ARCA admite once condiciones de IVA para un cliente y la app ofrece cuatro. La propuesta suma tres: **Monotributista social**, **Monotributo trabajador independiente promovido** e **IVA no alcanzado**. No cambia ningún cliente cargado ni ninguna factura emitida, y tus Facturas C a los clientes de hoy salen igual. Detalle: `openspec/changes/receptor-condiciones-iva-restantes/proposal.md`. No se escribe código hasta tu respuesta.
+
+- [ ] Aprobar la propuesta y responder. Con un «dale» quedan todas por la recomendada:
+  1. **Qué condiciones se suman.** Recomendada: esas tres. Quedan afuera los clientes del exterior, los no categorizados y los de Tierra del Fuego, porque tienen reglas que la app no cumple.
+  2. **Si la Factura A a los dos tipos nuevos de monotributista lleva la leyenda del crédito fiscal.** Recomendada: sí, la misma de hoy.
+  3. **Cómo se informa su CUIT en la Factura C.** Recomendada: como CUIT.
+  4. **Si los proveedores tienen las mismas opciones.** Recomendada: sí.
+  5. **Qué prueba alcanza antes de mostrarlas.** Recomendada: comparar las listas con ARCA y emitir una factura de prueba por cada condición nueva.
+  6. **Cuándo se hace.** Recomendada: después de abrir la Factura A en producción.
+- [ ] Preguntarle al contador:
+  1. ¿La Factura A a un Monotributista Social y a un Promovido lleva la misma leyenda que la de cualquier monotributista?
+  2. ¿Un consorcio de propietarios es «IVA no alcanzado» o «exento»?
+  3. ¿En la factura a un no alcanzado alcanza con «IVA No Alcanzado», o tiene que decir «NO RESPONSABLE IVA»?
+  4. ¿Hay que hacer algo con facturas ya emitidas a clientes informados con otra condición?
+
+Mientras tanto, a un Monotributista Social cargalo como «Monotributista»: la letra y la leyenda salen bien.
+
 ## Registro de la corrida autónoma del 2026-11-04 (lo que hizo el agente)
 
 Se completa a medida que se mergea cada PR. Orden pactado: changes de a uno, siempre con la opción recomendada en cada OQ.

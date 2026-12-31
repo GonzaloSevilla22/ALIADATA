@@ -4979,6 +4979,18 @@ Un presupuesto de sólo productos pasa a remito desde su detalle (`Presupuesto �
 
 **Sigue.** Humo del PO (§16 de `docs/pendientes-manuales-po.md`), verificación en producción y Entrega B (quién emite).
 
+---
+
+## Change `receptor-condiciones-iva-restantes` — PROPOSE 2026-12-31 (sólo artefactos; governance **CRÍTICO**: sin código hasta la aprobación del PO)
+
+**Pedido.** ARCA admite once condiciones de IVA del cliente y la app ofrece cuatro. Es el hallazgo 1 de la homologación de `factura-a-b-responsable-inscripto`.
+**Hallazgos.** (1) Ampliar la lista no alcanza: el plan de la Factura A y B trata como B todo lo que no conoce, y ARCA rechaza una B a un Monotributista Social (10243). (2) En la Factura C, una condición nueva perdería el CUIT y saldría sin identificar. (3) El PDF imprime «Consumidor Final» ante una condición desconocida. (4) `suppliers` comparte tipo, API y selector con `clients`, con su propio CHECK. (5) La condición del emisor ya es otro dominio, salvo un tipo mal usado en `use-invoice-preview.ts`. (6) RG 1415 (art. 15) manda letra A y leyenda a los adheridos al Régimen Simplificado; por la Ley 26.565 y la RG 4309 ahí están el Promovido y el social.
+**Decisión.** Se suman 13 (Monotributista Social), 16 (Trabajador Independiente Promovido) y 15 (IVA No Alcanzado). Una sola regla de letra en la base (`_fiscal_receptor_letter`) y un solo catálogo en el backend, con test de paridad entre capas. Una condición desconocida frena. La Factura C de las cuatro condiciones de hoy no cambia. Dos entregas: base y backend; después pantallas.
+**Fuera.** 7, 8, 9 y 10; condición del emisor; recategorizar clientes; el DocTipo de monotributistas y exentos en la Factura C (`receptor-cuit-doctipo-factura-c`).
+**Superficie.** Sin pantalla nueva: formularios de cliente y proveedor, vista previa, PDF y exportación de proveedores.
+**Orden.** Después de la apertura de `factura-a-b-responsable-inscripto`, de la Entrega B de `fiscal-config-rol-guard` y de la Entrega A de `receptor-cuit-padron-arca`: reescribe las mismas funciones desde el cuerpo vivo. La Entrega B del padrón tiene que tratar las variantes de monotributo como una familia, o daría un aviso falso.
+**Espera del PO.** Las seis OQs de `proposal.md` y cuatro preguntas al contador; la de la leyenda condiciona las pantallas.
+
 ## Change `fiscal-config-rol-guard` — APPLY Entrega B 2026-12-31 (governance **CRÍTICO**, aprobado por el PO)
 
 **Qué entra.** Emitir un comprobante fiscal de venta es de dueño, administrador, vendedor y cajero (`CAN_INVOICE`), con la misma regla en tres capas:
