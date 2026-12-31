@@ -122,3 +122,11 @@ El orden entre 3, 4 y 5 puede cambiar. La regla no: cada uno parte del `pg_get_f
 | OQ-9 | ¿Cuándo va cada entrega respecto de abrir la Factura A en producción (PR C)? | **A antes; B y C después.** A es chica y no depende de trámites. B depende de ARCA y no debería demorar la apertura |
 
 Que ARCA no responda no es una pregunta abierta: se deja emitir, salvo que decidas lo contrario por escrito.
+
+## Respuesta del PO
+
+2026-12-31, textual: «dale, apruebo la Entrega A con las recomendadas».
+
+- Queda aprobada **sólo la Entrega A**. Las Entregas B y C no están aprobadas para implementar.
+- OQ-1 a OQ-9 quedan por la opción recomendada: OQ-1 (c), freno con salida de dueño o administrador; OQ-2 alcanza a la Factura C; OQ-3 también en homologación, separado por ambiente; OQ-9, A antes del PR C.
+- Como ninguna respuesta difiere de la recomendada, design y specs no cambian.

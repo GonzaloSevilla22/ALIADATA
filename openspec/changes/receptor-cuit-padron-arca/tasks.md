@@ -5,9 +5,9 @@
 
 ## 0. Aprobación y preparación
 
-- [ ] 0.1 [PO] Aprobar el proposal y responder OQ-1 a OQ-9
+- [x] 0.1 [PO] Aprobar el proposal y responder OQ-1 a OQ-9 (2026-12-31; la aprobación alcanza **sólo a la Entrega A**; B y C siguen sin aprobar)
 - [ ] 0.2 [PO] Consultar al contador o a ARCA los dos puntos del proposal («Qué necesito del PO», 4). La primera respuesta condiciona prender B en producción; la segunda, el texto de ayuda
-- [ ] 0.3 Volcar las respuestas en `proposal.md` y ajustar design y specs si alguna difiere de la recomendada
+- [x] 0.3 Volcar las respuestas en `proposal.md` y ajustar design y specs si alguna difiere de la recomendada
 
 ## 1. Entrega A — línea base
 
