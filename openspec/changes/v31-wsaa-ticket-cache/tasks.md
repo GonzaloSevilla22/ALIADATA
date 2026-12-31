@@ -20,8 +20,8 @@ Governance CRÍTICO. Nada de esto empieza sin la aprobación del PO (0.1). Cada 
 
 ## 2. Entrega A: cierre
 
-- [ ] 2.1 PR sólo con la base y el análisis de las dos combinaciones de despliegue. CI en verde. Merge
-- [ ] 2.2 Verificar en producción: versión de la migración, ACL sin beneficiarios fuera del dueño, RLS activa sin policies, cero filas, `wsaa_access_tickets` inexistente. Confirmar que el siguiente comprobante se autoriza como siempre
+- [x] 2.1 PR sólo con la base y el análisis de las dos combinaciones de despliegue. CI en verde. Merge — PR #730 (`c86acdee`), 2026-12-31
+- [x] 2.2 Verificar en producción: versión de la migración, ACL sin beneficiarios fuera del dueño, RLS activa sin policies, cero filas, `wsaa_access_tickets` inexistente. Confirmar que el siguiente comprobante se autoriza como siempre — verificado el 2026-12-31 con SQL de sólo lectura: migración `20261105000001` aplicada (349 en total), ACL sólo del dueño, RLS activa sin policies, cero filas, clave `(ambiente, servicio, cuit_representante)`, `wsaa_access_tickets` inexistente, cero comprobantes pendientes. **Sin confirmar todavía**: no hubo ninguna emisión en la hora posterior al despliegue; se confirma con la primera que ocurra (o con 6.2)
 
 ## 3. Entrega B: puerto, cifrado y repository
 
