@@ -1,0 +1,13 @@
+# Gate test_fiscal_config_rol_guard.sql DESPUÉS de la migración 20261100000001 (verde esperado).
+# Stack local: 346 migraciones de main + 20261100000001 aplicada a mano con ON_ERROR_STOP.
+#
+NOTICE:  PASS (setup): cuenta con un miembro por cada rol del catálogo, perfil fiscal y dos puntos de venta.
+NOTICE:  PASS (0): disparadores de control y de rastro, funciones internas, privilegios y bucket.
+NOTICE:  PASS (1): el dueño y el administrador cambian el perfil, dan de alta y de baja puntos de venta y marcan el predeterminado.
+NOTICE:  PASS (2): vendedor, cajero, depósito, compras y contable reciben P0403 en cada escritura y nada cambia.
+NOTICE:  PASS (3): el observador recibe P0401 y un rol de administrador vencido no autoriza (P0403).
+NOTICE:  PASS (4): account_id y fiscal_profile_id no se pueden cambiar, tampoco para el dueño de las dos cuentas.
+NOTICE:  PASS (5): la sesión privilegiada escribe aunque queden claims; authenticated sin usuario no; una función DEFINER no esquiva el control.
+NOTICE:  PASS (6): la aplicación no borra (42501) y el borrado privilegiado en cascada no queda bloqueado.
+NOTICE:  PASS (7): alta, cambio con valor anterior y nuevo, baja, predeterminado y reactivación quedan en audit_logs; lo idéntico y lo rechazado, no.
+# exit de psql: 0

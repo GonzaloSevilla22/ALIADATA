@@ -44,10 +44,10 @@
 --       explícito sigue dando P0422 (D5); control positivo con PV explícito.
 --   (z) Limpieza verificada: cero filas del fixture en toda tabla de public
 --       con account_id.
---   (i) trg_points_of_sale_guard_default (red-team): un miembro con sólo el
---       rol 'seller' NO puede escribir is_default (UPDATE ni INSERT) por
---       PostgREST — P0401 — pero sí otros campos del PV (control negativo);
---       el owner sí puede.
+--   (i) trg_authz_points_of_sale_owner_admin (fiscal-config-rol-guard, que
+--       generalizó el control de is_default del red-team): un miembro con
+--       sólo el rol 'seller' NO puede escribir is_default (UPDATE ni INSERT)
+--       ni ningún otro campo del PV por PostgREST — P0403 —; el owner sí.
 --
 -- Patrón del proyecto: fallos acumulados en text[], un RAISE EXCEPTION por
 -- bloque, anchors vía handle_new_user, limpieza en el camino feliz y en el
@@ -117,19 +117,21 @@ BEGIN
     v_failures := v_failures || 'falta el índice único parcial points_of_sale_one_default_per_account ON (account_id) WHERE is_default'::text;
   END IF;
 
-  -- Trigger de guard (red-team): sólo owner/admin puede tocar is_default
+  -- Trigger de guard: sólo owner/admin escribe un punto de venta. Nació para
+  -- is_default (red-team); fiscal-config-rol-guard (20261100000001) lo
+  -- generalizó a toda escritura y le cambió el nombre.
   IF NOT EXISTS (
     SELECT 1 FROM pg_trigger
     WHERE  tgrelid = 'public.points_of_sale'::regclass
-      AND  tgname  = 'trg_points_of_sale_guard_default'
+      AND  tgname  = 'trg_authz_points_of_sale_owner_admin'
       AND  NOT tgisinternal
   ) THEN
-    v_failures := v_failures || 'falta el trigger trg_points_of_sale_guard_default (BEFORE INSERT OR UPDATE)'::text;
+    v_failures := v_failures || 'falta el trigger trg_authz_points_of_sale_owner_admin (BEFORE INSERT OR UPDATE)'::text;
   END IF;
-  IF has_function_privilege('anon', 'public.points_of_sale_guard_default_owner_admin()', 'EXECUTE')
-     OR has_function_privilege('authenticated', 'public.points_of_sale_guard_default_owner_admin()', 'EXECUTE')
-     OR has_function_privilege('public', 'public.points_of_sale_guard_default_owner_admin()', 'EXECUTE') THEN
-    v_failures := v_failures || 'points_of_sale_guard_default_owner_admin() es una función trigger y no debe ser EXECUTE para anon/authenticated/PUBLIC'::text;
+  IF has_function_privilege('anon', 'public.points_of_sale_guard_owner_admin()', 'EXECUTE')
+     OR has_function_privilege('authenticated', 'public.points_of_sale_guard_owner_admin()', 'EXECUTE')
+     OR has_function_privilege('public', 'public.points_of_sale_guard_owner_admin()', 'EXECUTE') THEN
+    v_failures := v_failures || 'points_of_sale_guard_owner_admin() es una función trigger y no debe ser EXECUTE para anon/authenticated/PUBLIC'::text;
   END IF;
 
   -- RPC de ventas: una sola definición, DEFINER, ACLs, COMMENT
@@ -283,11 +285,12 @@ BEGIN
   -- El resto de este bloque escribe is_default DIRECTO como postgres (fixture
   -- puro, sin JWT ni membresía owner/admin) para armar los escenarios de
   -- (a)-(h) — no está ejercitando el trigger de guard (eso es el bloque (i),
-  -- con su propio fixture owner/seller). Mismo precedente que
-  -- fiscal-marca-previa-al-envio (#577/20261059000001): el disparador NO
-  -- tiene exención por rol, así que el fixture se corre bajo
+  -- con su propio fixture owner/seller). Se corre bajo
   -- session_replication_role = replica (que Postgres ya saltea para
-  -- triggers "origin" normales) en vez de debilitar el guard. Las
+  -- triggers "origin" normales): nació cuando el disparador de is_default no
+  -- tenía exención por rol. Desde fiscal-config-rol-guard (20261100000001) el
+  -- control de rol no alcanza a una sesión privilegiada, así que el replica ya
+  -- no hace falta para esquivarlo; se conserva para no mover el fixture. Las
   -- aserciones de (f)/(g) siguen intactas: CHECK y el índice único parcial
   -- NUNCA se saltean con replica, sólo los triggers.
   SET session_replication_role = replica;
@@ -690,7 +693,9 @@ EXCEPTION
     RAISE;
 END $$;
 
--- ── (i) Guard trg_points_of_sale_guard_default: sólo owner/admin ────────────
+-- ── (i) Guard trg_authz_points_of_sale_owner_admin: sólo owner/admin ───────
+-- fiscal-config-rol-guard (20261100000001) generalizó este control: ya no es
+-- puntual para is_default, cubre toda alta y todo cambio del punto de venta.
 -- Hallazgo de red-team: la RLS de points_of_sale habilita UPDATE a los 7
 -- roles is_writer=true (is_account_writer, desde v3-rbac-multirole), así que
 -- un vendedor/cajero podía escribir is_default directo por PostgREST y
@@ -757,8 +762,8 @@ BEGIN
     v_state := SQLSTATE;
   END;
   EXECUTE 'RESET ROLE';
-  IF v_state <> 'P0401' THEN
-    v_failures := v_failures || format('(i-a) UPDATE is_default=true por un seller debía rechazarse con P0401; got %s', v_state);
+  IF v_state <> 'P0403' THEN
+    v_failures := v_failures || format('(i-a) UPDATE is_default=true por un seller debía rechazarse con P0403; got %s', v_state);
   END IF;
   IF EXISTS (SELECT 1 FROM public.points_of_sale WHERE id = v_pv1 AND is_default) THEN
     v_failures := v_failures || '(i-a) el PV quedó marcado como predeterminado a pesar del rechazo'::text;
@@ -775,24 +780,28 @@ BEGIN
     v_state := SQLSTATE;
   END;
   EXECUTE 'RESET ROLE';
-  IF v_state <> 'P0401' THEN
-    v_failures := v_failures || format('(i-b) INSERT con is_default=true por un seller debía rechazarse con P0401; got %s', v_state);
+  IF v_state <> 'P0403' THEN
+    v_failures := v_failures || format('(i-b) INSERT con is_default=true por un seller debía rechazarse con P0403; got %s', v_state);
   END IF;
 
-  -- (i-c) el seller SÍ puede seguir escribiendo otros campos del mismo PV
-  -- (numero/is_active: deuda preexistente y fuera de alcance de este guard,
-  -- declarada en la migración) — control negativo: el guard es puntual.
+  -- (i-c) el seller TAMPOCO puede escribir los demás campos del PV. Hasta
+  -- fiscal-config-rol-guard (20261100000001) este caso afirmaba lo contrario
+  -- (numero/is_active eran deuda declarada): el control era puntual para
+  -- is_default y ahora cubre toda escritura.
   PERFORM set_config('request.jwt.claims', v_claims_seller, true);
   EXECUTE 'SET LOCAL ROLE authenticated';
   BEGIN
-    UPDATE public.points_of_sale SET is_active = is_active WHERE id = v_pv1;
+    UPDATE public.points_of_sale SET is_active = false WHERE id = v_pv1;
     v_state := 'ok';
   EXCEPTION WHEN OTHERS THEN
     v_state := SQLSTATE;
   END;
   EXECUTE 'RESET ROLE';
-  IF v_state <> 'ok' THEN
-    v_failures := v_failures || format('(i-c) un UPDATE que no toca is_default no debía pasar por este guard; got %s', v_state);
+  IF v_state <> 'P0403' THEN
+    v_failures := v_failures || format('(i-c) un UPDATE de is_active por un seller debía rechazarse con P0403; got %s', v_state);
+  END IF;
+  IF EXISTS (SELECT 1 FROM public.points_of_sale WHERE id = v_pv1 AND NOT is_active) THEN
+    v_failures := v_failures || '(i-c) el PV quedó desactivado a pesar del rechazo'::text;
   END IF;
 
   -- (i-d) control positivo: el OWNER sí puede marcar el predeterminado.
@@ -816,7 +825,7 @@ BEGIN
     RAISE EXCEPTION E'GATE PUNTO-VENTA-PREDETERMINADO (i) FAILED:\n  %', array_to_string(v_failures, E'\n  ');
   END IF;
 
-  RAISE NOTICE 'PASS (i): trg_points_of_sale_guard_default — seller rechazado (UPDATE e INSERT, P0401), campos ajenos a is_default sin bloquear, owner permitido.';
+  RAISE NOTICE 'PASS (i): trg_authz_points_of_sale_owner_admin — seller rechazado (UPDATE e INSERT, P0403) en is_default y en los demás campos, owner permitido.';
 
   -- Limpieza (fixture propio, cuenta distinta de (0)/(a-h)/(z)). El signup
   -- de v_seller vía handle_new_user también le aprovisionó SU PROPIA cuenta

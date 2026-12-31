@@ -1,0 +1,50 @@
+# Ensayo local del rollback de 20261100000001 y de la idempotencia de la migración (2026-12-31).
+# Stack local sobre main (346 migraciones) + 20261100000001. «ci» = el mismo schema_snapshot() de KPI_Validation
+# (constraints, firmas y ACLs de función); «extra» = disparadores, permisos de tabla, policies del bucket y cuerpos.
+#
+== 1. Estado de partida: la migración aplicada
+== 2. Rollback
+  exit=0
+  -- lo que deja el rollback (lo que el snapshot de CI no mira):
+     trigger:fiscal_profiles:trg_fiscal_profile_factura_a_confirmada :: 23:fn_fiscal_profile_factura_a_confirmada:O
+     trigger:fiscal_profiles:trg_guard_fiscal_profile_cuit_cross_account :: 23:fn_guard_fiscal_profile_cuit_cross_account:O
+     trigger:points_of_sale:trg_guard_pos_cuit_cross_account :: 23:fn_guard_pos_cuit_cross_account:O
+     trigger:points_of_sale:trg_points_of_sale_guard_default :: 23:points_of_sale_guard_default_owner_admin:O
+     acl:fiscal_profiles :: anon=rxtm/postgres | authenticated=arwdDxtm/postgres | postgres=arwdDxtm/postgres | service_role=arwdDxtm/postgres
+     acl:points_of_sale :: anon=rxtm/postgres | authenticated=arwdDxtm/postgres | postgres=arwdDxtm/postgres | service_role=arwdDxtm/postgres
+     policy:afip_certs_insert:INSERT:authenticated ::  || CHECK ((bucket_id = 'afip-certs'::text) AND ((storage.foldername(name))[1] IN ( SELECT (current_account_ids())::text AS current_account_ids)) AND is_account_writer(((storage.foldername(name))[1])::uuid))
+     policy:afip_certs_select:SELECT:authenticated :: USING ((bucket_id = 'afip-certs'::text) AND ((storage.foldername(name))[1] IN ( SELECT (current_account_ids())::text AS current_account_ids)))
+     policy:afip_certs_update:UPDATE:authenticated :: USING ((bucket_id = 'afip-certs'::text) AND ((storage.foldername(name))[1] IN ( SELECT (current_account_ids())::text AS current_account_ids))) || CHECK ((bucket_id = 'afip-certs'::text) AND ((storage.foldername(name))[1] IN ( SELECT (current_account_ids())::text AS current_account_ids)) AND is_account_writer(((storage.foldername(name))[1])::uuid))
+     fnbody:points_of_sale_guard_default_owner_admin :: f72b3cbcf0d0728f891bb69e494ef109
+== 3. Sobre el estado del rollback: el gate de punto de venta de main pasa y el gate nuevo falla
+  gate de punto de venta (versión de main): exit=0  4 PASS
+  gate nuevo: exit=3  (GATE FISCAL-CONFIG (0) disparador trg_authz_fiscal_profiles_owner_admin)
+  gate de punto de venta (versión de esta rama): exit=3  (psql:<stdin>:208: ERROR:  function "public.points_of_sale_guard_owner_admin()" does not exist)
+== 4. Rollback por segunda vez (re-ejecutable)
+  exit=0
+  IGUAL  (ci) rolled == rolled2
+  IGUAL  (extra) rolled == rolled2
+== 5. Migración, primera pasada
+  exit=0  fiscal-config-rol-guard (introspección): OK
+  IGUAL  (ci) full == again1
+  IGUAL  (extra) full == again1
+== 6. Migración, segunda pasada (idempotencia)
+  exit=0  fiscal-config-rol-guard (introspección): OK
+  IGUAL  (ci) full == again2
+  IGUAL  (extra) full == again2
+== 7. Gates sobre el estado final
+  gate nuevo: exit=0  9 PASS
+  gate de punto de venta (esta rama): exit=0  4 PASS
+  -- estado final (lo que el snapshot de CI no mira):
+     trigger:fiscal_profiles:trg_audit_fiscal_profiles :: 21:fn_audit_fiscal_config:O
+     trigger:fiscal_profiles:trg_authz_fiscal_profiles_owner_admin :: 23:fiscal_profiles_guard_owner_admin:O
+     trigger:fiscal_profiles:trg_fiscal_profile_factura_a_confirmada :: 23:fn_fiscal_profile_factura_a_confirmada:O
+     trigger:fiscal_profiles:trg_guard_fiscal_profile_cuit_cross_account :: 23:fn_guard_fiscal_profile_cuit_cross_account:O
+     trigger:points_of_sale:trg_audit_points_of_sale :: 21:fn_audit_fiscal_config:O
+     trigger:points_of_sale:trg_authz_points_of_sale_owner_admin :: 23:points_of_sale_guard_owner_admin:O
+     trigger:points_of_sale:trg_guard_pos_cuit_cross_account :: 23:fn_guard_pos_cuit_cross_account:O
+     acl:fiscal_profiles :: authenticated=arwm/postgres | postgres=arwdDxtm/postgres | service_role=arwdDxtm/postgres
+     acl:points_of_sale :: authenticated=arwm/postgres | postgres=arwdDxtm/postgres | service_role=arwdDxtm/postgres
+     fnbody:fiscal_profiles_guard_owner_admin :: 5716a2e62cfb2e4f251d11d25d455eac
+     fnbody:fn_audit_fiscal_config :: d8ccb05558b3675b4f5f88d9f818f422
+     fnbody:points_of_sale_guard_owner_admin :: 542f673bb028b44e7b22a9b033b332da

@@ -1,0 +1,12 @@
+# Gate test_fiscal_config_rol_guard.sql ANTES de la migración 20261100000001 (rojo esperado).
+# Stack local recién reseteado sobre main (346 migraciones, última 20261099000001). Sin ON_ERROR_STOP: cada bloque tiene su SAVEPOINT.
+#
+NOTICE:  PASS (setup): cuenta con un miembro por cada rol del catálogo, perfil fiscal y dos puntos de venta.
+ERROR:  GATE FISCAL-CONFIG (0) disparador trg_authz_fiscal_profiles_owner_admin: esperaba [fiscal_profiles_guard_owner_admin/O/23], obtuve [<null>]
+NOTICE:  PASS (1): el dueño y el administrador cambian el perfil, dan de alta y de baja puntos de venta y marcan el predeterminado.
+ERROR:  GATE FISCAL-CONFIG (2) seller: cambiar ambiente, condición y delegación sqlstate (no falló, filas=1): esperaba [P0403], obtuve [<null>]
+ERROR:  GATE FISCAL-CONFIG (3) observador: cambiar ambiente, condición y delegación sqlstate (new row violates row-level security policy for table "fiscal_profiles"): esperaba [P0401], obtuve [42501]
+ERROR:  GATE FISCAL-CONFIG (4) mudar un punto de venta de cuenta (new row violates row-level security policy for table "points_of_sale"): esperaba [P0401], obtuve [42501]
+ERROR:  GATE FISCAL-CONFIG (5b) INSERT sin usuario (new row violates row-level security policy for table "points_of_sale"): esperaba [P0401], obtuve [42501]
+ERROR:  GATE FISCAL-CONFIG (6) DELETE de un punto de venta por el dueño (no falló): esperaba [42501], obtuve [<null>]
+ERROR:  GATE FISCAL-CONFIG (7) alta del perfil: esperaba [1], obtuve [0]
