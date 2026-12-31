@@ -34,6 +34,13 @@ CAN_CONFIGURE: frozenset[str] = frozenset({"owner", "admin"})
 CAN_SELL: frozenset[str] = frozenset({"owner", "admin", "seller", "cashier"})
 CAN_CASH: frozenset[str] = frozenset({"owner", "admin", "cashier"})
 
+# fiscal-config-rol-guard (D1/D9, Entrega B): emitir un comprobante fiscal de venta (facturar, ver la vista previa,
+# promover la venta manual para facturarla y emitir sin venta). ESPEJA el `ARRAY[...]` del guard de
+# `rpc_emit_pending_cae` (migración 20261101000001) y `CAN_INVOICE` de `frontend/lib/rbac-capabilities.ts`:
+# `test_fiscal_invoice_rol_guard.py` lee los tres y falla si divergen. Hoy coincide con `CAN_SELL` pero va con nombre
+# propio: si facturar y vender se separan, cambia una constante. No es sensible: decide con el claim, como `CAN_SELL`.
+CAN_INVOICE: frozenset[str] = frozenset({"owner", "admin", "seller", "cashier"})
+
 # stock-ledger-solo-rpc (D5, OQ-2): ajustar el stock A MANO. PRIMER CONSUMIDOR:
 # `POST /products` con stock inicial distinto de cero
 # (`services/products.py::create_product`, 403 antes de escribir nada). ESPEJA

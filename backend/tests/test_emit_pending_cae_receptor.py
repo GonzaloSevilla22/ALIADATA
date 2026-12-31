@@ -17,10 +17,13 @@ import pytest
 
 from backend.schemas.fiscal import EmitPendingCAERequest
 from backend.services.fiscal.fiscal_profile_service import emit_pending_cae
+from backend.tests.conftest import account_roles_fetchval
 
 
 def _conn():
     conn = MagicMock()
+    # fiscal-config-rol-guard: emitir exige `CAN_INVOICE`; sin claims de rol decide la base.
+    conn.fetchval = account_roles_fetchval(["owner"])
     conn.fetchrow = AsyncMock(
         return_value={"result": {"fiscal_document_id": "x", "status": "pending_cae"}}
     )

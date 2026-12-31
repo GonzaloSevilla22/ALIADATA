@@ -36,7 +36,7 @@ from unittest.mock import AsyncMock, MagicMock, patch
 import asyncpg
 import pytest
 
-from backend.tests.conftest import make_token
+from backend.tests.conftest import account_roles_fetchval, make_token, tenant_token
 
 # ── Workaround fpdf2 (pre-existing issue) ─────────────────────────────────────
 try:
@@ -165,6 +165,13 @@ class TestSalesRepositoryPromoteToOrder:
 # TASK 3.1/3.2/3.3 — Service promote_to_order (TDD)
 # ══════════════════════════════════════════════════════════════════════════════
 
+def _owner_conn() -> AsyncMock:
+    """La base confirma que el actor es dueño (`CAN_INVOICE`, fiscal-config-rol-guard)."""
+    conn = AsyncMock()
+    conn.fetchval = account_roles_fetchval(["owner"])
+    return conn
+
+
 class TestSalesServicePromoteToOrder:
     """3.1/3.2/3.3 — Service TDD."""
 
@@ -182,7 +189,7 @@ class TestSalesServicePromoteToOrder:
 
         with pytest.raises(HTTPException) as exc_info:
             await sales_service.promote_to_order(
-                repo=repo, auth=member_auth, operation_id=OPERATION_ID
+                repo=repo, auth=member_auth, operation_id=OPERATION_ID, conn=_owner_conn()
             )
 
         assert exc_info.value.status_code == 403
@@ -200,7 +207,7 @@ class TestSalesServicePromoteToOrder:
         repo.promote_to_order = AsyncMock(return_value=PROMOTE_RPC_RESULT_NEW)
 
         result = await sales_service.promote_to_order(
-            repo=repo, auth=writer_auth, operation_id=OPERATION_ID
+            repo=repo, auth=writer_auth, operation_id=OPERATION_ID, conn=_owner_conn()
         )
 
         assert result["sales_order_id"] == ORDER_ID
@@ -223,7 +230,7 @@ class TestSalesServicePromoteToOrder:
 
         with pytest.raises(HTTPException) as exc_info:
             await sales_service.promote_to_order(
-                repo=repo, auth=writer_auth, operation_id=OPERATION_ID
+                repo=repo, auth=writer_auth, operation_id=OPERATION_ID, conn=_owner_conn()
             )
 
         assert exc_info.value.status_code == 403
@@ -245,7 +252,7 @@ class TestSalesServicePromoteToOrder:
 
         with pytest.raises(HTTPException) as exc_info:
             await sales_service.promote_to_order(
-                repo=repo, auth=writer_auth, operation_id=OPERATION_ID
+                repo=repo, auth=writer_auth, operation_id=OPERATION_ID, conn=_owner_conn()
             )
 
         assert exc_info.value.status_code == 404
@@ -267,7 +274,7 @@ class TestSalesServicePromoteToOrder:
 
         with pytest.raises(HTTPException) as exc_info:
             await sales_service.promote_to_order(
-                repo=repo, auth=writer_auth, operation_id=OPERATION_ID
+                repo=repo, auth=writer_auth, operation_id=OPERATION_ID, conn=_owner_conn()
             )
 
         assert exc_info.value.status_code == 409
@@ -285,7 +292,7 @@ class TestSalesServicePromoteToOrder:
         repo.promote_to_order = AsyncMock(return_value=PROMOTE_RPC_RESULT_REPLAYED)
 
         result = await sales_service.promote_to_order(
-            repo=repo, auth=admin_auth, operation_id=OPERATION_ID
+            repo=repo, auth=admin_auth, operation_id=OPERATION_ID, conn=_owner_conn()
         )
 
         assert result["replayed"] is True
@@ -357,7 +364,7 @@ class TestPromoteToOrderEndpoint:
         POST /sales/{operation_id}/promote-to-order con token writer → 200.
         """
         pool, conn = mock_pool
-        owner_token = make_token({"role": "user"})
+        owner_token = tenant_token(["owner"])
         conn.fetchrow = AsyncMock(
             return_value={"result": json.dumps(PROMOTE_RPC_RESULT_NEW)}
         )
@@ -395,7 +402,7 @@ class TestPromoteToOrderEndpoint:
         DB lanza P0404 → 404.
         """
         pool, conn = mock_pool
-        owner_token = make_token({"role": "user"})
+        owner_token = tenant_token(["owner"])
         err = asyncpg.exceptions.RaiseError("operation_not_found")
         err.sqlstate = "P0404"
         conn.fetchrow = AsyncMock(side_effect=err)
@@ -414,7 +421,7 @@ class TestPromoteToOrderEndpoint:
         DB lanza P0422 (sin branch) → 409.
         """
         pool, conn = mock_pool
-        owner_token = make_token({"role": "user"})
+        owner_token = tenant_token(["owner"])
         err = asyncpg.exceptions.RaiseError("no_branch_found")
         err.sqlstate = "P0422"
         conn.fetchrow = AsyncMock(side_effect=err)
@@ -433,7 +440,7 @@ class TestPromoteToOrderEndpoint:
         Segunda llamada devuelve 200 con replayed=true (idempotencia).
         """
         pool, conn = mock_pool
-        owner_token = make_token({"role": "user"})
+        owner_token = tenant_token(["owner"])
         conn.fetchrow = AsyncMock(
             return_value={"result": json.dumps(PROMOTE_RPC_RESULT_REPLAYED)}
         )
@@ -461,7 +468,7 @@ class TestPromoteEndpointHardening:
         """Un operation_id que no es uuid se rechaza en el borde (422) sin tocar
         la DB. Antes llegaba a asyncpg como texto y salía un 500."""
         pool, conn = mock_pool
-        owner_token = make_token({"role": "user"})
+        owner_token = tenant_token(["owner"])
         conn.fetchrow = AsyncMock(
             return_value={"result": json.dumps(PROMOTE_RPC_RESULT_NEW)}
         )
@@ -479,7 +486,7 @@ class TestPromoteEndpointHardening:
         """TRIANGULATE: un uuid válido (en mayúsculas) llega a la RPC en su forma
         canónica — la validación no rompe el camino feliz."""
         pool, conn = mock_pool
-        owner_token = make_token({"role": "user"})
+        owner_token = tenant_token(["owner"])
         conn.fetchrow = AsyncMock(
             return_value={"result": json.dumps(PROMOTE_RPC_RESULT_NEW)}
         )
@@ -498,7 +505,7 @@ class TestPromoteEndpointHardening:
         meses) sale como 500 genérico problem+json con code=internal_error — el
         texto crudo del motor NUNCA llega al usuario (el toast lo mostraba)."""
         pool, conn = mock_pool
-        owner_token = make_token({"role": "user"})
+        owner_token = tenant_token(["owner"])
         err = asyncpg.exceptions.UndefinedFunctionError("function min(uuid) does not exist")
         err.sqlstate = "42883"
         conn.fetchrow = AsyncMock(side_effect=err)
@@ -518,7 +525,7 @@ class TestPromoteEndpointHardening:
         """P0422 operation_inconsistent (filas con distinto cliente/sucursal) → 409
         con el token en el detail, para que el frontend lo traduzca."""
         pool, conn = mock_pool
-        owner_token = make_token({"role": "user"})
+        owner_token = tenant_token(["owner"])
         err = asyncpg.exceptions.RaiseError(
             "operation_inconsistent: las líneas de la operación tienen distinto cliente"
         )

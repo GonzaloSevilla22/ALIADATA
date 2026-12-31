@@ -8,6 +8,8 @@
  *
  * Comportamiento:
  *   - Visible solo si status='confirmed' y fiscal_document_id es null.
+ *   - La acción (y sus avisos) sólo para quien tiene CAN_INVOICE; el estado de
+ *     un comprobante ya emitido lo ve cualquiera (fiscal-config-rol-guard).
  *   - Deshabilitado mientras la mutación está in-flight.
  *   - factura-a-b-responsable-inscripto: con emisor RI abre SIEMPRE la vista
  *     previa (`RiInvoiceDialog`); con cualquier otro emisor no cambia nada.
@@ -52,6 +54,7 @@ import { EmitirComprobanteDialog } from "@/components/fiscal/EmitirComprobanteDi
 import { ArcaObservations } from "@/components/fiscal/ArcaObservations"
 import { RiInvoiceDialog } from "@/components/fiscal/RiInvoiceDialog"
 import { useEmitInvoice, type EmitInvoiceInput } from "@/hooks/data/use-sales-orders"
+import { useCanInvoice } from "@/hooks/useCanInvoice"
 import { PythonApiError } from "@/lib/api/python-api-error"
 import { queryKeys } from "@/lib/query-keys"
 import type { ArcaObservation } from "@/lib/types"
@@ -118,6 +121,7 @@ export function EmitInvoiceButton({
   const queryClient = useQueryClient()
   const isRi = ivaConditionEmisor === "responsable_inscripto"
 
+  const canInvoice = useCanInvoice()
   const emitInvoice = useEmitInvoice(salesOrderId)
   // TanStack Query cachea las dos listas (5 min) y las dos pantallas ya las
   // consultan: no agrega requests.
@@ -143,6 +147,9 @@ export function EmitInvoiceButton({
       </span>
     )
   }
+
+  // fiscal-config-rol-guard: de acá en adelante todo es «facturar».
+  if (!canInvoice) return null
 
   // Si no hay perfil fiscal configurado, mostrar aviso
   if (ivaConditionEmisor === null || ivaConditionEmisor === undefined) {

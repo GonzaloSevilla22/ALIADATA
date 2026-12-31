@@ -43,6 +43,7 @@ import { BarcodeScannerInput } from "@/components/shared/barcode-scanner-input"
 import type { ScanFeedback } from "@/hooks/use-barcode-scanner"
 
 import { useOrgRole } from "@/hooks/useOrgRole"
+import { useCanInvoice } from "@/hooks/useCanInvoice"
 import { useProducts } from "@/hooks/data/use-products"
 import { useClients } from "@/hooks/data/use-clients"
 import { useBranches } from "@/hooks/data/use-branches"
@@ -139,6 +140,8 @@ export default function PosPage() {
 
   // ── Auth & role ─────────────────────────────────────────────────────────────
   const { isWriter } = useOrgRole()
+  // fiscal-config-rol-guard: el acceso a facturar sólo para quien puede emitir.
+  const canInvoice = useCanInvoice()
 
   // ── Catalog data ─────────────────────────────────────────────────────────────
   const { products }             = useProducts()
@@ -704,12 +707,14 @@ export default function PosPage() {
               {lastSale.salesOrderId.slice(0, 8)}…
             </span>
             {/* facturar-venta-afip: la emisión ocurre en /ventas/ordenes */}
-            <Link
-              href="/ventas/ordenes"
-              className="text-xs underline underline-offset-2 text-green-600/80 dark:text-green-400/80 hover:opacity-80 mt-0.5"
-            >
-              Facturar esta venta →
-            </Link>
+            {canInvoice && (
+              <Link
+                href="/ventas/ordenes"
+                className="text-xs underline underline-offset-2 text-green-600/80 dark:text-green-400/80 hover:opacity-80 mt-0.5"
+              >
+                Facturar esta venta →
+              </Link>
+            )}
             {/* pos-catalogo-pagos D8: venta a cuenta corriente enlaza a la cuenta del cliente */}
             {lastSale.wasCredit && lastSale.clientId && (
               <Link
