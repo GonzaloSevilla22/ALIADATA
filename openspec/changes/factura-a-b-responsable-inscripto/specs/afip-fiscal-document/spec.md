@@ -207,13 +207,20 @@ El sistema SHALL conservar las observaciones que ARCA devuelve junto con un comp
 
 ### Requirement: Las observaciones se muestran al usuario en lenguaje claro
 
-La interfaz SHALL mostrar las observaciones de una Factura A o B autorizada en el resultado de la emisión, cuando llega la autorización, y de forma persistente en el detalle del comprobante. Los códigos 10234, 10217, 10063 y 10188 SHALL tener texto propio en castellano; cualquier otro SHALL mostrarse con el mensaje de ARCA. La 10234 SHALL mostrarse como alerta destacada que indica que la factura debe anularse con una nota de crédito desde ARCA; las demás, como avisos. En una Factura C NOT SHALL mostrarse nada nuevo. SHALL funcionar en desktop y mobile, en tema claro y oscuro.
+La interfaz SHALL mostrar las observaciones de una factura autorizada en el resultado de la emisión, cuando llega la autorización, y de forma persistente en el detalle del comprobante. Los códigos 10234, 10238, 10217, 10063 y 10188 SHALL tener texto propio en castellano; cualquier otro SHALL mostrarse con el mensaje de ARCA. La 10234 y la 10238 SHALL mostrarse como alertas destacadas que indican que la factura debe anularse con una nota de crédito y dónde se hace hoy (ARCA, «Comprobantes en línea»); las demás, como avisos. La 10234 SHALL enlazar a la configuración fiscal y la 10238 SHALL ofrecer corregir el CUIT del cliente (su formulario en el lugar cuando se conoce el cliente; si no, un enlace a `/clientes`). Las alertas SHALL mostrarse en cualquier factura, también en una Factura C; los avisos, sólo en Factura A y B. En una nota de crédito NOT SHALL mostrarse nada. SHALL funcionar en desktop y mobile, en tema claro y oscuro.
 
 #### Scenario: Habilitación pendiente
 
 - **GIVEN** una Factura A autorizada con la observación 10234
 - **WHEN** el usuario ve el comprobante
 - **THEN** ve la alerta de que hay que anularla con una nota de crédito desde ARCA y un enlace a `/configuracion/fiscal`
+
+#### Scenario: CUIT del receptor inexistente
+
+- **GIVEN** una factura autorizada con la observación 10238 a un cliente de la cuenta
+- **WHEN** el usuario ve el comprobante
+- **THEN** ve la alerta de que ese CUIT no existe para ARCA y de que hay que anular la factura, y puede abrir el formulario del cliente para corregirlo sin salir de la pantalla
+- **AND** la alerta sigue después de corregirlo, porque el comprobante emitido no cambia
 
 #### Scenario: Aviso que no bloquea
 
