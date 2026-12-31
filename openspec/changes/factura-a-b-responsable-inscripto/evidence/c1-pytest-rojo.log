@@ -1,0 +1,33 @@
+E   AssertionError: assert 'STUB_FORBIDDEN_IN_PRODUCTION' in '[RI_PRODUCTION_NOT_ENABLED] La Factura A y B todav�a no est� habilitada en producci�n: el comprobante no se env�a a ARCA ni se consulta. Si se emiti� en homologaci�n, el perfil fiscal tiene que volver a ese ambiente.'
+backend\tests\test_factura_ab_dominio_arca.py:463: AssertionError: assert 'STUB_FORBIDDEN_IN_PRODUCTION' in '[RI_PRODUCTION_NOT_ENABLED] La Factura A y B todav�a no est� habilitada en producci�n: el comprobante no se env�a a ARCA ni se consulta. Si se emiti� en homologaci�n, el perfil fiscal tiene que volver a ese ambiente.'
+E   AssertionError: assert 'STUB_FORBIDDEN_IN_PRODUCTION' in '[RI_PRODUCTION_NOT_ENABLED] La Factura A y B todav�a no est� habilitada en producci�n: el comprobante no se env�a a ARCA ni se consulta. Si se emiti� en homologaci�n, el perfil fiscal tiene que volver a ese ambiente.'
+backend\tests\test_factura_ab_dominio_arca.py:463: AssertionError: assert 'STUB_FORBIDDEN_IN_PRODUCTION' in '[RI_PRODUCTION_NOT_ENABLED] La Factura A y B todav�a no est� habilitada en producci�n: el comprobante no se env�a a ARCA ni se consulta. Si se emiti� en homologaci�n, el perfil fiscal tiene que volver a ese ambiente.'
+E   AssertionError: assert 'STUB_FORBIDDEN_IN_PRODUCTION' in '[RI_PRODUCTION_NOT_ENABLED] La Factura A y B todav�a no est� habilitada en producci�n: el comprobante no se env�a a ARCA ni se consulta. Si se emiti� en homologaci�n, el perfil fiscal tiene que volver a ese ambiente.'
+backend\tests\test_factura_ab_dominio_arca.py:473: AssertionError: assert 'STUB_FORBIDDEN_IN_PRODUCTION' in '[RI_PRODUCTION_NOT_ENABLED] La Factura A y B todav�a no est� habilitada en producci�n: el comprobante no se env�a a ARCA ni se consulta. Si se emiti� en homologaci�n, el perfil fiscal tiene que volver a ese ambiente.'
+E   AssertionError: assert 'STUB_FORBIDDEN_IN_PRODUCTION' in '[RI_PRODUCTION_NOT_ENABLED] La Factura A y B todav�a no est� habilitada en producci�n: el comprobante no se env�a a ARCA ni se consulta. Si se emiti� en homologaci�n, el perfil fiscal tiene que volver a ese ambiente.'
+backend\tests\test_factura_ab_dominio_arca.py:473: AssertionError: assert 'STUB_FORBIDDEN_IN_PRODUCTION' in '[RI_PRODUCTION_NOT_ENABLED] La Factura A y B todav�a no est� habilitada en producci�n: el comprobante no se env�a a ARCA ni se consulta. Si se emiti� en homologaci�n, el perfil fiscal tiene que volver a ese ambiente.'
+E   AssertionError: assert 'fp.ambiente' not in 'SELECT fd.*...d.created_at'
+backend\tests\test_factura_fiscal_backfill.py:310: AssertionError: assert 'fp.ambiente' not in 'SELECT fd.*...d.created_at'
+E   AssertionError: assert ('invoice_a_h...ending', True) == (None, False)
+backend\tests\test_factura_ab_integration.py:567: AssertionError: assert ('invoice_a_h...ending', True) == (None, False)
+E   AssertionError: assert 'produccion' == 'homologacion'
+backend\tests\test_factura_ab_integration.py:586: AssertionError: assert 'produccion' == 'homologacion'
+E   AssertionError: assert 'produccion' == 'homologacion'
+backend\tests\test_factura_ab_integration.py:586: AssertionError: assert 'produccion' == 'homologacion'
+E   AssertionError: assert 'produccion' == 'homologacion'
+backend\tests\test_factura_ab_integration.py:607: AssertionError: assert 'produccion' == 'homologacion'
+FAILED backend\tests\test_factura_ab_dominio_arca.py::TestRiProductionReachesArca::test_unmarked_document_is_submitted[factura_a]
+FAILED backend\tests\test_factura_ab_dominio_arca.py::TestRiProductionReachesArca::test_unmarked_document_is_submitted[factura_b]
+FAILED backend\tests\test_factura_ab_dominio_arca.py::TestRiProductionReachesArca::test_marked_document_is_reconciled_and_never_resubmitted[factura_a]
+FAILED backend\tests\test_factura_ab_dominio_arca.py::TestRiProductionReachesArca::test_marked_document_is_reconciled_and_never_resubmitted[factura_b]
+FAILED backend\tests\test_factura_ab_dominio_arca.py::TestRiProductionReachesArca::test_stub_is_still_stopped_by_the_environment_guard[factura_a]
+FAILED backend\tests\test_factura_ab_dominio_arca.py::TestRiProductionReachesArca::test_stub_is_still_stopped_by_the_environment_guard[factura_b]
+FAILED backend\tests\test_factura_ab_dominio_arca.py::TestRiProductionReachesArca::test_stub_does_not_reconcile_a_marked_production_document[factura_a]
+FAILED backend\tests\test_factura_ab_dominio_arca.py::TestRiProductionReachesArca::test_stub_does_not_reconcile_a_marked_production_document[factura_b]
+FAILED backend\tests\test_factura_fiscal_backfill.py::TestSinAmbiente::test_se_saltea_y_se_informa
+FAILED backend\tests\test_factura_fiscal_backfill.py::TestRepositorio::test_lista_los_autorizados_sin_fecha
+FAILED backend\tests\test_factura_ab_integration.py::test_10234_of_another_environment_does_not_block_base_or_mirror
+FAILED backend\tests\test_factura_ab_integration.py::test_pending_reads_return_the_environment_of_the_document[list_pending]
+FAILED backend\tests\test_factura_ab_integration.py::test_pending_reads_return_the_environment_of_the_document[list_pending_all]
+FAILED backend\tests\test_factura_ab_integration.py::test_backfill_read_returns_the_environment_of_the_document
+14 failed, 81 passed, 7 deselected in 95.16s (0:01:35)

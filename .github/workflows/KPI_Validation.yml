@@ -2124,6 +2124,38 @@ jobs:
             exit 1
           fi
           echo "20261099000001 idempotente: introspección OK, schema IDÉNTICO y los cuatro cuerpos de 11.0."
+          # factura-a-b-responsable-inscripto 11.0c (2026-12-31, governance CRÍTICO): 20261102000001 reescribe
+          # _fiscal_invoice_a_block (20261098000001 lo acaba de devolver a su cuerpo de partida). Se ensaya su rollback,
+          # que tiene que dejar el cuerpo de partida (md5), y se reaplica AL FINAL, dos veces: schema IDÉNTICO al de la
+          # historia completa y el cuerpo nuevo (md5).
+          # ⚠️ Toda migración POSTERIOR que redefina esta función tiene que rebasar este paso en el mismo PR.
+          FIA_BODY_SQL="SELECT md5(replace(prosrc, E'\r', '')) FROM pg_proc WHERE oid = to_regprocedure('public._fiscal_invoice_a_block(uuid)')"
+          psql -v ON_ERROR_STOP=1 "$DSN" -f supabase/migrations_bak/rollback_20261102000001_fiscal_invoice_a_block_ambiente.sql
+          FIA_BODY=$(psql -tA "$DSN" -c "$FIA_BODY_SQL")
+          if [ "$FIA_BODY" != "e9a4eddaa6816b02b6e2a2954482d755" ]; then
+            echo "ERROR: el rollback de 20261102000001 no dejó el cuerpo de partida (md5 $FIA_BODY)."
+            exit 1
+          fi
+          FIA_OUT1=$(psql -v ON_ERROR_STOP=1 "$DSN" -f supabase/migrations/20261102000001_fiscal_invoice_a_block_ambiente.sql 2>&1) || { echo "$FIA_OUT1"; echo "ERROR: el reapply de 20261102000001 falló (sin tolerancia)."; exit 1; }
+          FIA_OUT2=$(psql -v ON_ERROR_STOP=1 "$DSN" -f supabase/migrations/20261102000001_fiscal_invoice_a_block_ambiente.sql 2>&1) || { echo "$FIA_OUT2"; echo "ERROR: la segunda pasada de 20261102000001 falló (sin tolerancia)."; exit 1; }
+          for FIA_PASS in "$FIA_OUT1" "$FIA_OUT2"; do
+            if ! echo "$FIA_PASS" | grep -qF 'fiscal-invoice-a-block-ambiente (introspecci'; then
+              echo "ERROR: una pasada de 20261102000001 no imprimió el OK de su bloque de introspección."
+              exit 1
+            fi
+          done
+          schema_snapshot > /tmp/schema_after_fia_reapply.txt
+          if ! diff -u /tmp/schema_full_history.txt /tmp/schema_after_fia_reapply.txt > /tmp/schema_diff_fia.txt; then
+            echo "NOT IDEMPOTENT: reaplicar 20261102000001 no dejó el schema de la historia completa (constraints + firmas de función + ACLs):"
+            cat /tmp/schema_diff_fia.txt
+            exit 1
+          fi
+          FIA_BODY=$(psql -tA "$DSN" -c "$FIA_BODY_SQL")
+          if [ "$FIA_BODY" != "e4717cdea030ea95231208fa6c32274f" ]; then
+            echo "ERROR: después de reaplicar 20261102000001 el cuerpo de _fiscal_invoice_a_block no es el de 11.0c (md5 $FIA_BODY)."
+            exit 1
+          fi
+          echo "20261102000001 idempotente: rollback ensayado, introspección OK, schema IDÉNTICO y el cuerpo de 11.0c."
           # fiscal-config-rol-guard, Entrega B (2026-12-31, governance CRÍTICO): 20261101000001 reescribe rpc_emit_pending_cae (sólo el
           # control de rol) a partir del cuerpo de 20261099000001 y deja rpc_next_document_number sin EXECUTE para la aplicación. Va
           # AL FINAL: el reapply de 20261099000001 de arriba acaba de dejar el cuerpo anterior (fab_rollback había quitado el nuevo).

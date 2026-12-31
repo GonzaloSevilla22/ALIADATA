@@ -22,9 +22,9 @@ comprobantes de producción):
     python -m backend.scripts.backfill_fecha_comprobante --apply    # escribe
 
 Salida: una línea por comprobante con su resultado (`would_write`, `written`,
-`not_written`, `not_confirmed`, `cae_mismatch`, `fecha_unknown`). Exit code 0
-si todos quedaron con fecha (o se escribirían); 1 si alguno quedó sin
-confirmar. Anotar cada fecha obtenida en la ficha del change.
+`not_written`, `not_confirmed`, `cae_mismatch`, `fecha_unknown`,
+`ambiente_unknown`: sin ambiente registrado, no se consulta). Exit code 0 si
+todos quedaron con fecha (o se escribirían); 1 si alguno quedó sin confirmar. Anotar cada fecha obtenida en la ficha del change.
 """
 from __future__ import annotations
 

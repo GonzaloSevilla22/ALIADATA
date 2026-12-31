@@ -1,0 +1,4 @@
+FAILED backend\tests\test_factura_ab_integration.py::test_every_writer_role_can_preview_and_emit[stock]
+FAILED backend\tests\test_factura_ab_integration.py::test_every_writer_role_can_preview_and_emit[purchases]
+FAILED backend\tests\test_factura_ab_integration.py::test_every_writer_role_can_preview_and_emit[accountant]
+3 failed, 199 passed in 133.72s (0:02:13)

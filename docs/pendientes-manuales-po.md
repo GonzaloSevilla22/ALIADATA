@@ -180,8 +180,8 @@ Sin esto, una cuenta en `homologacion` no puede pedir CAE desde la app: el compr
 
 **Lo que te queda de esta prueba:**
 
-- [ ] Leé con el teléfono el código QR de una de las facturas de prueba. **Qué esperar**: se lee y abre una dirección de ARCA. Como la factura es de prueba, ARCA puede decir que no la encuentra, y está bien.
-- [ ] Abrí el PDF de la **Factura B con DNI** (la B número 4). **Qué esperar**: abre, muestra el DNI del cliente, dice «(HOMOLOGACION)» y tiene la marca de prueba.
+- [x] Leé con el teléfono el código QR de una de las facturas de prueba. **Qué esperar**: se lee y abre una dirección de ARCA. Como la factura es de prueba, ARCA puede decir que no la encuentra, y está bien. Hecho 2026-12-31.
+- [x] Abrí el PDF de la **Factura B con DNI** (la B número 4). **Qué esperar**: abre, muestra el DNI del cliente, dice «(HOMOLOGACION)» y tiene la marca de prueba. Hecho 2026-12-31.
 - [ ] Opcional: cargá en el cliente de prueba el CUIT de un Responsable Inscripto real y avisame para repetir esa factura.
 - [ ] Traé las respuestas de la primera cuenta Responsable Inscripto y las del contador.
 

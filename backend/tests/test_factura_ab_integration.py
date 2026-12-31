@@ -24,6 +24,7 @@ from httpx import ASGITransport, AsyncClient
 
 from backend.core import database
 from backend.repositories.fiscal_document_repository import FiscalDocumentRepository
+from backend.repositories.fiscal_profile_repository import FiscalProfileRepository
 from backend.services.fiscal import wsfe_adapter as wsfe_module
 from backend.services.fiscal.cae_relay_processor import CAERelayProcessor
 from backend.services.fiscal.invoice_type_resolver import resolve_invoice_type
@@ -549,6 +550,80 @@ async def test_profile_reports_the_10234_block_until_the_mode_is_confirmed_again
         assert "invoice_a_habilitation_pending" in [b["code"] for b in preview["blockers"]]
         assert confirmed.status_code == 200, confirmed.text
         assert after["factura_a_habilitacion_pendiente"] is False
+
+
+# ── 11.0c — el ambiente es el del comprobante, no el del perfil ──────────────
+
+async def test_10234_of_another_environment_does_not_block_base_or_mirror():
+    """A de homologación con CAE congelada por colisión de número (sin
+    `emisor_snapshot`): si el perfil pasa a producción, no bloquea producción."""
+    async with _issuers("responsable_inscripto") as (issuer,):
+        client_id = await issuer.client("responsable_inscripto", CLIENT_CUIT)
+        order = await issuer.sale(client_id, (await issuer.product("21"), "121"))
+        async with _app() as http:
+            emitted = await http.post(
+                _emit_path(order), headers=_headers(issuer.user_id, issuer.account_id))
+        assert emitted.status_code == 200, emitted.text
+        await issuer.conn.execute(
+            "UPDATE public.fiscal_documents SET cae = '86250464989491', "
+            "arca_observaciones = $2::jsonb, arca_observado_at = clock_timestamp() "
+            "WHERE id = $1",
+            uuid.UUID(emitted.json()["fiscal_document_id"]),
+            json.dumps([{"code": 10234, "message": "pendiente"}]),
+        )
+        profiles = FiscalProfileRepository(issuer.conn)
+
+        async def blocks() -> tuple[str | None, bool]:
+            profile = await profiles.get_by_account_id(issuer.account_id)
+            base = await issuer.conn.fetchval(
+                "SELECT public._fiscal_invoice_a_block($1)", profile["id"])
+            return base, profile["factura_a_habilitacion_pendiente"]
+
+        assert await blocks() == ("invoice_a_habilitation_pending", True)
+        await issuer.conn.execute(
+            "UPDATE public.fiscal_profiles SET ambiente = 'produccion' WHERE account_id = $1",
+            issuer.account_id)
+        assert await blocks() == (None, False)
+
+
+@pytest.mark.parametrize("reader", ["list_pending", "list_pending_all"])
+async def test_pending_reads_return_the_environment_of_the_document(reader):
+    async with _issuers("monotributista") as (issuer,):
+        order = await issuer.sale(None, (await issuer.product(None), "100"))
+        async with _app() as http:
+            emitted = await http.post(
+                _emit_path(order), headers=_headers(issuer.user_id, issuer.account_id))
+        assert emitted.status_code == 200, emitted.text
+        document_id = uuid.UUID(emitted.json()["fiscal_document_id"])
+        await issuer.conn.execute(
+            "UPDATE public.fiscal_profiles SET ambiente = 'produccion' WHERE account_id = $1",
+            issuer.account_id)
+
+        rows = await getattr(FiscalDocumentRepository(issuer.conn), reader)(limit=1000)
+
+        (row,) = [r for r in rows if r["id"] == document_id]
+        assert row["ambiente"] == "homologacion"
+
+
+async def test_backfill_read_returns_the_environment_of_the_document():
+    async with _issuers("monotributista") as (issuer,):
+        order = await issuer.sale(None, (await issuer.product(None), "100"))
+        async with _app() as http:
+            emitted = await http.post(
+                _emit_path(order), headers=_headers(issuer.user_id, issuer.account_id))
+        assert emitted.status_code == 200, emitted.text
+        document_id = uuid.UUID(emitted.json()["fiscal_document_id"])
+        await issuer.conn.execute(
+            "UPDATE public.fiscal_documents SET status = 'authorized', cae = '86250464989491' "
+            "WHERE id = $1", document_id)
+        await issuer.conn.execute(
+            "UPDATE public.fiscal_profiles SET ambiente = 'produccion' WHERE account_id = $1",
+            issuer.account_id)
+
+        rows = await FiscalDocumentRepository(issuer.conn).list_authorized_without_fecha()
+
+        (row,) = [r for r in rows if r["id"] == document_id]
+        assert row["ambiente"] == "homologacion"
 
 
 # ── Grupo 7 — el PDF se arma con lo que la base guardó de verdad ─────────────

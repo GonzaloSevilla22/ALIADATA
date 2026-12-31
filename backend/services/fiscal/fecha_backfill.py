@@ -14,7 +14,9 @@ de un `authorized`.
 
 Reglas (fail-closed): se escribe SÓLO si ARCA confirma el comprobante
 (`authorized`), con el MISMO CAE que el guardado y una fecha legible. Cualquier
-otra respuesta se reporta y no escribe nada.
+otra respuesta se reporta y no escribe nada. Un comprobante sin ambiente
+registrado (`fiscal_documents.ambiente` NULL) no se consulta contra ningún
+ambiente: se saltea y se informa como `ambiente_unknown`.
 
 ⚠ GOVERNANCE (sign-off del PO 2026-09-26, OQ-9): implementado y documentado,
 **NO ejecutado en prod** en el apply. Escribe en producción y consulta a ARCA
@@ -50,7 +52,7 @@ def _cae_request(doc: dict) -> CAERequest:
         number=int(doc["number"]),
         total=Decimal(str(doc.get("total") or 0)),
         cuit_emisor=str(doc.get("cuit") or ""),
-        ambiente=doc.get("ambiente") or "homologacion",
+        ambiente=doc["ambiente"],
     )
 
 
@@ -63,7 +65,8 @@ async def backfill_fecha_comprobante(
     """Consulta ARCA por cada autorizado sin fecha y (con `apply`) la escribe.
 
     Devuelve un renglón por documento: `result` ∈ {`would_write`, `written`,
-    `not_written`, `not_confirmed`, `cae_mismatch`, `fecha_unknown`}.
+    `not_written`, `not_confirmed`, `cae_mismatch`, `fecha_unknown`,
+    `ambiente_unknown`}.
     """
     report: list[dict] = []
     docs = await repo.list_authorized_without_fecha()
@@ -86,6 +89,12 @@ async def backfill_fecha_comprobante(
             "fecha": None,
             "result": "not_confirmed",
         }
+        if not doc.get("ambiente"):
+            row["result"] = "ambiente_unknown"
+            logger.warning("backfill fecha: %s sin ambiente registrado; no se consulta a ARCA.",
+                           row["comprobante"])
+            report.append(row)
+            continue
         # NUNCA reconcile_submitted: ésa es la del relay y loguea en CRITICAL que
         # el documento "se autoriza con ese CAE" (falso acá).
         rec = await adapter.consultar_comprobante(_cae_request(doc), number=int(doc["number"]))
