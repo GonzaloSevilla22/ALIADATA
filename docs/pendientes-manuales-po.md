@@ -172,7 +172,7 @@ Sin esto, una cuenta en `homologacion` no puede pedir CAE desde la app: el compr
 - [ ] **No toques** `AFIP_PLATFORM_CERT`, `AFIP_PLATFORM_KEY` ni `AFIP_PLATFORM_CUIT`: son las de producción y siguen facturando.
 - [ ] Guardá con **redeploy** y esperá a que el deploy termine en verde.
 - [ ] Comprobación: con la cuenta de prueba en `homologacion`, abrí **Configuración → Fiscal**. **Qué esperar**: el CUIT del representante que muestra es el de homologación. Si no aparece ninguno, falta `AFIP_PLATFORM_CUIT_HOMO`.
-- [ ] ⚠️ **No cambies el ambiente de un perfil fiscal que tenga comprobantes pendientes**: el comprobante saldría por el ambiente nuevo.
+- Cada comprobante sale por el ambiente en el que se emitió, aunque después cambies el del perfil (desde la migración `20261099000001`).
 - [ ] La prueba completa es la primera emisión de homologación (grupo 10 de las tareas, abajo): tiene que terminar con CAE. Si queda pendiente con un aviso de variables sin configurar, falta alguna de las tres.
 
 ### 15.b Prueba en homologación desde la app (antes de abrir producción)

@@ -1,0 +1,74 @@
+BEGIN
+CREATE TABLE
+CREATE FUNCTION
+CREATE FUNCTION
+CREATE FUNCTION
+CREATE FUNCTION
+CREATE FUNCTION
+CREATE FUNCTION
+CREATE FUNCTION
+CREATE FUNCTION
+CREATE FUNCTION
+CREATE FUNCTION
+CREATE FUNCTION
+CREATE FUNCTION
+CREATE FUNCTION
+CREATE FUNCTION
+CREATE FUNCTION
+psql:supabase/tests/test_fiscal_documento_ambiente.sql:179: NOTICE:  send_email_log_webhook: Vault secrets not configured (send_email_webhook_secret / edge_functions_base_url) — skipping HTTP call for email_logs.id=88d39ff2-d492-41e9-a6c0-a3985b826757
+psql:supabase/tests/test_fiscal_documento_ambiente.sql:179: NOTICE:  send_email_log_webhook: Vault secrets not configured (send_email_webhook_secret / edge_functions_base_url) — skipping HTTP call for email_logs.id=7be783bf-d84b-4221-aa95-2ff0b677c9bd
+psql:supabase/tests/test_fiscal_documento_ambiente.sql:179: NOTICE:  send_email_log_webhook: Vault secrets not configured (send_email_webhook_secret / edge_functions_base_url) — skipping HTTP call for email_logs.id=661ba630-8a58-4357-b55e-a914f8d45589
+psql:supabase/tests/test_fiscal_documento_ambiente.sql:179: NOTICE:  send_email_log_webhook: Vault secrets not configured (send_email_webhook_secret / edge_functions_base_url) — skipping HTTP call for email_logs.id=0c0fa2cc-e0da-40a1-b1ea-f9c321dff199
+psql:supabase/tests/test_fiscal_documento_ambiente.sql:179: NOTICE:  send_email_log_webhook: Vault secrets not configured (send_email_webhook_secret / edge_functions_base_url) — skipping HTTP call for email_logs.id=4142ef40-9f8a-4aef-8987-9f33c726a1ea
+psql:supabase/tests/test_fiscal_documento_ambiente.sql:179: NOTICE:  send_email_log_webhook: Vault secrets not configured (send_email_webhook_secret / edge_functions_base_url) — skipping HTTP call for email_logs.id=bdcb2c24-3041-4f64-84ca-f3b5c412a3d3
+psql:supabase/tests/test_fiscal_documento_ambiente.sql:179: NOTICE:  send_email_log_webhook: Vault secrets not configured (send_email_webhook_secret / edge_functions_base_url) — skipping HTTP call for email_logs.id=4a1b4424-f70f-4252-a9f8-9a7095c199fe
+psql:supabase/tests/test_fiscal_documento_ambiente.sql:179: NOTICE:  send_email_log_webhook: Vault secrets not configured (send_email_webhook_secret / edge_functions_base_url) — skipping HTTP call for email_logs.id=ba071f4b-a20d-4cd8-8720-6570ce0ee29f
+psql:supabase/tests/test_fiscal_documento_ambiente.sql:179: NOTICE:  PASS (setup): cuentas monotributistas y RI en los dos ambientes.
+DO
+SAVEPOINT
+DO
+ROLLBACK
+psql:supabase/tests/test_fiscal_documento_ambiente.sql:244: NOTICE:  PASS (0): columna, CHECK, disparadores, una sola versión de cada función y permisos.
+SAVEPOINT
+DO
+ROLLBACK
+SAVEPOINT
+psql:supabase/tests/test_fiscal_documento_ambiente.sql:283: NOTICE:  PASS (1): venta, suscripción e INSERT directo sellan el ambiente.
+psql:supabase/tests/test_fiscal_documento_ambiente.sql:307: NOTICE:  PASS (2): la Factura C se envía y reconcilia en el ambiente en el que se emitió.
+DO
+ROLLBACK
+SAVEPOINT
+DO
+ROLLBACK
+psql:supabase/tests/test_fiscal_documento_ambiente.sql:330: NOTICE:  PASS (3): la autorización congela el ambiente del comprobante aunque el perfil haya cambiado.
+SAVEPOINT
+psql:supabase/tests/test_fiscal_documento_ambiente.sql:348: NOTICE:  PASS (4): la B de un RI conserva homologación y producción sigue cerrada.
+DO
+ROLLBACK
+SAVEPOINT
+psql:supabase/tests/test_fiscal_documento_ambiente.sql:375: NOTICE:  PASS (5): el ambiente escrito no cambia; de NULL a un valor se permite.
+DO
+ROLLBACK
+SAVEPOINT
+DO
+ROLLBACK
+psql:supabase/tests/test_fiscal_documento_ambiente.sql:398: NOTICE:  PASS (6): no puede existir un pendiente sin ambiente ni un valor inválido.
+SAVEPOINT
+DO
+ROLLBACK
+psql:supabase/tests/test_fiscal_documento_ambiente.sql:442: NOTICE:  PASS (7): la llamada directa exige domicilio en la A y el documento del cliente; la C no cambia.
+SAVEPOINT
+psql:supabase/tests/test_fiscal_documento_ambiente.sql:451: NOTICE:  send_email_log_webhook: Vault secrets not configured (send_email_webhook_secret / edge_functions_base_url) — skipping HTTP call for email_logs.id=edb4dc99-7355-40bc-9695-e2c7bef07bd9
+psql:supabase/tests/test_fiscal_documento_ambiente.sql:451: NOTICE:  send_email_log_webhook: Vault secrets not configured (send_email_webhook_secret / edge_functions_base_url) — skipping HTTP call for email_logs.id=76db0bbf-5188-4968-ab14-17607f21fe7d
+DO
+SET
+INSERT 0 1
+RESET
+psql:supabase/tests/test_fiscal_documento_ambiente.sql:496: NOTICE:  PASS (8): la fecha de confirmación la pone el servidor.
+DO
+ROLLBACK
+SAVEPOINT
+psql:supabase/tests/test_fiscal_documento_ambiente.sql:569: NOTICE:  PASS (9): la factura de una suscripción sólo la emite un administrador de plataforma.
+DO
+ROLLBACK
+ROLLBACK

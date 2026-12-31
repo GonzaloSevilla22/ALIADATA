@@ -249,7 +249,7 @@ Cuando un perfil fiscal tiene, en su ambiente actual, una Factura A autorizada c
 
 ### Requirement: Un comprobante A o B no llega a ARCA producción mientras producción esté cerrada
 
-El sistema SHALL NOT enviar ni reconciliar contra ARCA producción un comprobante `factura_a` o `factura_b` mientras la emisión del Responsable Inscripto en producción esté cerrada, aunque el perfil fiscal haya cambiado de ambiente después de emitirlo. El relay SHALL controlarlo por sí mismo, antes de llamar al adapter y sin depender de otro guard, para el adapter real y para el stub. Sin marca previa, el comprobante SHALL seguir el reintento de un error previo al envío con el código `RI_PRODUCTION_NOT_ENABLED`; con marca previa SHALL reintentarse y, en el tope, congelarse, y NOT SHALL quedar `rejected`. La Factura C NOT SHALL verse afectada. Este control NOT SHALL retirarse hasta que el ambiente del comprobante quede fijado al emitir.
+El sistema SHALL NOT enviar ni reconciliar contra ARCA producción un comprobante `factura_a` o `factura_b` mientras la emisión del Responsable Inscripto en producción esté cerrada, aunque el perfil fiscal haya cambiado de ambiente después de emitirlo. El relay SHALL controlarlo por sí mismo, antes de llamar al adapter y sin depender de otro guard, para el adapter real y para el stub. Sin marca previa, el comprobante SHALL seguir el reintento de un error previo al envío con el código `RI_PRODUCTION_NOT_ENABLED`; con marca previa SHALL reintentarse y, en el tope, congelarse, y NOT SHALL quedar `rejected`. La Factura C NOT SHALL verse afectada. Con el ambiente fijado al emitir este control es redundante y SHALL retirarse sólo junto con la apertura de producción.
 
 #### Scenario: El perfil pasa a producción antes del envío
 
@@ -267,4 +267,73 @@ El sistema SHALL NOT enviar ni reconciliar contra ARCA producción un comprobant
 
 - **WHEN** el relay procesa una Factura C en `produccion`, o una A o B en `homologacion`
 - **THEN** llama al adapter como antes
+
+---
+
+### Requirement: El comprobante conserva el ambiente en el que se emitió
+El sistema SHALL guardar en cada comprobante fiscal el ambiente (`homologacion` o `produccion`) del perfil en el momento de emitirlo, y el relay SHALL enviarlo y reconciliarlo en ese ambiente, para todos los tipos, aunque el perfil cambie después. La emisión de venta, la de pago de suscripción y cualquier inserción que no lo indique SHALL sellarlo. Un comprobante `pending_cae` NOT SHALL existir sin ambiente, y un ambiente ya escrito NOT SHALL cambiar. La autorización SHALL registrar en la foto del emisor el ambiente del comprobante. Los comprobantes terminales anteriores sin ambiente registrado SHALL quedar en NULL.
+
+#### Scenario: El perfil cambia de ambiente antes del envío
+
+- **GIVEN** una Factura C `pending_cae` emitida con el perfil en `homologacion`
+- **WHEN** el perfil pasa a `produccion` y el relay la reclama
+- **THEN** se envía a ARCA homologación
+
+#### Scenario: Comprobante marcado en producción
+
+- **GIVEN** un comprobante con marca previa emitido en `produccion`
+- **WHEN** el perfil pasa a `homologacion` y el relay reconcilia
+- **THEN** consulta ARCA producción
+
+#### Scenario: El ambiente no se reescribe
+
+- **WHEN** se intenta cambiar el ambiente de un comprobante que ya lo tiene
+- **THEN** se rechaza
+
+#### Scenario: Comprobante histórico sin foto del emisor
+
+- **GIVEN** un comprobante autorizado antes de este change y sin foto del emisor
+- **WHEN** se migra
+- **THEN** su ambiente queda en NULL
+
+---
+
+### Requirement: La llamada directa de un RI exige domicilio en la Factura A y el documento del cliente
+Para un emisor Responsable Inscripto, `rpc_emit_pending_cae` SHALL rechazar, antes de reservar número, una Factura A sin domicilio del receptor (`receptor_address_required`) y una Factura A o B con cliente y DocTipo 80 o 96 cuyo número no sea el documento de ese cliente (`receptor_document_mismatch`), con la misma normalización que el plan de facturación. Una Factura C NOT SHALL verse afectada.
+
+#### Scenario: Factura A sin domicilio
+
+- **WHEN** se llama a la RPC con `factura_a` y sin domicilio
+- **THEN** se rechaza sin comprobante ni avance de la numeración
+
+#### Scenario: Documento ajeno al cliente
+
+- **WHEN** se llama a la RPC con un cliente y un CUIT o DNI distinto del suyo
+- **THEN** se rechaza
+
+#### Scenario: La Factura C no cambia
+
+- **GIVEN** un monotributista con un cliente y un documento tipeado distinto
+- **WHEN** emite una Factura C
+- **THEN** se emite como antes
+
+---
+
+### Requirement: La factura de un pago de suscripción exige administrador de plataforma
+`rpc_emit_subscription_payment_cae` SHALL rechazar con `P0401`, antes de leer el recibo y de reservar número, a quien no sea administrador de plataforma, incluida una llamada sin usuario y la de un owner o admin de la cuenta emisora. El administrador de plataforma SHALL seguir emitiendo por el endpoint del backend.
+
+#### Scenario: Escritor de la cuenta emisora que no es administrador de plataforma
+
+- **WHEN** llama a la RPC con un recibo válido
+- **THEN** se rechaza sin comprobante ni avance de la numeración
+
+#### Scenario: Llamada sin usuario
+
+- **WHEN** se llama a la RPC sin sesión de usuario
+- **THEN** se rechaza
+
+#### Scenario: Administrador de plataforma
+
+- **WHEN** factura un pago desde el panel de administración
+- **THEN** se emite la Factura C en `pending_cae` con el ambiente del perfil
 

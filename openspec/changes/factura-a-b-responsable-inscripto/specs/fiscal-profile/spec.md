@@ -67,3 +67,20 @@ El sistema SHALL emitir Factura A sólo si el perfil declara `factura_a_modalida
 - **GIVEN** una cuenta RI bloqueada por la observación 10234
 - **WHEN** el owner cambia la alícuota por defecto y guarda la sección
 - **THEN** se persiste la alícuota sin enviar la modalidad, `factura_a_confirmada_at` no cambia y el bloqueo sigue
+
+---
+
+### Requirement: La fecha de confirmación de la modalidad la pone el servidor por cualquier camino
+La base SHALL reemplazar por la hora del servidor cualquier valor no nulo de `factura_a_confirmada_at` que se inserte o que difiera del guardado, incluida la escritura directa por PostgREST. SHALL aceptar NULL y NOT SHALL mover la fecha cuando su valor no cambia.
+
+#### Scenario: Fecha futura por PostgREST
+
+- **GIVEN** el dueño de una cuenta
+- **WHEN** escribe directo una fecha futura en `factura_a_confirmada_at`
+- **THEN** queda la hora del servidor y un 10234 posterior vuelve a bloquear la Factura A
+
+#### Scenario: Cambiar otra columna
+
+- **WHEN** se actualiza otro dato del perfil
+- **THEN** `factura_a_confirmada_at` no cambia
+

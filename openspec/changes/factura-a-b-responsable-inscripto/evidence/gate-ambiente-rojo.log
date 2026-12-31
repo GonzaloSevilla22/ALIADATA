@@ -1,0 +1,93 @@
+BEGIN
+CREATE TABLE
+CREATE FUNCTION
+CREATE FUNCTION
+CREATE FUNCTION
+CREATE FUNCTION
+CREATE FUNCTION
+CREATE FUNCTION
+CREATE FUNCTION
+CREATE FUNCTION
+CREATE FUNCTION
+CREATE FUNCTION
+CREATE FUNCTION
+CREATE FUNCTION
+CREATE FUNCTION
+CREATE FUNCTION
+CREATE FUNCTION
+psql:<stdin>:178: NOTICE:  send_email_log_webhook: Vault secrets not configured (send_email_webhook_secret / edge_functions_base_url) — skipping HTTP call for email_logs.id=5e343314-b8a3-44f7-bbca-9b6cbab4ce6b
+psql:<stdin>:178: NOTICE:  send_email_log_webhook: Vault secrets not configured (send_email_webhook_secret / edge_functions_base_url) — skipping HTTP call for email_logs.id=40d106d8-1b58-4e1e-a2e9-30be5badf943
+psql:<stdin>:178: NOTICE:  send_email_log_webhook: Vault secrets not configured (send_email_webhook_secret / edge_functions_base_url) — skipping HTTP call for email_logs.id=41e0da32-2c22-4f40-8bd2-b6d84f4421fe
+psql:<stdin>:178: NOTICE:  send_email_log_webhook: Vault secrets not configured (send_email_webhook_secret / edge_functions_base_url) — skipping HTTP call for email_logs.id=a9f4138a-0df5-4f6f-9392-c87f98b9bd2a
+psql:<stdin>:178: NOTICE:  send_email_log_webhook: Vault secrets not configured (send_email_webhook_secret / edge_functions_base_url) — skipping HTTP call for email_logs.id=52a4cf2d-2843-4c57-adcb-474c78444982
+psql:<stdin>:178: NOTICE:  send_email_log_webhook: Vault secrets not configured (send_email_webhook_secret / edge_functions_base_url) — skipping HTTP call for email_logs.id=3b07ec89-8f5d-43c1-8822-9fc53efbd47f
+psql:<stdin>:178: NOTICE:  send_email_log_webhook: Vault secrets not configured (send_email_webhook_secret / edge_functions_base_url) — skipping HTTP call for email_logs.id=25de3d28-8ad9-4ca1-a284-6e1e9783deb6
+psql:<stdin>:178: NOTICE:  send_email_log_webhook: Vault secrets not configured (send_email_webhook_secret / edge_functions_base_url) — skipping HTTP call for email_logs.id=42d47fbe-0ec3-47b0-be8e-910f78c0fe6f
+psql:<stdin>:178: NOTICE:  PASS (setup): cuentas monotributistas y RI en los dos ambientes.
+DO
+SAVEPOINT
+psql:<stdin>:243: ERROR:  GATE AMBIENTE (0) columna: esperaba [text/YES/-], obtuve [<null>]
+CONTEXT:  PL/pgSQL function pg_temp_54.eq(text,text,text) line 4 at RAISE
+SQL statement "SELECT pg_temp.eq('(0) columna',
+    (SELECT data_type || '/' || is_nullable || '/' || COALESCE(column_default, '-')
+       FROM information_schema.columns
+      WHERE table_schema = 'public' AND table_name = 'fiscal_documents' AND column_name = 'ambiente'),
+    'text/YES/-')"
+PL/pgSQL function inline_code_block line 4 at PERFORM
+ROLLBACK
+SAVEPOINT
+psql:<stdin>:ROLLBACK
+SAVEPOINT
+278: ERROR:  GATE AMBIENTE (1) emitida en produccion: esperaba [produccion], obtuve [<null>]
+CONTEXT:  PL/pgSQL function pg_temp_54.eq(text,text,text) line 4 at RAISE
+SQL statement "SELECT pg_temp.eq('(1) emitida en produccion', pg_temp.amb(pg_temp.emit_c('mp')), 'produccion')"
+PL/pgSQL function inline_code_block line 5 at PERFORM
+psql:<stdin>:302: ERROR:  GATE AMBIENTE (2) sin marca: emitida en homologacion: esperaba [homologacion], obtuve [produccion]
+CONTEXT:  PL/pgSQL function pg_temp_54.eq(text,text,text) line 4 at RAISE
+SQL statement "SELECT pg_temp.eq('(2) sin marca: emitida en ' || r.born, c.ambiente, r.born)"
+PL/pgSQL function inline_code_block line 12 at PERFORM
+ROLLBACK
+SAVEPOINT
+ROLLBACK
+SAVEPOINT
+psql:<stdin>:325: ERROR:  GATE AMBIENTE (3) foto del emisor con el ambiente del comprobante: esperaba [homologacion], obtuve [produccion]
+CONTEXT:  PL/pgSQL function pg_temp_54.eq(text,text,text) line 4 at RAISE
+SQL statement "SELECT pg_temp.eq('(3) foto del emisor con el ambiente del comprobante', v_row.emisor_snapshot->>'ambiente', r.born)"
+PL/pgSQL function inline_code_block line 13 at PERFORM
+psql:<stdin>:343: ERROR:  GATE AMBIENTE (4) B nace en homologacion: esperaba [homologacion], obtuve [<null>]
+CONTEXT:  PL/pgSQL function pg_temp_54.eq(text,text,text) line 4 at RAISE
+SQL statement "SELECT pg_temp.eq('(4) B nace en homologacion', to_jsonb(d)->>'ambiente', 'homologacion')"
+PL/pgSQL function inline_code_block line 5 at PERFORM
+ROLLBACK
+SAVEPOINT
+ROLLBACK
+SAVEPOINT
+psql:<stdin>:370: ERROR:  GATE AMBIENTE (5) cambiar el ambiente (column "ambiente" of relation "fiscal_documents" does not exist): esperaba [P0423], obtuve [42703]
+CONTEXT:  PL/pgSQL function pg_temp_54.eq(text,text,text) line 4 at RAISE
+SQL statement "SELECT pg_temp.eq('(5) cambiar el ambiente (' || COALESCE(r.o_msg, 'sin error') || ')', r.o_state, 'P0423')"
+PL/pgSQL function inline_code_block line 6 at PERFORM
+ROLLBACK
+SAVEPOINT
+psql:<stdin>:393: ERROR:  GATE AMBIENTE (6) valor inválido (column "ambiente" of relation "fiscal_documents" does not exist): esperaba [23514], obtuve [42703]
+CONTEXT:  PL/pgSQL function pg_temp_54.eq(text,text,text) line 4 at RAISE
+SQL statement "SELECT pg_temp.eq('(6) valor inválido (' || COALESCE(r.o_msg, 'sin error') || ')', r.o_state, '23514')"
+PL/pgSQL function inline_code_block line 8 at PERFORM
+psql:<stdin>:437: ERROR:  GATE AMBIENTE (7) A con domicilio NULL sqlstate (sin error): esperaba [P0422], obtuve [<null>]
+CONTEXT:  PL/pgSQL function pg_temp_54.eq(text,text,text) line 4 at RAISE
+SQL statement "SELECT pg_temp.eq(p_label || ' sqlstate (' || COALESCE(r.o_msg, 'sin error') || ')', r.o_state, p_state)"
+PL/pgSQL function pg_temp_54.rejects(text,text,text,text,text) line 7 at PERFORM
+SQL statement "SELECT pg_temp.rejects('(7) A con domicilio NULL', 'h',
+    pg_temp.direct('factura_a', 'h.ri', 80, '30444444447', NULL), 'P0422', 'receptor_address_required:')"
+PL/pgSQL function inline_code_block line 5 at PERFORM
+psql:<stdin>:446: NOTICE:  send_email_log_webhook: Vault secrets not configured (send_email_webhook_secret / edge_functions_base_url) — skipping HTTP call for email_logs.id=1b13de5f-290b-4965-9444-c7c1f8d41b52
+ROLLBACK
+SAVEPOINT
+DO
+psql:<stdin>:446: NOTICE:  send_email_log_webhook: Vault secrets not configured (send_email_webhook_secret / edge_functions_base_url) — skipping HTTP call for email_logs.id=abfa8cea-00ec-4086-baa9-f9a6c6529637
+SET
+INSERT 0 1
+RESET
+ROLLBACK
+ROLLBACK
+psql:<stdin>:491: ERROR:  GATE AMBIENTE (8) INSERT: quedó una fecha del cliente: 2100-01-01 00:00:00+00
+CONTEXT:  PL/pgSQL function inline_code_block line 6 at RAISE

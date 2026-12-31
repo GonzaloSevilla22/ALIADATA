@@ -111,7 +111,7 @@
 
 - [x] 9.1 Suites completas, `tsc` sin errores nuevos, `openspec validate --strict`
 - [x] 9.2 `docs/pendientes-manuales-po.md`: sección nueva con los pasos de homologación (grupo 10) y la primera emisión real
-- [ ] 9.3 PR, CI en verde, merge y verificación del despliegue
+- [x] 9.3 PR, CI en verde, merge y verificación del despliegue (#718)
 
 ## 10. Homologación
 
@@ -124,8 +124,10 @@
 
 ## 11. Apertura de producción (PR C)
 
-- [ ] 11.0a **Bloqueante para abrir producción.** Fijar el ambiente del comprobante al emitir: columna en `fiscal_documents` escrita por `rpc_emit_pending_cae`, `claim_pending` devuelve la del comprobante y el relay envía y reconcilia siempre en ese ambiente. Recién entonces quitar el guard de D18
-- [ ] 11.0b Decidir con el PO si se cierran en la migración de apertura o se aceptan los dos residuos del camino directo por PostgREST que dejó A1, que sólo alcanzan a la propia cuenta: (a) `rpc_emit_pending_cae` no exige domicilio en la Factura A ni coteja el documento del receptor con el del cliente; (b) `factura_a_confirmada_at` es escribible por el dueño de la cuenta vía PostgREST
+- [x] 11.0a **Bloqueante para abrir producción.** Fijar el ambiente del comprobante al emitir (design D19): columna `fiscal_documents.ambiente` sellada por las dos RPCs de emisión y un disparador, `claim_pending` y `authorize` usan la del comprobante. Migración `20261099000001`. El guard de D18 NO se quita acá
+- [x] 11.0b Cerrar los residuos del camino directo por PostgREST (design D20, D21 y D22). PO 2026-12-31: se cierran los dos. Tercero, `rpc_emit_subscription_payment_cae` sin control de administrador de plataforma: PO 2026-12-31: se suma y se cierra
+- [ ] 11.0c Después de que `20261099000001` esté en producción: pasar `_fiscal_invoice_a_block` y `fiscal_profile_repository.get_by_account_id` de `COALESCE(emisor_snapshot->>'ambiente', perfil)` a la columna `ambiente`, y revisar las tres lecturas `fd.*, fp.ambiente` del repositorio (`list_pending`, `list_pending_all`, `list_authorized_without_fecha`; esta última decide a qué ambiente consulta el backfill de fechas). El gate de A1 (bloque 11) simula «otro ambiente» editando `emisor_snapshot`: con la columna inmutable hay que cambiar esa simulación
+- [ ] 11.0d **Orden de apertura (PR C), en dos pasos** por el despliegue: primero el backend sin el guard de D18, verificado en vivo; después la migración que quita la condición de D14. Con la migración primero, el backend viejo frenaría la primera A o B real hasta el deploy
 - [ ] 11.1 [PO] Visto bueno escrito para abrir producción, con 10.4 y 10.6 completos
 - [ ] 11.2 RED: el gate pasa a exigir que un RI en `produccion` emita
 - [ ] 11.3 GREEN: migración que quita la condición de D14, desde el cuerpo vivo, y su rollback de una línea
