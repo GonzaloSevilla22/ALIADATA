@@ -5,7 +5,7 @@
 ## Decisión de orden
 
 La Entrega B de `fiscal-config-rol-guard` va primero. La parte de base de esta entrega espera a que
-esté en `main`, usa la migración `20261102000001` y parte del cuerpo vivo que deje esa entrega.
+esté en `main`, usa la migración `20261104000001` o posterior (acordado el 2026-12-31: `20261101000001` es la Entrega B de `fiscal-config-rol-guard`; `20261102000001` y `20261103000001` son de la apertura de Factura A y B) y parte del cuerpo vivo que deje la apertura.
 
 **Esta rama no se mergea sin la migración:** `POST /fiscal/receptor-checks/confirm` llama a una
 función que todavía no existe.
