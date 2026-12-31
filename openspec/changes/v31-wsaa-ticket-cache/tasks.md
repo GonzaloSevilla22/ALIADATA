@@ -3,20 +3,20 @@ Governance CRÍTICO. Nada de esto empieza sin la aprobación del PO (0.1). Cada 
 ## 0. Antes de escribir código
 
 - [x] 0.1 Aprobación escrita del PO y respuesta a OQ-1 a OQ-4, anotadas en `proposal.md` (2026-12-31: «Dale, apruebo», las cuatro por la recomendada). Si alguna va por la alternativa, ajustar design, specs y tasks con la tabla «Open Questions» del design
-- [ ] 0.2 Re-medir en producción, sólo con `SELECT`: columnas, ACL, policies y cantidad de filas de las dos tablas; vistas y funciones que las nombran. Si alguna tiene filas, parar y avisar. Guardar en `evidence/`
-- [ ] 0.3 Elegir el número de migración mirando `main`, los PRs abiertos y las ramas en curso (`20261100000001` está reservado por `fiscal-config-rol-guard`)
-- [ ] 0.4 Volver a leer en los manuales de ARCA la ventana de rechazo de WSAA (§10.6) y los códigos 600 y 601 de WSFEv1 (§1.5). Si cambiaron, ajustar D6 y D7 antes de seguir
+- [x] 0.2 Re-medir en producción, sólo con `SELECT`: columnas, ACL, policies y cantidad de filas de las dos tablas; vistas y funciones que las nombran. Si alguna tiene filas, parar y avisar. Guardar en `evidence/` — hecho 2026-12-31: 0 filas en las dos, sin vistas ni funciones (`evidence/remedicion-prod-apply-a-2026-12-31.md`)
+- [x] 0.3 Elegir el número de migración mirando `main`, los PRs abiertos y las ramas en curso (`20261100000001` está reservado por `fiscal-config-rol-guard`) — elegido `20261105000001` (`main` termina en `20261100000001`; `20261101000001` a `20261104000001` están reservados por otros changes)
+- [x] 0.4 Volver a leer en los manuales de ARCA la ventana de rechazo de WSAA (§10.6) y los códigos 600 y 601 de WSFEv1 (§1.5). Si cambiaron, ajustar D6 y D7 antes de seguir — releídos 2026-12-31 sobre los dos PDF oficiales: WSAA publicación 20.2.19 §10.6 (10 min testing, 2 min producción, modificables sin aviso) y §6.3 (`relations`); WSFEv1 §1.5 (600 y 601). Sin cambios: D6 y D7 quedan como están
 
 ## 1. Entrega A: base
 
-- [ ] 1.1 (RED) Gate `supabase/tests/test_platform_wsaa_tickets_cerrada.sql` con los seis controles de D4, dentro de `BEGIN … ROLLBACK`. Guardar la corrida en rojo en `evidence/`
-- [ ] 1.2 (RED) En el mismo gate: la clave es `(ambiente, servicio, cuit_representante)`; no existen `token` ni `sign`; los `CHECK` rechazan un ambiente o un servicio desconocido, un CUIT con guiones y un vencimiento a más de 24 horas de la actualización
-- [ ] 1.3 Migración, en el orden del design (Migration Plan): `REVOKE` primero; abortar si `wsaa_access_tickets` tiene filas; columnas y clave; eliminar la tabla vieja; `COMMENT` que nombre la clase real y a quién le corresponde el acceso
-- [ ] 1.4 Aplicarla dos veces en el stack local: la segunda no falla ni borra un ticket cifrado
-- [ ] 1.5 Rollback en `supabase/migrations_bak/`, sin devolver privilegios, y ensayo local
-- [ ] 1.6 `supabase db reset` limpio. Gate en verde, y en verde los existentes de ACL (`test_function_acl_gate.sql`, `test_anon_table_writes_revoked.sql`)
-- [ ] 1.7 Cablear el gate en `KPI_Validation.yml` con `run_gate_strict.py` y sumarlo a `MONEY_GATES` en `test_gate_strict_detector.py`
-- [ ] 1.8 `frontend/lib/database.types.ts`: actualizar `platform_wsaa_tickets` y quitar `wsaa_access_tickets`. Si la regeneración trae diferencias ajenas, dejar sólo esos dos bloques. `tsc` sin errores nuevos
+- [x] 1.1 (RED) Gate `supabase/tests/test_platform_wsaa_tickets_cerrada.sql` con los seis controles de D4, dentro de `BEGIN … ROLLBACK`. Guardar la corrida en rojo en `evidence/` — en rojo: `evidence/gate-rojo-entrega-a-2026-12-31.txt`
+- [x] 1.2 (RED) En el mismo gate: la clave es `(ambiente, servicio, cuit_representante)`; no existen `token` ni `sign`; los `CHECK` rechazan un ambiente o un servicio desconocido, un CUIT con guiones y un vencimiento a más de 24 horas de la actualización — bloques (7) y (8) del gate
+- [x] 1.3 Migración, en el orden del design (Migration Plan): `REVOKE` primero; abortar si `wsaa_access_tickets` tiene filas; columnas y clave; eliminar la tabla vieja; `COMMENT` que nombre la clase real y a quién le corresponde el acceso
+- [x] 1.4 Aplicarla dos veces en el stack local: la segunda no falla ni borra un ticket cifrado — `evidence/verde-y-rollback-entrega-a-2026-12-31.txt`
+- [x] 1.5 Rollback en `supabase/migrations_bak/`, sin devolver privilegios, y ensayo local — ídem (dos veces, y reaplicada la migración después)
+- [x] 1.6 `supabase db reset` limpio. Gate en verde, y en verde los existentes de ACL (`test_function_acl_gate.sql`, `test_anon_table_writes_revoked.sql`) — corrido el 2026-12-31 con el stack local ya libre: reset limpio desde esta rama, gate nuevo (8 bloques) y los dos de ACL en verde
+- [x] 1.7 Cablear el gate en `KPI_Validation.yml` con `run_gate_strict.py` y sumarlo a `MONEY_GATES` en `test_gate_strict_detector.py` — 42 gates; `test_gate_strict_detector.py` 120 passed
+- [x] 1.8 `frontend/lib/database.types.ts`: actualizar `platform_wsaa_tickets` y quitar `wsaa_access_tickets`. Si la regeneración trae diferencias ajenas, dejar sólo esos dos bloques. `tsc` sin errores nuevos — sólo los dos bloques; `tsc` con la misma salida que la línea base (10 errores preexistentes)
 
 ## 2. Entrega A: cierre
 
