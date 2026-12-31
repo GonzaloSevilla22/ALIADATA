@@ -254,31 +254,8 @@ Cuando un perfil fiscal tiene, en su ambiente actual, una Factura A autorizada c
 
 ---
 
-### Requirement: Un comprobante A o B no llega a ARCA producción mientras producción esté cerrada
-
-El sistema SHALL NOT enviar ni reconciliar contra ARCA producción un comprobante `factura_a` o `factura_b` mientras la emisión del Responsable Inscripto en producción esté cerrada, aunque el perfil fiscal haya cambiado de ambiente después de emitirlo. El relay SHALL controlarlo por sí mismo, antes de llamar al adapter y sin depender de otro guard, para el adapter real y para el stub. Sin marca previa, el comprobante SHALL seguir el reintento de un error previo al envío con el código `RI_PRODUCTION_NOT_ENABLED`; con marca previa SHALL reintentarse y, en el tope, congelarse, y NOT SHALL quedar `rejected`. La Factura C NOT SHALL verse afectada. Con el ambiente fijado al emitir este control es redundante y SHALL retirarse sólo junto con la apertura de producción.
-
-#### Scenario: El perfil pasa a producción antes del envío
-
-- **GIVEN** una Factura B `pending_cae` emitida con el perfil en `homologacion`
-- **WHEN** el perfil pasa a `produccion` y el relay la reclama
-- **THEN** no se llama a ARCA y queda en reintento con `RI_PRODUCTION_NOT_ENABLED`
-
-#### Scenario: Comprobante marcado
-
-- **GIVEN** una Factura A con marca previa y el perfil en `produccion`
-- **WHEN** se agotan los intentos
-- **THEN** queda congelada, sin consultar a ARCA y sin pasar a `rejected`
-
-#### Scenario: La Factura C y la homologación siguen igual
-
-- **WHEN** el relay procesa una Factura C en `produccion`, o una A o B en `homologacion`
-- **THEN** llama al adapter como antes
-
----
-
 ### Requirement: El comprobante conserva el ambiente en el que se emitió
-El sistema SHALL guardar en cada comprobante fiscal el ambiente (`homologacion` o `produccion`) del perfil en el momento de emitirlo, y el relay SHALL enviarlo y reconciliarlo en ese ambiente, para todos los tipos, aunque el perfil cambie después. La emisión de venta, la de pago de suscripción y cualquier inserción que no lo indique SHALL sellarlo. Un comprobante `pending_cae` NOT SHALL existir sin ambiente, y un ambiente ya escrito NOT SHALL cambiar. La autorización SHALL registrar en la foto del emisor el ambiente del comprobante. Los comprobantes terminales anteriores sin ambiente registrado SHALL quedar en NULL.
+El sistema SHALL guardar en cada comprobante fiscal el ambiente (`homologacion` o `produccion`) del perfil en el momento de emitirlo, y el relay SHALL enviarlo y reconciliarlo en ese ambiente, para todos los tipos, aunque el perfil cambie después. La emisión de venta, la de pago de suscripción y cualquier inserción que no lo indique SHALL sellarlo. Un comprobante `pending_cae` NOT SHALL existir sin ambiente, y un ambiente ya escrito NOT SHALL cambiar. La autorización SHALL registrar en la foto del emisor el ambiente del comprobante. Los comprobantes terminales anteriores sin ambiente registrado SHALL quedar en NULL. Toda decisión que dependa del ambiente de un comprobante (el bloqueo por la observación 10234, su aviso en el perfil, el envío, la reconciliación y la completación de fechas) SHALL usar el del comprobante, sin respaldo en el del perfil; un comprobante sin ambiente registrado NOT SHALL contar para ninguno ni consultarse contra ninguno.
 
 #### Scenario: El perfil cambia de ambiente antes del envío
 
@@ -291,6 +268,18 @@ El sistema SHALL guardar en cada comprobante fiscal el ambiente (`homologacion` 
 - **GIVEN** un comprobante con marca previa emitido en `produccion`
 - **WHEN** el perfil pasa a `homologacion` y el relay reconcilia
 - **THEN** consulta ARCA producción
+
+#### Scenario: Comprobante sin ambiente registrado
+
+- **GIVEN** un comprobante autorizado sin ambiente registrado y sin fecha
+- **WHEN** se completa la fecha de los comprobantes autorizados
+- **THEN** se informa y no se consulta a ARCA
+
+#### Scenario: Una observación de otro ambiente no bloquea
+
+- **GIVEN** una Factura A de `homologacion` con CAE y la observación 10234
+- **WHEN** el perfil pasa a `produccion`
+- **THEN** la base y el perfil fiscal no muestran la Factura A bloqueada
 
 #### Scenario: El ambiente no se reescribe
 

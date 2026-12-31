@@ -262,6 +262,35 @@ class TestEnsayoEsSoloLectura:
         assert rec.fecha_comprobante is None
 
 
+class TestSinAmbiente:
+    """11.0c: un comprobante sin ambiente registrado no se consulta contra ninguno."""
+
+    @pytest.mark.asyncio
+    async def test_se_saltea_y_se_informa(self):
+        from backend.services.fiscal.fecha_backfill import backfill_fecha_comprobante
+
+        repo = _repo([_doc(ambiente=None), _doc(DOC_B, number=502)])
+        adapter = _adapter(dict(OK, number=502))
+
+        report = await backfill_fecha_comprobante(repo, adapter, apply=True)
+
+        assert [r["result"] for r in report] == ["ambiente_unknown", "written"]
+        assert report[0]["fecha"] is None
+        adapter.consultar_comprobante.assert_awaited_once()
+        assert adapter.consultar_comprobante.await_args.args[0].fiscal_document_id == DOC_B
+        repo.set_fecha_comprobante.assert_awaited_once_with(DOC_B, OK["fecha_comprobante"])
+
+    @pytest.mark.asyncio
+    @pytest.mark.parametrize("ambiente", ["homologacion", "produccion"])
+    async def test_consulta_el_ambiente_del_comprobante(self, ambiente):
+        from backend.services.fiscal.fecha_backfill import backfill_fecha_comprobante
+
+        adapter = _adapter(OK)
+        await backfill_fecha_comprobante(_repo([_doc(ambiente=ambiente)]), adapter)
+
+        assert adapter.consultar_comprobante.await_args.args[0].ambiente == ambiente
+
+
 class TestRepositorio:
 
     @pytest.mark.asyncio
@@ -276,7 +305,9 @@ class TestRepositorio:
         assert "fd.status = 'authorized'" in sql
         assert "fd.fecha_comprobante IS NULL" in sql
         assert "JOIN public.fiscal_profiles fp ON fp.id = fd.fiscal_profile_id" in sql
-        assert "fp.cuit" in sql and "fp.ambiente" in sql
+        assert "fp.cuit" in sql
+        # El ambiente es el del comprobante (`fd.*`), sin respaldo en el perfil.
+        assert "fp.ambiente" not in sql
 
     @pytest.mark.asyncio
     async def test_set_fecha_llama_la_rpc_interna(self):

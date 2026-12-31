@@ -194,6 +194,28 @@ RETURNS jsonb LANGUAGE sql AS $f$
     'lineas', jsonb_build_array(jsonb_build_object('item_id', gen_random_uuid(), 'rate', '21', 'net', p_base, 'iva', p_amount)));
 $f$;
 
+-- (11) Factura A autorizada y observada con 10234, nacida en p_amb. Nace
+-- pending_cae (única forma admitida) y después se autoriza. Con p_amb NULL se le
+-- borra el ambiente sin disparadores: así quedan los comprobantes viejos.
+CREATE FUNCTION pg_temp.observed_a(p_who text, p_amb text, p_number int) RETURNS void LANGUAGE plpgsql AS $f$
+DECLARE v_id uuid;
+BEGIN
+  INSERT INTO public.fiscal_documents (account_id, fiscal_profile_id, point_of_sale_id, comprobante_type,
+    punto_de_venta, number, total, status, ambiente)
+  VALUES (pg_temp.id(p_who || '.account'), pg_temp.id(p_who || '.profile'), pg_temp.id(p_who || '.pv'), 'factura_a',
+    1, p_number, 121, 'pending_cae', COALESCE(p_amb, 'homologacion'))
+  RETURNING id INTO v_id;
+  UPDATE public.fiscal_documents
+  SET status = 'authorized', cae = '70000000009999', arca_observado_at = clock_timestamp(),
+      arca_observaciones = '[{"code": 10234, "message": "pendiente"}]'::jsonb
+  WHERE id = v_id;
+  IF p_amb IS NULL THEN
+    SET LOCAL session_replication_role = replica;
+    UPDATE public.fiscal_documents SET ambiente = NULL WHERE id = v_id;
+    SET LOCAL session_replication_role = origin;
+  END IF;
+END $f$;
+
 CREATE FUNCTION pg_temp.direct(p_type text, p_client text, p_doc_tipo int, p_doc_nro text,
                                p_bd jsonb, p_total numeric DEFAULT 121, p_neto numeric DEFAULT 100,
                                p_iva numeric DEFAULT 21, p_alic int DEFAULT 5) RETURNS text
@@ -823,15 +845,22 @@ BEGIN
   v_o := pg_temp.sale('h', 'h.ri', pg_temp.line('h.p21', 121));
   PERFORM pg_temp.blocked('(11) una 10234 posterior vuelve a bloquear', 'h', v_o, ARRAY['invoice_a_habilitation_pending']);
 
-  -- Otro ambiente y otra cuenta no bloquean.
-  UPDATE public.fiscal_documents
-  SET emisor_snapshot = jsonb_set(emisor_snapshot, '{ambiente}', '"produccion"')
-  WHERE account_id = pg_temp.id('h.account') AND arca_observaciones IS NOT NULL;
+  -- Otro ambiente y otra cuenta no bloquean. (11.0c) El ambiente es la columna
+  -- del comprobante, inmutable: el comprobante observado NACE con el otro. Se
+  -- siembra después de una confirmación nueva, que descarta las 10234 de arriba.
+  UPDATE public.fiscal_profiles SET factura_a_confirmada_at = clock_timestamp() WHERE id = pg_temp.id('h.profile');
+  PERFORM pg_temp.observed_a('h', 'produccion', 900001);
   d := pg_temp.emit(v_o);
   PERFORM pg_temp.eq('(11) una 10234 de otro ambiente no bloquea', d.comprobante_type, 'factura_a');
-  UPDATE public.fiscal_documents
-  SET emisor_snapshot = jsonb_set(emisor_snapshot, '{ambiente}', '"homologacion"')
-  WHERE account_id = pg_temp.id('h.account') AND arca_observaciones IS NOT NULL;
+  -- Un comprobante sin ambiente registrado no cuenta para ninguno, diga lo que
+  -- diga el perfil (la siembra sin disparadores es la única forma de tener uno).
+  PERFORM pg_temp.observed_a('h', NULL, 900002);
+  PERFORM pg_temp.eq('(11) una 10234 sin ambiente no bloquea',
+    public._fiscal_invoice_a_block(pg_temp.id('h.profile')), NULL);
+  -- Control: la misma siembra en el ambiente del perfil sí bloquea.
+  PERFORM pg_temp.observed_a('h', 'homologacion', 900003);
+  PERFORM pg_temp.eq('(11) la misma 10234 del ambiente del perfil bloquea',
+    public._fiscal_invoice_a_block(pg_temp.id('h.profile')), 'invoice_a_habilitation_pending');
   PERFORM pg_temp.account('h2', 'responsable_inscripto', 'homologacion', '30777777774');
   UPDATE public.fiscal_profiles SET factura_a_modalidad = 'sin_leyenda' WHERE id = pg_temp.id('h2.profile');
   PERFORM pg_temp.client('h2.ri', 'h2', 'RI Dos', '30444444447', 'responsable_inscripto', 'RI Dos SA');

@@ -24,8 +24,7 @@ class FiscalDocumentRepository(BaseRepository):
             """
             SELECT
               fd.*,
-              fp.cuit,
-              fp.ambiente
+              fp.cuit
             FROM public.fiscal_documents fd
             JOIN public.fiscal_profiles fp ON fp.id = fd.fiscal_profile_id
             WHERE fd.status = 'pending_cae'
@@ -171,12 +170,13 @@ class FiscalDocumentRepository(BaseRepository):
         """Autorizados sin `fecha_comprobante` (anteriores a factura-fiscal-imprimible).
 
         Para el backfill de OQ-9 (`services/fiscal/fecha_backfill.py`), que corre
-        con una conexión de servicio y el OK del PO. Trae CUIT y ambiente del
-        perfil, igual que el relay, para consultar a ARCA.
+        con una conexión de servicio y el OK del PO. Trae el CUIT del perfil; el
+        ambiente es el del comprobante (`fd.*`), sin respaldo en el perfil, y
+        puede ser NULL en los comprobantes viejos.
         """
         return await self.fetch(
             """
-            SELECT fd.*, fp.cuit, fp.ambiente
+            SELECT fd.*, fp.cuit
             FROM public.fiscal_documents fd
             JOIN public.fiscal_profiles fp ON fp.id = fd.fiscal_profile_id
             WHERE fd.status = 'authorized'
@@ -329,8 +329,7 @@ class FiscalDocumentRepository(BaseRepository):
             """
             SELECT
               fd.*,
-              fp.cuit,
-              fp.ambiente
+              fp.cuit
             FROM public.fiscal_documents fd
             JOIN public.fiscal_profiles fp ON fp.id = fd.fiscal_profile_id
             WHERE fd.status = 'pending_cae'
