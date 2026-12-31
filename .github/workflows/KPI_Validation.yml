@@ -2218,7 +2218,7 @@ jobs:
             exit 1
           fi
           RIP_BODIES=$(psql -tA "$DSN" -c "$RIP_BODIES_SQL")
-          if [ "$RIP_BODIES" != "491319cdca250c0c88ef9caa0eaad9ff/6a793a4429f6ad4f9579d41a4b3d242e" ]; then
+          if [ "$RIP_BODIES" != "491319cdca250c0c88ef9caa0eaad9ff/16bb191c76ec1f4b740880a486752acb" ]; then
             echo "ERROR: después de reaplicar 20261103000001 los cuerpos no son los de la apertura: $RIP_BODIES"
             exit 1
           fi

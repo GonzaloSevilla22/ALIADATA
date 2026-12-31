@@ -6,14 +6,16 @@
 -- con ambiente 'produccion' deja de recibir P0401 ri_production_not_enabled.
 --
 -- QUÉ HACE (design D14): CREATE OR REPLACE desde el cuerpo vivo de las dos
--- funciones que tenían la condición, quitando SÓLO ese bloque IF (y, en el
--- plan, el comentario que lo precedía). Misma firma, mismos permisos, sin
--- cambios de datos. Idempotente. No toca el control de rol de la emisión, el
+-- funciones que tenían la condición, quitando ese bloque IF (y, en el plan, el
+-- comentario que lo precedía; en la emisión, se corrige la frase del comentario
+-- que decía que producción seguía cerrada). Actualiza los COMMENT de las dos y
+-- el de rpc_emit_sale_invoice (su cuerpo no se toca). Misma firma, mismos
+-- permisos, sin cambios de datos. Idempotente. No toca el control de rol de la emisión, el
 -- sello del ambiente (D19), los controles de la Factura A (D20) ni la Factura C.
 --
 -- CUERPOS (md5 de prosrc sin CR)            partida -> nuevo
 --   _fiscal_sale_invoice_plan  ea8cc580f72a005d7f595a181e073b42 -> 491319cdca250c0c88ef9caa0eaad9ff
---   rpc_emit_pending_cae       34dc10e07ee59ee6c3225876df28d7d9 -> 6a793a4429f6ad4f9579d41a4b3d242e
+--   rpc_emit_pending_cae       34dc10e07ee59ee6c3225876df28d7d9 -> 16bb191c76ec1f4b740880a486752acb
 --
 -- CONVIVENCIA: el backend y el frontend anteriores funcionan con las funciones
 -- nuevas. Los nuevos, con las viejas, muestran el texto de la base sin el código.
@@ -33,7 +35,7 @@ BEGIN
     ('public._fiscal_sale_invoice_plan(uuid, uuid)',
      'ea8cc580f72a005d7f595a181e073b42', '491319cdca250c0c88ef9caa0eaad9ff'),
     ('public.rpc_emit_pending_cae(text, numeric, uuid, uuid, integer, text, numeric, numeric, integer, jsonb, text)',
-     '34dc10e07ee59ee6c3225876df28d7d9', '6a793a4429f6ad4f9579d41a4b3d242e')
+     '34dc10e07ee59ee6c3225876df28d7d9', '16bb191c76ec1f4b740880a486752acb')
   ) AS t(sig, md5_partida, md5_nuevo)
   LOOP
     SELECT md5(replace(prosrc, chr(13), '')) INTO v_md5 FROM pg_proc WHERE oid = to_regprocedure(r.sig);
@@ -318,7 +320,7 @@ BEGIN
 
   -- factura-a-b-responsable-inscripto (D7, D14): este es el punto por el que
   -- pasan todos los caminos, así que valida por sí mismo y ANTES de reservar
-  -- número. Producción cerrada para el RI hasta la migración de apertura.
+  -- número. El Responsable Inscripto emite en el ambiente de su perfil (producción abierta: 20261103000001).
   v_is_ri := v_profile.iva_condition = 'responsable_inscripto';
 
   IF p_comprobante_type IS NULL OR p_comprobante_type NOT IN ('factura_a', 'factura_b', 'factura_c') THEN
@@ -505,6 +507,10 @@ $function$;
 COMMENT ON FUNCTION public.rpc_emit_pending_cae(text, numeric, uuid, uuid, integer, text, numeric, numeric, integer, jsonb, text) IS
   'Emite un comprobante fiscal en pending_cae para una VENTA. RPC de USUARIO: conserva EXECUTE para authenticated. fiscal-riesgos-residuales (R4): el client_id tiene que pertenecer a la cuenta (P0404) — sin ese filtro copiaba la identidad fiscal de un cliente ajeno, que desde OQ-3 viaja a ARCA como CondicionIVAReceptorId. punto-venta-seleccion (D3): sin point_of_sale_id y con varios PV activos usa el predeterminado de la cuenta (is_default); sin predeterminado, P0422 ambiguous_point_of_sale como antes. factura-a-b-responsable-inscripto (D7/D14): valida tipo, emisor, receptor y desglose antes de reservar número (P0422); el Responsable Inscripto emite en el ambiente de su perfil, también en produccion (apertura, 20261103000001). fiscal-config-rol-guard (D9): sólo emiten dueño, administrador, vendedor y cajero (CAN_INVOICE): P0401 sin rol de escritura, P0403 insufficient_role con un rol de carga que no emite.';
 
+-- rpc_emit_sale_invoice: sólo el texto descriptivo; decía que producción seguía cerrada.
+COMMENT ON FUNCTION public.rpc_emit_sale_invoice(uuid, uuid, jsonb) IS
+  'facturar-venta-afip (D1/D2/D3/D5/D6): emite un comprobante AFIP para una SalesOrder confirmada sin comprobante. Atómico: valida (P0404/P0400/P0409) + resuelve tipo (monotributista→factura_c; OQ-1: bloquea RI con P0401) + deriva receptor (CUIT→80, DNI→96, sin id→NULL/NULL) + llama rpc_emit_pending_cae + UPDATE sales_orders.fiscal_document_id en un commit. Apply manual: npx supabase db push (nunca MCP apply_migration). factura-a-b-responsable-inscripto: el RI ya no se bloquea en homologacion — emite A o B por _fiscal_sale_invoice_plan (P0422 invoice_data_incomplete, P0409 invoice_plan_changed); el Responsable Inscripto emite A o B en el ambiente de su perfil, también en produccion (apertura, 20261103000001).';
+
 -- ── 3. Permisos (los vivos) ──────────────────────────────────────────────────
 REVOKE ALL ON FUNCTION public._fiscal_sale_invoice_plan(uuid, uuid) FROM PUBLIC, anon, authenticated;
 GRANT EXECUTE ON FUNCTION public._fiscal_sale_invoice_plan(uuid, uuid) TO service_role;
@@ -520,7 +526,7 @@ BEGIN
     ('_fiscal_sale_invoice_plan', 'public._fiscal_sale_invoice_plan(uuid, uuid)',
      '491319cdca250c0c88ef9caa0eaad9ff', false, false),
     ('rpc_emit_pending_cae', 'public.rpc_emit_pending_cae(text, numeric, uuid, uuid, integer, text, numeric, numeric, integer, jsonb, text)',
-     '6a793a4429f6ad4f9579d41a4b3d242e', true, true)
+     '16bb191c76ec1f4b740880a486752acb', true, true)
   ) AS t(name, sig, md5_body, auth_x, definer)
   LOOP
     v_oid := to_regprocedure(r.sig);
@@ -529,6 +535,9 @@ BEGIN
     END IF;
     IF (SELECT md5(replace(prosrc, chr(13), '')) FROM pg_proc WHERE oid = v_oid) <> r.md5_body THEN
       RAISE EXCEPTION 'ri-produccion-abierta (introspección): el cuerpo de % no es el esperado', r.name;
+    END IF;
+    IF position('ri_production_not_enabled' in (SELECT prosrc FROM pg_proc WHERE oid = v_oid)) > 0 THEN
+      RAISE EXCEPTION 'ri-produccion-abierta (introspección): % todavía cierra producción', r.name;
     END IF;
     IF has_function_privilege('anon', v_oid, 'EXECUTE')
        OR has_function_privilege('authenticated', v_oid, 'EXECUTE') IS DISTINCT FROM r.auth_x

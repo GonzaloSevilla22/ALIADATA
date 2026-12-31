@@ -10,7 +10,7 @@ Rama: `opsx/factura-a-b-responsable-inscripto-apply-c2` (desde `origin/main` b2a
 | Función | md5 de `prosrc` sin CR, partida | nuevo |
 |---|---|---|
 | `_fiscal_sale_invoice_plan` | `ea8cc580f72a005d7f595a181e073b42` | `491319cdca250c0c88ef9caa0eaad9ff` |
-| `rpc_emit_pending_cae` | `34dc10e07ee59ee6c3225876df28d7d9` | `6a793a4429f6ad4f9579d41a4b3d242e` |
+| `rpc_emit_pending_cae` | `34dc10e07ee59ee6c3225876df28d7d9` | `16bb191c76ec1f4b740880a486752acb` |
 
 - Gates y tests que afirmaban el cierre: ahora exigen que un RI en `produccion` emita.
 - Frontend: retirado el manejo especial del mensaje; caso `cerrada` fuera del arnés y de su spec visual.
@@ -34,22 +34,25 @@ Rama: `opsx/factura-a-b-responsable-inscripto-apply-c2` (desde `origin/main` b2a
  
 ```
 
-`rpc_emit_pending_cae`:
+`rpc_emit_pending_cae` (el bloque quitado y la frase del comentario que quedaba falsa):
 
 ```diff
-@@ -59,9 +59,4 @@
+@@ -56,11 +56,6 @@
+   -- factura-a-b-responsable-inscripto (D7, D14): este es el punto por el que
+   -- pasan todos los caminos, así que valida por sí mismo y ANTES de reservar
+-  -- número. Producción cerrada para el RI hasta la migración de apertura.
++  -- número. El Responsable Inscripto emite en el ambiente de su perfil (producción abierta: 20261103000001).
    v_is_ri := v_profile.iva_condition = 'responsable_inscripto';
- 
+-
 -  IF v_is_ri AND v_profile.ambiente IS DISTINCT FROM 'homologacion' THEN
 -    RAISE EXCEPTION 'ri_production_not_enabled: la Factura A y B estará disponible pronto.'
 -      USING ERRCODE = 'P0401';
 -  END IF;
--
+ 
    IF p_comprobante_type IS NULL OR p_comprobante_type NOT IN ('factura_a', 'factura_b', 'factura_c') THEN
-     RAISE EXCEPTION 'invalid_comprobante_type: tipo de comprobante no soportado (%)', p_comprobante_type
 ```
 
-Queda dentro de `rpc_emit_pending_cae` una frase vieja en un comentario («Producción cerrada para el RI hasta la migración de apertura»): el encargo pedía quitar sólo el bloque. La puede limpiar la próxima reescritura. El `COMMENT` de `rpc_emit_sale_invoice`, que este PR no toca, también dice todavía que producción está cerrada.
+La migración también actualiza los `COMMENT` de las dos funciones y el de `rpc_emit_sale_invoice` (su cuerpo no se toca); el rollback restaura los tres. La introspección exige que ninguno de los dos cuerpos contenga ya `ri_production_not_enabled`.
 
 ## Orden de despliegue
 
