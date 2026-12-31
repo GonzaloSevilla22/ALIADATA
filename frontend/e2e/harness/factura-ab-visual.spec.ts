@@ -142,3 +142,73 @@ for (const size of SIZES) {
     })
   }
 }
+
+// ── receptor-cuit-padron-arca (Entrega A) — freno por CUIT observado ──────────
+
+const ASK_OWNER = "Si el CUIT es correcto, pedile al dueño o a un administrador que lo confirme."
+
+/** Abre «Facturar» con el teclado y devuelve el diálogo. */
+async function emitByKeyboard(page: Page) {
+  const button = page.getByRole("button", { name: /Emitir comprobante AFIP/ })
+  await expect(button).toBeEnabled()
+  await button.focus()
+  await page.keyboard.press("Enter")
+  return page.getByRole("dialog")
+}
+
+for (const size of SIZES) {
+  for (const theme of THEMES) {
+    test.describe(`freno por CUIT ${size.width} ${theme}`, () => {
+      test.use({ viewport: size })
+
+      for (const [caso, name] of [["observado", "freno-vista-previa"], ["c-observado", "freno-factura-c"]]) {
+        test(`${name}: dueño`, async ({ page }) => {
+          await open(page, `${caso}&rol=owner`, theme)
+          const dialog = await emitByKeyboard(page)
+          const title = dialog.getByRole("heading", { level: 2 })
+          await expect(title).toBeFocused()
+          await expect(dialog.getByRole("button", { name: "Corregir el CUIT del cliente" })).toBeVisible()
+          await noHorizontalOverflow(page)
+          await shot(page, name, size.width, theme)
+
+          await dialog.getByRole("button", { name: "El CUIT es correcto" }).focus()
+          await page.keyboard.press("Enter")
+          const confirm = dialog.getByRole("button", { name: "Confirmar que es correcto" })
+          await expect(dialog.getByText("vas a tener que anular también la próxima factura")).toBeVisible()
+          await confirm.scrollIntoViewIfNeeded()
+          await noHorizontalOverflow(page)
+          await shot(page, `${name}-confirmar`, size.width, theme)
+
+          await confirm.focus()
+          await page.keyboard.press("Enter")
+          if (caso === "observado") {
+            await expect(dialog.getByRole("button", { name: "Emitir Factura A" })).toBeEnabled()
+          } else {
+            await expect(page.getByRole("dialog")).toHaveCount(0)
+          }
+        })
+
+        test(`${name}: vendedor`, async ({ page }) => {
+          await open(page, `${caso}&rol=seller`, theme)
+          const dialog = await emitByKeyboard(page)
+          await expect(dialog.getByText(ASK_OWNER)).toBeVisible()
+          await expect(dialog.getByRole("button", { name: "El CUIT es correcto" })).toHaveCount(0)
+          await noHorizontalOverflow(page)
+          await shot(page, `${name}-vendedor`, size.width, theme)
+          await page.keyboard.press("Escape")
+          await expect(page.getByRole("dialog")).toHaveCount(0)
+        })
+      }
+
+      test("freno-factura-c: corregir el CUIT del cliente", async ({ page }) => {
+        await open(page, "c-observado&rol=owner", theme)
+        const dialog = await emitByKeyboard(page)
+        await dialog.getByRole("button", { name: "Corregir el CUIT del cliente" }).click()
+        await page.getByRole("heading", { name: "Datos del cliente" }).waitFor()
+        await expect(page.getByLabel("Nombre")).toHaveValue("Distribuidora Inventada")
+        await noHorizontalOverflow(page)
+        await shot(page, "freno-factura-c-corregir", size.width, theme)
+      })
+    })
+  }
+}

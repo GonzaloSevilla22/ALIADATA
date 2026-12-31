@@ -17,6 +17,7 @@ import { useQuery, useMutation, useQueryClient } from "@tanstack/react-query"
 import { pythonClient } from "@/lib/api/python-client"
 import { PythonApiError } from "@/lib/api/python-api-error"
 import { queryKeys } from "@/lib/query-keys"
+import { RECEPTOR_BLOCK_MESSAGES } from "@/lib/fiscal-receptor-block"
 import { invalidateAfterSale } from "@/lib/query-invalidation"
 import type { PaymentMethodKind } from "@/lib/types"
 import type { FiscalReadModelRow } from "@/lib/fiscal-comprobante"
@@ -138,6 +139,8 @@ export interface QuickSaleInput {
 
 /** factura-a-b-responsable-inscripto: rechazos propios de la Factura A y B. */
 const INVOICE_AB_MESSAGES: Record<string, string> = {
+  // receptor-cuit-padron-arca: el freno por CUIT (también en la Factura C).
+  ...RECEPTOR_BLOCK_MESSAGES,
   invoice_plan_changed:
     "La venta cambió desde que la revisaste. Mirá la vista previa y confirmá de nuevo.",
   invoice_data_incomplete: "Faltan datos para emitir la factura.",
