@@ -20,7 +20,7 @@ Medido el 2026-12-31 (`evidence/medicion-prod-2026-12-31.md`, sólo conteos):
 | Con reintentos | **0** | 1 (dos reintentos, por este rechazo) |
 | Del alta a la marca previa al envío | ~33 s en promedio | 314 s el rechazado, ~50 s los otros |
 
-**No es un incidente.** El rechazo ocurre antes de enviar el comprobante: demora la autorización, no puede duplicar una factura. En producción todavía no pasó. Va a pasar cuando dos cuentas facturen con segundos de diferencia, porque el ticket es uno solo para todas.
+**No es un incidente.** El rechazo ocurre antes de enviar el comprobante: demora la autorización, no puede duplicar una factura. En producción todavía no pasó, ni siquiera en los dos comprobantes creados a menos de 2 minutos del anterior. Puede pasar cuando dos cuentas facturen casi a la vez, porque el ticket es uno solo para todas y el manual admite el rechazo; no sabemos con qué frecuencia.
 
 Las dos tablas de tickets están además mal cerradas: `anon` y `authenticated` conservan privilegios de tabla y sólo las frena la RLS. **Exposición medida: cero**, porque nunca tuvieron una fila. Hay que cerrarlas antes de guardar el primer ticket.
 
