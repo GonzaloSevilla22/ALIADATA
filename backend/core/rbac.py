@@ -63,6 +63,13 @@ CAN_ACCOUNT: frozenset[str] = frozenset({"owner", "admin", "accountant"})
 # (el pivot de roles), no el claim del token — ante un claim desactualizado el error queda del lado seguro.
 CAN_CORRECT_MONEY: frozenset[str] = frozenset({"owner", "admin"})
 
+# receptor-cuit-padron-arca (D3): declarar correcto un CUIT que ARCA observó como inexistente, para
+# volver a facturarle. Sólo dueño y administrador: quien tiene apuro por emitir no debería ser quien
+# declara correcto el dato. ESPEJA el `_account_assert_capability` de `rpc_confirm_receptor_cuit` y
+# `CAN_CONFIRM_RECEPTOR` de `frontend/lib/rbac-capabilities.ts`. Mismo contenido que CAN_CONFIGURE,
+# así que `is_sensitive_capability` la resuelve contra la base.
+CAN_CONFIRM_RECEPTOR: frozenset[str] = frozenset({"owner", "admin"})
+
 # multiusuario-operativo tanda B (D9, OQ-3 b / OQ-4 b): las ventas y las compras se autorizan por
 # CAPACIDAD DE ROL de la cuenta activa —nunca por quién cargó el producto o el documento—.
 #   · `CAN_SELL` (arriba) y `CAN_PURCHASE` (arriba) habilitan el alta, la edición y el borrado

@@ -22,6 +22,9 @@ from backend.schemas.sales_orders import ConfirmIn, ExpectedInvoicePlanIn, Quick
 from backend.services.fiscal.invoice_blockers import service_blockers
 from backend.services.fiscal.invoice_type_resolver import resolve_invoice_type  # noqa: F401 — importado para trazabilidad y tests
 
+# Códigos de `_fiscal_receptor_block`: el receptor está frenado por su CUIT.
+RECEPTOR_BLOCK_CODES = frozenset({"client_cuit_observed", "client_cuit_not_in_padron"})
+
 
 async def list_orders(
     repo: SalesOrderRepository,
@@ -222,6 +225,10 @@ def _map_emit_error(exc: asyncpg.PostgresError) -> None:
     """Los rechazos propios de la emisión con su `code` estable; el resto, el
     mapeo común."""
     code = pg_stable_code(exc)
+    # receptor-cuit-padron-arca (D2/D14): el freno por CUIT llega también acá en
+    # la Factura C (sin vista previa). El `code` estable abre el diálogo.
+    if code in RECEPTOR_BLOCK_CODES:
+        raise ProblemHTTPException(status_code=409, detail=f"Conflicto: {exc}", code=code)
     if code == "invoice_data_incomplete" and getattr(exc, "detail", None):
         raise _incomplete_data(json.loads(exc.detail))
     if code == "invoice_plan_changed":
