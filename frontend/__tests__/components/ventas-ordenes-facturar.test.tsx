@@ -15,9 +15,9 @@ import userEvent from "@testing-library/user-event"
 import { QueryClient, QueryClientProvider } from "@tanstack/react-query"
 import React from "react"
 
-const { postMock } = vi.hoisted(() => ({ postMock: vi.fn() }))
+const { postMock, orgRole } = vi.hoisted(() => ({ postMock: vi.fn(), orgRole: { roles: ["owner"] as string[] } }))
 // fiscal-config-rol-guard: «Facturar» depende del rol de la cuenta (`useCanInvoice`).
-vi.mock("@/hooks/useOrgRole", () => ({ useOrgRole: () => ({ roles: ["owner"], rolesResolved: true }) }))
+vi.mock("@/hooks/useOrgRole", () => ({ useOrgRole: () => ({ roles: orgRole.roles, rolesResolved: true }) }))
 vi.mock("@/lib/api/python-client", () => ({ pythonClient: { get: vi.fn(), post: postMock } }))
 vi.mock("sonner", () => ({ toast: { success: vi.fn(), error: vi.fn(), info: vi.fn() } }))
 vi.mock("@/components/fiscal/FiscalDocumentBadge", () => ({ FiscalDocumentBadge: () => <span>badge</span> }))
@@ -57,6 +57,7 @@ import SalesOrdersPage from "@/app/(dashboard)/ventas/ordenes/page"
 beforeEach(() => {
   postMock.mockReset()
   sessionStorage.clear()
+  orgRole.roles = ["owner"]
 })
 
 describe("/ventas/ordenes — facturar una venta del POS con dos PV activos", () => {
@@ -85,4 +86,20 @@ describe("/ventas/ordenes — facturar una venta del POS con dos PV activos", ()
     const payload = postMock.mock.calls[0][1] as { point_of_sale_id: string | null }
     expect(payload.point_of_sale_id).not.toBeNull()
   })
+})
+
+describe("/ventas/ordenes — el subtítulo no invita a facturar a quien no emite (fiscal-config-rol-guard)", () => {
+  it.each([["seller", "Ventas confirmadas — facturá con un clic"], ["stock", "Ventas confirmadas"]] as const)(
+    "%s lee «%s»",
+    (role, subtitle) => {
+      orgRole.roles = [role]
+      render(
+        <QueryClientProvider client={new QueryClient()}>
+          <SalesOrdersPage />
+        </QueryClientProvider>,
+      )
+
+      expect(screen.getByText(subtitle)).toBeInTheDocument()
+    },
+  )
 })
