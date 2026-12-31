@@ -48,7 +48,9 @@ ISSUER_CUITS = {
     "exento": "20123456786", "consumidor_final": "20055361682",
 }
 CLIENT_CUIT = "30712345671"
-WRITER_ROLES = ("owner", "admin", "seller", "cashier", "stock", "purchases", "accountant")
+# fiscal-config-rol-guard: quién factura (`CAN_INVOICE`) y qué roles de carga quedan afuera.
+INVOICING_ROLES = ("owner", "admin", "seller", "cashier")
+NON_INVOICING_ROLES = ("stock", "purchases", "accountant", "viewer")
 
 
 class Issuer:
@@ -328,8 +330,8 @@ async def test_another_account_cannot_preview_or_emit():
         assert (await issuer.marks(), await other.marks()) == before
 
 
-@pytest.mark.parametrize("role", WRITER_ROLES)
-async def test_every_writer_role_can_preview_and_emit(role):
+@pytest.mark.parametrize("role", INVOICING_ROLES)
+async def test_every_invoicing_role_can_preview_and_emit(role):
     async with _issuers("responsable_inscripto") as (issuer,):
         order = await issuer.sale(None, (await issuer.product("21"), "100"))
         headers = _headers(await issuer.member(role), issuer.account_id)
@@ -343,10 +345,11 @@ async def test_every_writer_role_can_preview_and_emit(role):
         assert emitted.json()["comprobante_type"] == "factura_b"
 
 
-async def test_viewer_cannot_preview_or_emit():
+@pytest.mark.parametrize("role", NON_INVOICING_ROLES)
+async def test_a_role_that_does_not_invoice_cannot_preview_or_emit(role):
     async with _issuers("responsable_inscripto") as (issuer,):
         order = await issuer.sale(None, (await issuer.product("21"), "100"))
-        headers = _headers(await issuer.member("viewer"), issuer.account_id)
+        headers = _headers(await issuer.member(role), issuer.account_id)
         before = await issuer.marks()
 
         async with _app() as http:
