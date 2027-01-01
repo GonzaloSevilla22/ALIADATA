@@ -39,7 +39,7 @@
 
 ## 4. Entrega A — cierre y homologación
 
-- [ ] 4.1 Suites completas, gates y PR. Revisar el diff de las tres funciones contra el cuerpo de partida
+- [x] 4.1 Suites completas, gates y PR. Revisar el diff de las tres funciones contra el cuerpo de partida — PR #739
 - [ ] 4.2 Después del merge: md5 vivos, permisos, una sola definición por función y CHECK, con `SELECT` de sólo lectura. Backend desplegado y `/health` en 200
 - [x] 4.3 Mover la sonda a `scripts/fiscal/`, corregir su raíz de repo, sumar las tres descripciones y el md5 nuevo. Autoprueba en rojo y en verde. Actualizar las referencias a su ruta
 - [ ] 4.4 Correr la sonda contra homologación: 0 diferencias. Guardar la salida
