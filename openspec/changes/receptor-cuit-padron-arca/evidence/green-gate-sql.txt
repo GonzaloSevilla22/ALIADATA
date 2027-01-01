@@ -1,0 +1,10 @@
+# GREEN: gate con 20261104000001 aplicada (scripts/ci/run_gate_strict.py + ON_ERROR_STOP).
+psql:supabase/tests/test_receptor_cuit_freno.sql:271: NOTICE:  PASS (setup): dos emisores RI, dos monotributistas, un miembro por rol y sus clientes.
+psql:supabase/tests/test_receptor_cuit_freno.sql:305: NOTICE:  PASS (0): tabla con RLS de sólo lectura, funciones con sus permisos y una sola definición.
+psql:supabase/tests/test_receptor_cuit_freno.sql:327: NOTICE:  PASS (1a): Factura A y B frenadas en la vista previa, en «Facturar» y por la llamada directa.
+psql:supabase/tests/test_receptor_cuit_freno.sql:354: NOTICE:  PASS (1b): Factura C frenada en «Facturar» y directa; la venta sin comprobante pasa y el POS no manda CUIT.
+psql:supabase/tests/test_receptor_cuit_freno.sql:381: NOTICE:  PASS (2a): guiones, otra ficha, otra cuenta, otro ambiente, DocTipo 96/99 y CUIT corregido.
+psql:supabase/tests/test_receptor_cuit_freno.sql:404: NOTICE:  PASS (2b): otra observación y sin CAE no frenan; el congelado con CAE sí.
+psql:supabase/tests/test_receptor_cuit_freno.sql:471: NOTICE:  PASS (3): confirman dueño y administrador; el resto no; sin freno P0409; otra 10238 vuelve a frenar; queda rastro.
+psql:supabase/tests/test_receptor_cuit_freno.sql:486: NOTICE:  PASS (4): Factura C sin observación, idéntica campo por campo.
+psql:supabase/tests/test_receptor_cuit_freno.sql:518: NOTICE:  PASS (5): nadie de la aplicación escribe la tabla; cada cuenta lee lo suyo.
