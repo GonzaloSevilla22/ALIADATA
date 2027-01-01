@@ -110,4 +110,4 @@ Governance CRÍTICO. Nada de esto empieza sin la aprobación del PO (0.1). Cada 
 - [x] 12.1 `CLAUDE.md`: regla dura «`is_account_writer` separa escritura de lectura; nunca es el guard de una acción reservada a dueño y administrador», y `python scripts/ci/check_docs_sync.py --fix`
 - [x] 12.2 `CHANGES.md`: estado final y los candidatos `config-catalogos-rol-en-la-base`, el guard de rol del POS y la titularidad del CUIT
 - [x] 12.3 Humo real del PO registrado en `docs/pendientes-manuales-po.md`
-- [ ] 12.4 `openspec validate --specs --strict` y `/opsx:archive`
+- [x] 12.4 `openspec validate --specs --strict` y `/opsx:archive`

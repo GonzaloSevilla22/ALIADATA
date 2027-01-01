@@ -5037,7 +5037,7 @@ Los puntos de venta no pasaron a función propia (design D11).
 - `useUpsertFiscalProfile` relanza el error traducido desde `onError` y la traducción no llega a la pantalla.
 - El formulario fiscal valida el formato del CUIT pero no el dígito verificador; el rechazo llega del servidor.
 
-**Sigue.** Humo del PO (§16 de `docs/pendientes-manuales-po.md`) y archive.
+**Archivada el 2027-01-01** en `openspec/changes/archive/2027-01-01-fiscal-config-rol-guard/`. Specs sincronizadas: `fiscal-profile` (7 requirements modificados, 6 nuevos) y `afip-fiscal-document` (2 nuevos); `openspec validate --specs --strict` 121/121. Queda el humo del PO con un segundo usuario (§16 de `docs/pendientes-manuales-po.md`).
 
 ---
 
