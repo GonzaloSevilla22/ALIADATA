@@ -16,7 +16,7 @@ importes que aparecen acá son inventados.
 
 | Qué | Dónde está |
 |---|---|
-| Sonda de sólo lectura (usa el acceso del adaptador del relay) | `sonda-arca-homologacion.py` |
+| Sonda de sólo lectura (usa el acceso del adaptador del relay) | `scripts/fiscal/sonda-arca-homologacion.py` (movida por `receptor-condiciones-iva-restantes`) |
 | Autoprueba sin red, en rojo y en verde | `sonda-arca-autoprueba-rojo.log`, `sonda-arca-autoprueba.log` |
 | Corrida contra homologación, 2026-12-31 21:05:39 UTC | `sonda-arca-homologacion-salida.log` |
 | Control por mutación del test del QR de la B con DNI | `qr-b-dni-mutacion-rojo.log` |

@@ -28,6 +28,7 @@ from backend.repositories.fiscal_profile_repository import FiscalProfileReposito
 from backend.services.fiscal import wsfe_adapter as wsfe_module
 from backend.services.fiscal.cae_relay_processor import CAERelayProcessor
 from backend.services.fiscal.invoice_type_resolver import resolve_invoice_type
+from backend.services.fiscal.receptor_condition import RECEPTOR_CONDITIONS as CATALOG
 from backend.services.fiscal.wsfe_adapter import WSFEAdapter
 from backend.services.receipts import _format_amount
 from backend.tests.conftest import TEST_SECRET, make_token
@@ -42,7 +43,7 @@ from backend.tests.integration_db import (
 pytestmark = pytest.mark.integration
 
 ISSUER_CONDITIONS = ("responsable_inscripto", "monotributista", "exento", "consumidor_final")
-RECEPTOR_CONDITIONS = ("responsable_inscripto", "monotributista", "consumidor_final", "exento", None)
+RECEPTOR_CONDITIONS = (*CATALOG, None)
 # CUITs sintéticos (allow-list de test_fixtures_sin_cuit_real.py).
 ISSUER_CUITS = {
     "responsable_inscripto": "30000000007", "monotributista": "20111111112",

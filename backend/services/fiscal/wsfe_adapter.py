@@ -40,6 +40,7 @@ from typing import TYPE_CHECKING
 
 from backend.core.timezone import today_in_argentina
 from backend.services.fiscal.comprobante import COMPROBANTE_AFIP_CODE, resolve_receptor_doc
+from backend.services.fiscal.receptor_condition import RECEPTOR_CONDITIONS
 from backend.services.fiscal.fiscal_document_port import (
     ArcaObservacion,
     CAERequest,
@@ -488,14 +489,10 @@ _COMPROBANTE_AFIP_CODE = COMPROBANTE_AFIP_CODE
 
 # Mapping receptor_iva_condition -> CondicionIVAReceptorId (RG 5616/2024).
 # consumidor_final=5 confirmado por E2E homologacion (CAE 86250464989491).
-# Resto de la tabla confirmado por el PO (sign-off 2026-06-23, Gate 0).
 # AUSENCIA del campo provoca Code 10246 en ARCA -> el adapter falla explicitamente.
+# receptor-condiciones-iva-restantes: sale del catálogo único.
 _CONDICION_IVA_RECEPTOR_ID: dict[str, int] = {
-    "responsable_inscripto": 1,
-    "exento": 4,
-    "consumidor_final": 5,
-    "monotributista": 6,
-
+    code: condition.afip_id for code, condition in RECEPTOR_CONDITIONS.items()
 }
 
 # Tipos de comprobante que discriminan IVA (tipo A y B).

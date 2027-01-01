@@ -238,7 +238,7 @@ Si algo de esto falla, avisame con la pantalla y el rol del usuario.
 
 ARCA admite once condiciones de IVA para un cliente y la app ofrece cuatro. La propuesta suma tres: **Monotributista social**, **Monotributo trabajador independiente promovido** e **IVA no alcanzado**. No cambia ningún cliente cargado ni ninguna factura emitida, y tus Facturas C a los clientes de hoy salen igual. Detalle: `openspec/changes/receptor-condiciones-iva-restantes/proposal.md`. No se escribe código hasta tu respuesta.
 
-- [ ] Aprobar la propuesta y responder. Con un «dale» quedan todas por la recomendada:
+- [x] Aprobar la propuesta y responder. **Aprobada el 2026-12-31 con las seis por la recomendada** («sí lo apruebo, dale con las recomendadas»):
   1. **Qué condiciones se suman.** Recomendada: esas tres. Quedan afuera los clientes del exterior, los no categorizados y los de Tierra del Fuego, porque tienen reglas que la app no cumple.
   2. **Si la Factura A a los dos tipos nuevos de monotributista lleva la leyenda del crédito fiscal.** Recomendada: sí, la misma de hoy.
   3. **Cómo se informa su CUIT en la Factura C.** Recomendada: como CUIT.

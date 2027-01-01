@@ -119,3 +119,16 @@ Va **después** de las reescrituras en curso de las mismas funciones. Parte del 
 | OQ-4 | ¿Los proveedores aceptan las mismas condiciones? | **Sí.** Comparten el dato y el selector. Separarlos obliga a mantener dos listas |
 | OQ-5 | ¿Qué prueba alcanza para habilitar las opciones? | **La sonda de catálogos en cero diferencias y una factura de homologación por condición nueva.** Un CUIT real de cada categoría suma, pero no se exige |
 | OQ-6 | ¿Va antes o después de abrir la Factura A en producción? | **Después.** No la condiciona y evita cruzar otra reescritura de la misma función |
+
+## Resolución del PO
+
+2026-12-31: «sí lo apruebo, dale con las recomendadas». Las seis preguntas quedan por la opción recomendada:
+
+- **OQ-1** (b): se suman 13 Monotributista Social, 16 Monotributo Trabajador Independiente Promovido y 15 IVA No Alcanzado.
+- **OQ-2**: sí, la Factura A a 13 y 16 lleva la misma leyenda del monotributista. El contador lo confirma antes de la Entrega B.
+- **OQ-3** (a): en la Factura C, un cliente con condición nueva va con su CUIT como CUIT (DocTipo 80).
+- **OQ-4**: sí, los proveedores aceptan las mismas condiciones.
+- **OQ-5**: alcanza con la sonda de catálogos en cero diferencias y una factura de homologación por condición nueva.
+- **OQ-6**: después de abrir la Factura A en producción (ya está abierta).
+
+Design y specs ya decían lo recomendado: no cambiaron.

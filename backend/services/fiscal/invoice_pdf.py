@@ -73,6 +73,7 @@ from backend.services.fiscal.comprobante import (
     format_cuit,
     resolve_receptor_doc,
 )
+from backend.services.fiscal.receptor_condition import UnknownReceptorCondition, receptor_condition
 from backend.services.receipts import _format_amount, _format_unit_price, _latin1
 
 logger = logging.getLogger(__name__)
@@ -110,13 +111,6 @@ UNIDENTIFIED_B_RECEPTOR = "A CONSUMIDOR FINAL"
 _OBS_RECEPTOR_MONOTRIBUTO = 10217
 
 _COPY_LABELS = {"original": "ORIGINAL", "duplicado": "DUPLICADO"}
-
-_RECEPTOR_IVA_LABEL = {
-    "responsable_inscripto": "IVA Responsable Inscripto",
-    "monotributista": "Responsable Monotributo",
-    "exento": "IVA Sujeto Exento",
-    "consumidor_final": "Consumidor Final",
-}
 
 _ISSUER_FIELDS = (
     "cuit",
@@ -207,7 +201,7 @@ class InvoiceView:
     filename: str
     # Factura A: renglones (rótulo, importe) antes del total (neto gravado e IVA por alícuota).
     total_rows: tuple[tuple[str, str], ...] = ()
-    # Factura A a un monotributista: la leyenda sobre el crédito fiscal.
+    # Factura A a un monotributista (las tres variantes): la leyenda sobre el crédito fiscal.
     legend: str | None = None
     # Factura B: el bloque de Transparencia Fiscal, (rótulo, importe).
     transparency: tuple[tuple[str, str], ...] | None = None
@@ -321,8 +315,7 @@ def _receptor_lines(doc: Mapping, doc_tipo: int, doc_nro: int) -> tuple[str, ...
     legal_name = doc.get("receptor_legal_name")
     if not _blank(legal_name):
         lines.append(str(legal_name).strip())
-    condition = _RECEPTOR_IVA_LABEL.get(doc.get("receptor_iva_condition") or "consumidor_final",
-                                        "Consumidor Final")
+    condition = receptor_condition(doc.get("receptor_iva_condition")).label
     lines.append(f"Condición frente al IVA: {condition}")
     return tuple(lines)
 
@@ -433,8 +426,7 @@ def _ri_receptor_lines(doc: Mapping, letter: str, doc_tipo: int, doc_nro: int) -
     identification = f"CUIT: {format_cuit(doc_nro)}" if doc_tipo == DOC_TIPO_CUIT else (
         f"DNI: {_format_thousands(str(doc_nro))}"
     )
-    condition = _RECEPTOR_IVA_LABEL.get(doc.get("receptor_iva_condition") or "consumidor_final",
-                                        "Consumidor Final")
+    condition = receptor_condition(doc.get("receptor_iva_condition")).label
     lines = [legal_name, f"Domicilio: {address}" if address else "", identification,
              f"Condición frente al IVA: {condition}"]
     return tuple(line for line in lines if line)
@@ -503,6 +495,16 @@ def build_invoice_view(
             "no se imprime una factura cuyo detalle no coincide con ARCA.",
         )
 
+    # Una condición guardada que no está en el catálogo no se imprime como otra.
+    try:
+        receptor = receptor_condition(doc.get("receptor_iva_condition"))
+    except UnknownReceptorCondition as exc:
+        raise InvoiceNotPrintable(
+            "invoice_receptor_condition_unknown",
+            "No se puede imprimir: el comprobante tiene guardada una condición frente al IVA "
+            "del cliente que la app no conoce.",
+        ) from exc
+
     letter = COMPROBANTE_LETTER[comprobante_type]
     discriminated = _discriminated(doc, lines, total) if letter == "A" else None
     transparency = None
@@ -513,7 +515,7 @@ def build_invoice_view(
             (TRANSPARENCY_OTHER_LABEL, _format_amount(Decimal("0"), "ARS")),
         )
     legend = None
-    if letter == "A" and (doc.get("receptor_iva_condition") == "monotributista"
+    if letter == "A" and (receptor.credit_legend
                           or _OBS_RECEPTOR_MONOTRIBUTO in _observed_codes(doc)):
         legend = MONOTRIBUTO_CREDIT_LEGEND
     tipo_cmp = COMPROBANTE_AFIP_CODE[comprobante_type]

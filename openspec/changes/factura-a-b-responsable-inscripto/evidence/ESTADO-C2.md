@@ -72,7 +72,7 @@ La migración también actualiza los `COMMENT` de las dos funciones y el de `rpc
 
 ## Quedó viejo
 
-`sonda-arca-homologacion.py` tiene fijado el md5 de partida del plan (`PROD_PLAN_MD5`): es evidencia fechada, no se toca.
+`sonda-arca-homologacion.py` tiene fijado el md5 de partida del plan (`PROD_PLAN_MD5`): es evidencia fechada, no se toca. Desde `receptor-condiciones-iva-restantes` vive en `scripts/fiscal/` y su md5 se actualiza con la migración que redefine el plan.
 
 ## Falta
 
