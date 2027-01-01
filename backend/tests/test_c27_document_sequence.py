@@ -112,13 +112,14 @@ class TestEmitPendingCAEEndpoint:
 
         pool, conn = mock_pool
 
-        class FakePostgresError(_asyncpg.PostgresError):
-            sqlstate = "P0422"
-
-            def __str__(self):
-                return "ambiguous_point_of_sale: la cuenta tiene 2 puntos de venta activos"
-
-        conn.fetchrow = AsyncMock(side_effect=FakePostgresError())
+        # Instancia con el atributo, nunca una subclase con `sqlstate` en el cuerpo: asyncpg
+        # registra esas subclases en un mapa global por código y todo P0422 real del mismo
+        # proceso saldría con esa clase (candado: test_pg_error_sin_registro_global.py).
+        error = _asyncpg.PostgresError(
+            "ambiguous_point_of_sale: la cuenta tiene 2 puntos de venta activos"
+        )
+        error.sqlstate = "P0422"
+        conn.fetchrow = AsyncMock(side_effect=error)
         owner_token = tenant_token(["owner"])
         with patch("backend.core.database.pool", pool):
             resp = await async_client.post(
