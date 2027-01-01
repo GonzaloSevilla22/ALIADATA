@@ -93,9 +93,9 @@ Governance CRÍTICO. Nada de esto empieza sin la aprobación del PO (0.1). Cada 
 ## 10. Entrega C3: retiro de la escritura directa
 
 - [ ] 10.1 Precondición: C2 desplegada y verificada. Anotar el deploy y la prueba en la descripción del PR
-- [ ] 10.2 (RED) Gate: `INSERT` y `UPDATE` directos sobre `fiscal_profiles` como `authenticated` se rechazan por falta de privilegio, también para el dueño; la función sigue guardando; la tabla no tiene policies de escritura
-- [ ] 10.3 Migración: `REVOKE INSERT, UPDATE` a `authenticated` y `DROP POLICY` de `fiscal_profiles_writer_insert` y `fiscal_profiles_writer_update`
-- [ ] 10.4 `test_is_account_writer_pivot.sql`: el conteo baja dos policies y una tabla, con la explicación en su cabecera
+- [x] 10.2 (RED) Gate: `INSERT` y `UPDATE` directos sobre `fiscal_profiles` como `authenticated` se rechazan por falta de privilegio, también para el dueño; la función sigue guardando; la tabla no tiene policies de escritura
+- [x] 10.3 Migración: `REVOKE INSERT, UPDATE` a `authenticated` y `DROP POLICY` de `fiscal_profiles_writer_insert` y `fiscal_profiles_writer_update`
+- [x] 10.4 `test_is_account_writer_pivot.sql`: el conteo baja dos policies y una tabla, con la explicación en su cabecera
 - [ ] 10.5 PR sólo de migración, CI en verde, merge. Verificar en producción privilegios y policies, y guardar un perfil desde la pantalla
 
 ## 11. Entrega C4: guardado parcial en la pantalla
