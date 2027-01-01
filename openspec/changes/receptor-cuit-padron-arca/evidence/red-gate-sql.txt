@@ -1,0 +1,11 @@
+# RED del gate test_receptor_cuit_freno.sql contra la base local con main (351 migraciones) y sin 20261104000001.
+# psql sin ON_ERROR_STOP: cada bloque en su SAVEPOINT. El bloque (4) pasa en rojo a propósito: de él salió la referencia de la Factura C.
+NOTICE:  PASS (setup): dos emisores RI, dos monotributistas, un miembro por rol y sus clientes.
+ERROR:  GATE RECEPTOR-CUIT (0) tabla: esperaba [fiscal_receptor_checks], obtuve [<null>]
+ERROR:  GATE RECEPTOR-CUIT (1) Factura A vista previa: esperaba [client_cuit_observed], obtuve []
+ERROR:  GATE RECEPTOR-CUIT (1) Factura C por «Facturar» sqlstate (sin error): esperaba [P0422], obtuve [<null>]
+ERROR:  GATE RECEPTOR-CUIT (2) otra ficha con el mismo CUIT sqlstate (sin error): esperaba [P0422], obtuve [<null>]
+ERROR:  GATE RECEPTOR-CUIT (2) congelado con CAE sqlstate (sin error): esperaba [P0422], obtuve [<null>]
+ERROR:  GATE RECEPTOR-CUIT (3) sin freno activo: esperaba [P0409], obtuve [42883]
+NOTICE:  PASS (4): Factura C sin observación, idéntica campo por campo.
+ERROR:  GATE RECEPTOR-CUIT (5) setup: confirmado: esperaba [<null>], obtuve [42883]
