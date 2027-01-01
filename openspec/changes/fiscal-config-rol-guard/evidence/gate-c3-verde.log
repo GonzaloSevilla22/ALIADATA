@@ -1,0 +1,7 @@
+NOTICE:  fiscal-profiles-solo-rpc (introspección): OK
+NOTICE:  PASS (setup): cuenta con un miembro por rol y perfil en producción, cuenta sin perfil y usuario con dos cuentas.
+NOTICE:  PASS (0): la aplicación sólo lee fiscal_profiles; sin policies de escritura ni privilegios por columna.
+NOTICE:  PASS (1): INSERT, UPDATE, upsert y DELETE directos fallan por privilegio para los ocho roles, también el dueño.
+NOTICE:  PASS (2): la función guarda para dueño y administrador (alta y cambio, con rastro) y rechaza a los demás.
+NOTICE:  PASS (3): la lectura no cambió: cada miembro ve el perfil de su cuenta y ninguno ajeno.
+NOTICE:  PASS (4): una sesión privilegiada y service_role siguen escribiendo la tabla.

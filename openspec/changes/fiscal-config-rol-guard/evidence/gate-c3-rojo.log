@@ -1,0 +1,6 @@
+NOTICE:  PASS (setup): cuenta con un miembro por rol y perfil en producción, cuenta sin perfil y usuario con dos cuentas.
+ERROR:  GATE FISCAL-SOLO-RPC (0) authenticated: SELECT/INSERT/UPDATE/DELETE/TRUNCATE: esperaba [t/f/f/f/f], obtuve [t/t/t/f/f]
+ERROR:  GATE FISCAL-SOLO-RPC (1) UPDATE directo de owner sqlstate (no falló, filas=1): esperaba [42501], obtuve [<null>]
+NOTICE:  PASS (2): la función guarda para dueño y administrador (alta y cambio, con rastro) y rechaza a los demás.
+NOTICE:  PASS (3): la lectura no cambió: cada miembro ve el perfil de su cuenta y ninguno ajeno.
+NOTICE:  PASS (4): una sesión privilegiada y service_role siguen escribiendo la tabla.
