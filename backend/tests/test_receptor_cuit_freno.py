@@ -8,7 +8,9 @@ Base simulada: las reglas del freno las decide la base (`rpc_confirm_receptor_cu
 """
 from __future__ import annotations
 
+import re
 import uuid
+from pathlib import Path
 from unittest.mock import AsyncMock, patch
 
 import asyncpg
@@ -235,3 +237,23 @@ class TestClearingFiscalData:
         query, _ = await _update({"name": None, "email": None, "phone": "1"})
 
         assert "name" not in query and "email" not in query
+
+
+# ── 4.1 — La capacidad, atada a la base ──────────────────────────────────────
+
+def test_database_and_frontend_declare_the_same_confirm_roles():
+    root = Path(__file__).resolve().parents[2]
+    sql = (root / "supabase/migrations/20261104000001_receptor_cuit_freno.sql").read_text(encoding="utf-8")
+    body = re.search(
+        r"FUNCTION public\.rpc_confirm_receptor_cuit\(.*?AS\s+(\$\w*\$)(.*?)\1", sql, re.S,
+    )
+    assert body, "la migración no define rpc_confirm_receptor_cuit"
+    in_database = re.findall(
+        r"_account_assert_capability\(\s*\w+\s*,\s*ARRAY\[([^\]]*)\]", re.sub(r"--[^\n]*", "", body.group(2)),
+    )
+    source = (root / "frontend/lib/rbac-capabilities.ts").read_text(encoding="utf-8")
+    in_frontend = re.search(r"CAN_CONFIRM_RECEPTOR: readonly OrgRole\[\] = \[([^\]]*)\]", source)
+
+    assert len(in_database) == 1 and in_frontend
+    assert set(re.findall(r"'([a-z_]+)'", in_database[0])) == set(rbac.CAN_CONFIRM_RECEPTOR)
+    assert set(re.findall(r'"([a-z_]+)"', in_frontend.group(1))) == set(rbac.CAN_CONFIRM_RECEPTOR)
