@@ -442,7 +442,7 @@ class TestClientFiscalAddress:
 # ── 5.5 — Alícuota por defecto y modalidad del perfil fiscal ─────────────────
 
 def _profile(**extra) -> FiscalProfileCreate:
-    return FiscalProfileCreate(cuit=ISSUER_CUIT, iva_condition="responsable_inscripto", **extra)
+    return FiscalProfileCreate(cuit=VALID_CUIT, iva_condition="responsable_inscripto", **extra)
 
 
 class TestFiscalProfileIvaSettings:
@@ -481,18 +481,18 @@ class TestFiscalProfileIvaSettings:
         assert {k: data[k] for k in keys if k in data} == sent
         assert "factura_a_confirmada_at" not in data
 
-    async def test_repository_stamps_the_confirmation_on_the_server(self):
+    async def test_repository_leaves_the_confirmation_date_to_the_database(self):
+        """La fecha la pone `rpc_upsert_fiscal_profile` (el gate SQL y el test de
+        integración del perfil lo verifican): el backend sólo manda la modalidad."""
+        account = str(uuid.uuid4())
         conn = AsyncMock()
-        conn.fetchrow = AsyncMock(return_value={})
+        conn.fetchval = AsyncMock(return_value=json.dumps({"account_id": account}))
 
-        await FiscalProfileRepository(conn).upsert(
-            "a", {"cuit": ISSUER_CUIT, "factura_a_modalidad": "sin_leyenda"},
-        )
+        await FiscalProfileRepository(conn).upsert(account, {"factura_a_modalidad": "sin_leyenda"})
 
-        query, *args = conn.fetchrow.await_args.args
-        assert "factura_a_confirmada_at" in query
-        assert "now()" in query
-        assert "sin_leyenda" in args
+        query, patch_json = conn.fetchval.await_args.args
+        assert "rpc_upsert_fiscal_profile" in query
+        assert json.loads(patch_json) == {"factura_a_modalidad": "sin_leyenda"}
 
     def test_output_exposes_the_settings(self):
         row = {"id": uuid.uuid4(), "account_id": uuid.uuid4(), "cuit": ISSUER_CUIT,

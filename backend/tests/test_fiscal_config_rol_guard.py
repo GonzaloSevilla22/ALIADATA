@@ -7,6 +7,7 @@ certificado por cuenta (design D7).
 """
 from __future__ import annotations
 
+import json
 import uuid
 from unittest.mock import AsyncMock, MagicMock, patch
 
@@ -229,17 +230,26 @@ async def test_certificate_path_sent_by_the_client_never_reaches_the_repo():
     assert "certificado_afip_path" not in repo.upsert.await_args.args[1]
 
 
-async def test_repository_always_sends_a_null_certificate_path():
-    """El SQL no se renumera: el parámetro viaja en NULL y el COALESCE conserva lo guardado."""
+async def test_certificate_path_is_not_part_of_the_patch_the_database_receives():
+    """La función rechaza esa clave: el pedido real, armado por el repository, no la lleva."""
     from backend.repositories.fiscal_profile_repository import FiscalProfileRepository
 
-    conn = MagicMock()
-    conn.fetchrow = AsyncMock(return_value=PROFILE_ROW)
+    conn = _conn(["owner"])
+    roles = conn.fetchval
+    sent: list[str] = []
 
-    await FiscalProfileRepository(conn).upsert(
-        ACCOUNT_ID, {**PROFILE_BODY, "certificado_afip_path": "otra-cuenta/afip.crt"}
+    async def fetchval(query, *args):
+        if "rpc_upsert_fiscal_profile" in query:
+            sent.append(args[0])
+            return json.dumps(PROFILE_ROW)
+        return await roles(query, *args)
+
+    conn.fetchval = fetchval
+    payload = FiscalProfileCreate(**PROFILE_BODY, certificado_afip_path="otra-cuenta/afip.crt")
+
+    await svc.upsert_fiscal_profile(
+        FiscalProfileRepository(conn), _auth("owner"), ACCOUNT_ID, payload, conn=conn
     )
 
-    query, *args = conn.fetchrow.await_args.args
-    assert "COALESCE(EXCLUDED.certificado_afip_path" in query
-    assert args[5] is None
+    assert [json.loads(patch_json) for patch_json in sent] == [PROFILE_BODY]
+

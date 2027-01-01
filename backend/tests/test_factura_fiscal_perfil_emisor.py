@@ -18,6 +18,7 @@ Spec: fiscal-profile/spec.md §"API del perfil fiscal" (delta del change).
 from __future__ import annotations
 
 import datetime
+import json
 from unittest.mock import AsyncMock, MagicMock, patch
 
 import pytest
@@ -211,66 +212,51 @@ class TestServiceTriEstado:
 
 
 # ═══════════════════════════════════════════════════════════════════════════
-# 3.1 — Repositorio: el ON CONFLICT respeta el tri-estado
+# 3.1 — Repositorio: el pedido a la base respeta el tri-estado
 # ═══════════════════════════════════════════════════════════════════════════
 
-async def _upsert(data: dict):
+async def _upsert(data: dict) -> dict:
+    """El JSON que el repository le pasa a `rpc_upsert_fiscal_profile`."""
     from backend.repositories.fiscal_profile_repository import FiscalProfileRepository
 
     conn = AsyncMock()
-    conn.fetchrow = AsyncMock(return_value=PROFILE_ROW)
+    conn.fetchval = AsyncMock(return_value=json.dumps(PROFILE_ROW, default=str))
     await FiscalProfileRepository(conn).upsert(ACCOUNT_ID, data)
-    args = conn.fetchrow.call_args.args
-    return " ".join(args[0].split()), args[1:]
+    query, patch_json = conn.fetchval.await_args.args
+    assert "public.rpc_upsert_fiscal_profile($1::jsonb)" in query
+    return json.loads(patch_json)
 
 
 class TestRepositorioTriEstado:
 
     @pytest.mark.asyncio
-    async def test_el_insert_incluye_las_columnas_nuevas(self):
-        query, _ = await _upsert(dict(BASE))
-        columnas = query.lower().split("values")[0]
+    async def test_las_columnas_del_emisor_viajan(self):
+        data = {
+            "razon_social": "PEREZ MARIA LAURA",
+            "nombre_fantasia": "Perez",
+            "domicilio_comercial": "Av. San Martín 1234, Mendoza",
+            "iibb_numero": "0712345",
+            "inicio_actividades": datetime.date(2019, 3, 1),
+        }
 
-        for campo in ("razon_social", "nombre_fantasia", "domicilio_comercial",
-                      "iibb_numero", "inicio_actividades"):
-            assert campo in columnas, campo
-
-    @pytest.mark.asyncio
-    async def test_cada_campo_tri_estado_se_actualiza_solo_si_vino(self):
-        query, _ = await _upsert(dict(BASE))
-
-        for campo in _TRI_ESTADO:
-            assert (
-                f"{campo} = CASE WHEN '{campo}' = ANY($13::text[]) "
-                f"THEN EXCLUDED.{campo} ELSE fiscal_profiles.{campo} END"
-            ) in query, campo
+        assert await _upsert(data) == {**data, "inicio_actividades": "2019-03-01"}
 
     @pytest.mark.asyncio
-    async def test_la_lista_de_presentes_refleja_el_payload(self):
-        _, args = await _upsert({
-            **BASE,
+    async def test_lo_ausente_no_viaja_y_el_null_si(self):
+        sent = await _upsert({
             "domicilio_comercial": "Av. San Martín 1234, Mendoza",
             "nombre_fantasia": None,
         })
 
-        presentes = args[12]
-        assert sorted(presentes) == ["domicilio_comercial", "nombre_fantasia"]
-        assert args[9] == "Av. San Martín 1234, Mendoza"   # $10 domicilio_comercial
-        assert args[8] is None                              # $9 nombre_fantasia
+        assert sent == {"domicilio_comercial": "Av. San Martín 1234, Mendoza", "nombre_fantasia": None}
 
     @pytest.mark.asyncio
-    async def test_sin_campos_tri_estado_la_lista_va_vacia(self):
-        """Triangulación: el caso de hoy (formulario viejo) no toca nada."""
-        _, args = await _upsert(dict(BASE))
-
-        assert args[12] == []
+    async def test_sin_campos_el_pedido_va_vacio(self):
+        assert await _upsert({}) == {}
 
     @pytest.mark.asyncio
     async def test_la_delegacion_conserva_su_contrato(self):
-        query, args = await _upsert({**BASE, "delegacion_autorizada": True})
-
-        assert "delegacion_autorizada = COALESCE($7::boolean, fiscal_profiles.delegacion_autorizada)" in query
-        assert args[6] is True
+        assert (await _upsert({"delegacion_autorizada": True}))["delegacion_autorizada"] is True
 
 
 # ═══════════════════════════════════════════════════════════════════════════

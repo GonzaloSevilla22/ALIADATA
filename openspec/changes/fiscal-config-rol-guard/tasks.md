@@ -76,33 +76,33 @@ Governance CRÍTICO. Nada de esto empieza sin la aprobación del PO (0.1). Cada 
 
 ## 8. Entrega C1: la función
 
-- [ ] 8.1 Precondición: OQ-4 aceptada y Entrega A verificada en producción
-- [ ] 8.2 (RED) Gate que **ejecuta** `rpc_upsert_fiscal_profile` con cada rol: dueño y administrador guardan; los demás reciben `P0403` o `P0401`. Casos: alta sin CUIT, guardado parcial que conserva el ambiente, `null` en campo obligatorio, clave fuera de la lista, CUIT inválido, fecha de confirmación de la modalidad puesta por el servidor, cuenta activa distinta de la del perfil que se quiere tocar
-- [ ] 8.3 Migración: la función (design D11), con su helper de validación de CUIT, `REVOKE` a `PUBLIC` y `anon`, `GRANT` a `authenticated` y `COMMENT`. Todavía no la llama nadie
-- [ ] 8.4 Test que compara con los mismos casos la validación de CUIT de la interfaz, del backend y de la base
+- [x] 8.1 Precondición: OQ-4 aceptada y Entrega A verificada en producción
+- [x] 8.2 (RED) Gate que **ejecuta** `rpc_upsert_fiscal_profile` con cada rol: dueño y administrador guardan; los demás reciben `P0403` o `P0401`. Casos: alta sin CUIT, guardado parcial que conserva el ambiente, `null` en campo obligatorio, clave fuera de la lista, CUIT inválido, fecha de confirmación de la modalidad puesta por el servidor, cuenta activa distinta de la del perfil que se quiere tocar
+- [x] 8.3 (`20261107000001_fiscal_profile_upsert_rpc.sql`; el `20261106` lo tomó otro change) Migración: la función (design D11), con su helper de validación de CUIT, `REVOKE` a `PUBLIC` y `anon`, `GRANT` a `authenticated` y `COMMENT`. Todavía no la llama nadie
+- [x] 8.4 Test que compara con los mismos casos la validación de CUIT de la interfaz, del backend y de la base
 - [ ] 8.5 Gate cableado en `KPI_Validation.yml`. PR, CI en verde, merge. Verificar en producción la función y su ACL
 
 ## 9. Entrega C2: backend
 
 - [ ] 9.1 Precondición: C1 verificada en producción. Anotar la evidencia en la descripción del PR
-- [ ] 9.2 (RED) Tests del repository y del service: el guardado llama a la función con sólo las claves enviadas; `cuit` e `iva_condition` son opcionales cuando el perfil existe; un CUIT inválido responde 422; un cuerpo sin ambiente no lo cambia
-- [ ] 9.3 `FiscalProfileRepository.upsert` llama a la función. Schema con `cuit` e `iva_condition` opcionales y validador de CUIT con `is_valid_cuit`
-- [ ] 9.4 Test de integración contra Postgres real: guardado completo, guardado parcial y rechazo por rol
+- [x] 9.2 (RED) Tests del repository y del service: el guardado llama a la función con sólo las claves enviadas; `cuit` e `iva_condition` son opcionales cuando el perfil existe; un CUIT inválido responde 422; un cuerpo sin ambiente no lo cambia
+- [x] 9.3 `FiscalProfileRepository.upsert` llama a la función. Schema con `cuit` e `iva_condition` opcionales y validador de CUIT con `is_valid_cuit`
+- [x] 9.4 Test de integración contra Postgres real: guardado completo, guardado parcial y rechazo por rol
 - [ ] 9.5 PR sólo de backend, CI en verde, merge. Verificar el deploy de Render y guardar un perfil de la cuenta de homologación
 
 ## 10. Entrega C3: retiro de la escritura directa
 
 - [ ] 10.1 Precondición: C2 desplegada y verificada. Anotar el deploy y la prueba en la descripción del PR
-- [ ] 10.2 (RED) Gate: `INSERT` y `UPDATE` directos sobre `fiscal_profiles` como `authenticated` se rechazan por falta de privilegio, también para el dueño; la función sigue guardando; la tabla no tiene policies de escritura
-- [ ] 10.3 Migración: `REVOKE INSERT, UPDATE` a `authenticated` y `DROP POLICY` de `fiscal_profiles_writer_insert` y `fiscal_profiles_writer_update`
-- [ ] 10.4 `test_is_account_writer_pivot.sql`: el conteo baja dos policies y una tabla, con la explicación en su cabecera
+- [x] 10.2 (RED) Gate: `INSERT` y `UPDATE` directos sobre `fiscal_profiles` como `authenticated` se rechazan por falta de privilegio, también para el dueño; la función sigue guardando; la tabla no tiene policies de escritura
+- [x] 10.3 Migración: `REVOKE INSERT, UPDATE` a `authenticated` y `DROP POLICY` de `fiscal_profiles_writer_insert` y `fiscal_profiles_writer_update`
+- [x] 10.4 `test_is_account_writer_pivot.sql`: el conteo baja dos policies y una tabla, con la explicación en su cabecera
 - [ ] 10.5 PR sólo de migración, CI en verde, merge. Verificar en producción privilegios y policies, y guardar un perfil desde la pantalla
 
 ## 11. Entrega C4: guardado parcial en la pantalla
 
 - [ ] 11.1 Precondición: C2 en producción
-- [ ] 11.2 (RED) Tests: cada sección de `FiscalSettings` envía sólo los campos que edita; guardar los datos para imprimir con una copia vieja del perfil no envía ambiente, CUIT ni condición
-- [ ] 11.3 `FiscalProfileForm`, `IssuerPrintDataSection`, `DelegationSection` e `IvaFacturaASection` dejan de reenviar lo que no editan. Tipos de `use-fiscal-profile.ts`
+- [x] 11.2 (RED) Tests: cada sección de `FiscalSettings` envía sólo los campos que edita; guardar los datos para imprimir con una copia vieja del perfil no envía ambiente, CUIT ni condición
+- [x] 11.3 `FiscalProfileForm`, `IssuerPrintDataSection`, `DelegationSection` e `IvaFacturaASection` dejan de reenviar lo que no editan. Tipos de `use-fiscal-profile.ts`
 - [ ] 11.4 Verificación visual y suites. PR, CI en verde, merge
 
 ## 12. Cierre del change

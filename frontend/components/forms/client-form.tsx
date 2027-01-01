@@ -87,9 +87,12 @@ export function ClientForm({ onSuccess, initialData }: ClientFormProps) {
       ...(taxId.trim() || initialData?.taxId ? { taxId: taxId.trim() || null } : {}),
       ...(ivaCondition || initialData?.ivaCondition ? { ivaCondition: ivaCondition || null } : {}),
       ...(legalName.trim() || initialData?.legalName ? { legalName: legalName.trim() || null } : {}),
-      // cobranzas-vencimientos (D14): el form SIEMPRE lo informa (conoce el
-      // valor vigente) — vacio = null = "usa el plazo de la cuenta".
-      paymentTermsDays: parsedTerms,
+      // cobranzas-vencimientos (D14): vacio = null = "usa el plazo de la
+      // cuenta". Al editar desde una lectura que no trae el plazo (undefined),
+      // el campo vacío no viaja: así nunca borra un plazo que no se vio.
+      ...(!initialData || initialData.paymentTermsDays !== undefined || parsedTerms !== null
+        ? { paymentTermsDays: parsedTerms }
+        : {}),
       // Sólo viaja si cambió: así una lectura que no lo trae nunca lo borra.
       ...(fiscalAddress.trim() !== (initialData?.fiscalAddress ?? "")
         ? { fiscalAddress: fiscalAddress.trim() || null }

@@ -17,6 +17,11 @@
 --       sesión privilegiada (los disparadores no cubren DELETE).
 --   (7) Rastro en audit_logs.
 --
+-- Desde la Entrega C3 la aplicación no escribe `fiscal_profiles` directo. Los
+-- bloques (1) a (7) reabren esa escritura dentro de la transacción del gate para
+-- seguir ejerciendo los disparadores como segunda capa; el bloque (0) mide los
+-- privilegios reales antes de reabrirla.
+--
 -- Todo dentro de una transacción con ROLLBACK: no deja fixtures. Sin ramas de
 -- degradación. Para medir en rojo, correr sin ON_ERROR_STOP: cada bloque tiene
 -- su SAVEPOINT. Corre en CI: KPI_Validation.yml con scripts/ci/run_gate_strict.py.
@@ -279,8 +284,10 @@ BEGIN
   PERFORM pg_temp.eq('(0) función vieja de is_default',
     COALESCE(to_regprocedure('public.points_of_sale_guard_default_owner_admin()')::text, 'no existe'), 'no existe');
 
-  -- Privilegios: anon nada; authenticated lee y escribe (hasta la Entrega C) pero no borra ni vacía.
-  FOR r IN SELECT unnest(ARRAY['public.fiscal_profiles', 'public.points_of_sale']) AS tbl LOOP
+  -- Privilegios: anon nada; authenticated no borra ni vacía. Desde la Entrega C3 el perfil
+  -- fiscal sólo se lee (se escribe por rpc_upsert_fiscal_profile); los puntos de venta siguen
+  -- con INSERT y UPDATE.
+  FOR r IN SELECT * FROM (VALUES ('public.fiscal_profiles', 'tff/ffff'), ('public.points_of_sale', 'ttt/ffff')) AS t(tbl, want) LOOP
     PERFORM pg_temp.eq('(0) anon sobre ' || r.tbl,
       (SELECT string_agg(has_table_privilege('anon', r.tbl, p)::text, '' ORDER BY p)
          FROM unnest(ARRAY['SELECT', 'INSERT', 'UPDATE', 'DELETE', 'TRUNCATE', 'REFERENCES', 'TRIGGER']) AS p),
@@ -291,7 +298,7 @@ BEGIN
         has_table_privilege('authenticated', r.tbl, 'UPDATE'), has_table_privilege('authenticated', r.tbl, 'DELETE'),
         has_table_privilege('authenticated', r.tbl, 'TRUNCATE'), has_table_privilege('authenticated', r.tbl, 'REFERENCES'),
         has_table_privilege('authenticated', r.tbl, 'TRIGGER')),
-      'ttt/ffff');
+      r.want);
   END LOOP;
 
   -- El bucket del certificado por cuenta queda sin policies para la aplicación.
@@ -305,6 +312,18 @@ BEGIN
   RAISE NOTICE 'PASS (0): disparadores de control y de rastro, funciones internas, privilegios y bucket.';
 END $$;
 ROLLBACK TO SAVEPOINT b0;
+
+-- fiscal-config-rol-guard, Entrega C3 (20261108000001): la aplicación ya no escribe
+-- `fiscal_profiles` directo (sin INSERT ni UPDATE, sin policies de escritura). Para
+-- seguir ejerciendo los disparadores como segunda capa —qué pasaría si esa puerta se
+-- reabriera— se reabre SÓLO dentro de esta transacción, que se revierte.
+GRANT INSERT, UPDATE ON public.fiscal_profiles TO authenticated;
+CREATE POLICY gate_reopen_writer_insert ON public.fiscal_profiles
+  FOR INSERT TO authenticated WITH CHECK (public.is_account_writer(account_id));
+CREATE POLICY gate_reopen_writer_update ON public.fiscal_profiles
+  FOR UPDATE TO authenticated
+  USING (account_id IN (SELECT public.current_account_ids()))
+  WITH CHECK (public.is_account_writer(account_id));
 
 -- ═══════════════════════════════════════════════════════════════════════════
 -- (1) Dueño y administrador: todas las escrituras del producto pasan.

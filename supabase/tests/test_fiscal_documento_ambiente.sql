@@ -453,6 +453,18 @@ BEGIN
   PERFORM pg_temp.login('nuevo');
 END $$;
 
+-- fiscal-config-rol-guard, Entrega C3 (20261108000001): la aplicación ya no escribe
+-- `fiscal_profiles` directo (sin INSERT ni UPDATE, sin policies de escritura). Para
+-- seguir ejerciendo los disparadores como segunda capa —qué pasaría si esa puerta se
+-- reabriera— se reabre SÓLO dentro de esta transacción, que se revierte.
+GRANT INSERT, UPDATE ON public.fiscal_profiles TO authenticated;
+CREATE POLICY gate_reopen_writer_insert ON public.fiscal_profiles
+  FOR INSERT TO authenticated WITH CHECK (public.is_account_writer(account_id));
+CREATE POLICY gate_reopen_writer_update ON public.fiscal_profiles
+  FOR UPDATE TO authenticated
+  USING (account_id IN (SELECT public.current_account_ids()))
+  WITH CHECK (public.is_account_writer(account_id));
+
 -- INSERT como el dueño de la cuenta por el camino de PostgREST.
 SET LOCAL ROLE authenticated;
 INSERT INTO public.fiscal_profiles (account_id, cuit, iva_condition, factura_a_modalidad, factura_a_confirmada_at)

@@ -2,7 +2,7 @@
 C-27 v21-fiscal-profile — FiscalProfileRepository + Pydantic schemas (TDD).
 
 TDD RED→GREEN:
-  3.1 RED: FiscalProfileRepository.get/upsert; schemas validan iva_condition y
+  3.1 RED: FiscalProfileRepository.get/upsert (hoy por `rpc_upsert_fiscal_profile`); schemas validan iva_condition y
            ambiente (Literal); FiscalProfileOut no expone contenido del cert;
            member no puede escribir (403 del guard).
   3.2 GREEN: fiscal_profile_repository.py + schemas.
@@ -11,6 +11,7 @@ Spec ref: fiscal-profile/spec.md §"API del perfil fiscal"
 """
 from __future__ import annotations
 
+import json
 import uuid
 from unittest.mock import AsyncMock, patch
 
@@ -23,7 +24,7 @@ ACCOUNT_ID = str(TEST_ACCOUNT_ID)
 FISCAL_PROFILE_ROW = {
     "id": "ffffffff-ffff-ffff-ffff-ffffffffffff",
     "account_id": ACCOUNT_ID,
-    "cuit": "20123456789",
+    "cuit": "20123456786",
     "iva_condition": "responsable_inscripto",
     "iibb_condition": "convenio_multilateral",
     "certificado_afip_path": f"{ACCOUNT_ID}/afip.crt",
@@ -40,20 +41,20 @@ class TestFiscalProfileSchemas:
     def test_valid_iva_condition_is_accepted(self):
         from backend.schemas.fiscal import FiscalProfileCreate
         for cond in ("responsable_inscripto", "monotributista", "exento", "consumidor_final"):
-            schema = FiscalProfileCreate(cuit="20123456789", iva_condition=cond)
+            schema = FiscalProfileCreate(cuit="20123456786", iva_condition=cond)
             assert schema.iva_condition == cond
 
     def test_invalid_iva_condition_is_rejected(self):
         from pydantic import ValidationError
         from backend.schemas.fiscal import FiscalProfileCreate
         with pytest.raises(ValidationError):
-            FiscalProfileCreate(cuit="20123456789", iva_condition="inscripto_raro")
+            FiscalProfileCreate(cuit="20123456786", iva_condition="inscripto_raro")
 
     def test_valid_ambiente_is_accepted(self):
         from backend.schemas.fiscal import FiscalProfileCreate
         for env in ("homologacion", "produccion"):
             schema = FiscalProfileCreate(
-                cuit="20123456789",
+                cuit="20123456786",
                 iva_condition="responsable_inscripto",
                 ambiente=env,
             )
@@ -64,7 +65,7 @@ class TestFiscalProfileSchemas:
         from backend.schemas.fiscal import FiscalProfileCreate
         with pytest.raises(ValidationError):
             FiscalProfileCreate(
-                cuit="20123456789",
+                cuit="20123456786",
                 iva_condition="responsable_inscripto",
                 ambiente="sandbox",
             )
@@ -78,10 +79,12 @@ class TestFiscalProfileSchemas:
         assert not hasattr(out, "certificado_content")
         assert not hasattr(out, "cert_bytes")
 
-    def test_fiscal_profile_out_default_ambiente_is_homologacion(self):
+    def test_ambiente_has_no_default(self):
+        """fiscal-config-rol-guard (D11): ausente = no viaja; la base conserva el guardado."""
         from backend.schemas.fiscal import FiscalProfileCreate
-        schema = FiscalProfileCreate(cuit="20123456789", iva_condition="monotributista")
-        assert schema.ambiente == "homologacion"
+        schema = FiscalProfileCreate(cuit="20123456786", iva_condition="monotributista")
+        assert schema.ambiente is None
+        assert "ambiente" not in schema.model_dump(exclude_unset=True)
 
 
 # ── Repository tests ──────────────────────────────────────────────────────────
@@ -115,77 +118,49 @@ class TestFiscalProfileRepository:
         result = await repo.get_by_account_id(ACCOUNT_ID)
         assert result is None
 
-    @pytest.mark.asyncio
-    async def test_upsert_includes_account_id_and_cuit(self, fiscal_profile_repo):
-        repo, conn = fiscal_profile_repo
-        conn.fetchrow = AsyncMock(return_value=FISCAL_PROFILE_ROW)
+    @staticmethod
+    async def _upsert(repo, conn, data: dict) -> dict:
+        """Guarda con la función de la base como doble y devuelve el pedido que le llegó."""
+        conn.fetchval = AsyncMock(return_value=json.dumps(FISCAL_PROFILE_ROW))
+        await repo.upsert(ACCOUNT_ID, data)
+        query, patch_json = conn.fetchval.await_args.args
+        assert "rpc_upsert_fiscal_profile" in query
+        return json.loads(patch_json)
 
+    @pytest.mark.asyncio
+    async def test_upsert_sends_the_cuit_to_the_database_function(self, fiscal_profile_repo):
+        repo, conn = fiscal_profile_repo
         data = {
-            "cuit": "20123456789",
+            "cuit": "20123456786",
             "iva_condition": "responsable_inscripto",
             "ambiente": "homologacion",
         }
-        result = await repo.upsert(ACCOUNT_ID, data)
 
-        query = conn.fetchrow.call_args[0][0].lower()
-        assert "fiscal_profiles" in query
-        assert "account_id" in query
-
+        assert await self._upsert(repo, conn, data) == data
 
     @pytest.mark.asyncio
     async def test_upsert_persists_delegacion_autorizada(self, fiscal_profile_repo):
-        """La atestación de delegación en ARCA (v22) tiene que llegar a la fila.
+        """La atestación de delegación en ARCA (v22) tiene que llegar a la base.
 
         Bug real: el checkbox "Ya autoricé a Aliadata… como representante" de
-        Configuración → Datos fiscales nunca persistía porque el INSERT /
-        ON CONFLICT del repositorio no incluía la columna, aunque el service
-        sí la mandaba en ``data``.
+        Configuración → Datos fiscales nunca persistía porque el guardado no
+        incluía la columna, aunque el service sí la mandaba en ``data``.
         """
         repo, conn = fiscal_profile_repo
-        conn.fetchrow = AsyncMock(return_value=FISCAL_PROFILE_ROW)
 
-        await repo.upsert(
-            ACCOUNT_ID,
-            {
-                "cuit": "20123456789",
-                "iva_condition": "responsable_inscripto",
-                "ambiente": "homologacion",
-                "delegacion_autorizada": True,
-            },
-        )
+        sent = await self._upsert(repo, conn, {"delegacion_autorizada": True})
 
-        args = conn.fetchrow.call_args[0]
-        query = " ".join(args[0].lower().split())
-        insert_columns = query.split("values")[0]
-        assert "delegacion_autorizada" in insert_columns, "la columna falta en la lista del INSERT"
-        assert (
-            "delegacion_autorizada = coalesce($7::boolean, fiscal_profiles.delegacion_autorizada)"
-            in query
-        ), "el ON CONFLICT no actualiza la atestación"
-        assert args[7] is True
+        assert sent["delegacion_autorizada"] is True
 
     @pytest.mark.asyncio
     async def test_upsert_preserves_delegacion_autorizada_when_absent(self, fiscal_profile_repo):
-        """Guardar CUIT/IVA sin tocar el checkbox no resetea la atestación.
-
-        El service sólo agrega ``delegacion_autorizada`` a ``data`` cuando vino
-        en el payload (semántica PATCH de v22); el repo tiene que respetarlo
-        pasando NULL para que el COALESCE conserve el valor vivo.
-        """
+        """Guardar CUIT/IVA sin tocar el checkbox no resetea la atestación: la clave
+        no viaja y la función conserva el valor."""
         repo, conn = fiscal_profile_repo
-        conn.fetchrow = AsyncMock(return_value=FISCAL_PROFILE_ROW)
 
-        await repo.upsert(
-            ACCOUNT_ID,
-            {
-                "cuit": "20123456789",
-                "iva_condition": "responsable_inscripto",
-                "ambiente": "homologacion",
-            },
-        )
+        sent = await self._upsert(repo, conn, {"cuit": "20123456786"})
 
-        args = conn.fetchrow.call_args[0]
-        assert args[7] is None
+        assert "delegacion_autorizada" not in sent
 
 
 # ── Endpoint tests ────────────────────────────────────────────────────────────
@@ -204,7 +179,7 @@ class TestFiscalProfileEndpoints:
             )
         assert resp.status_code == 200
         body = resp.json()
-        assert body["cuit"] == "20123456789"
+        assert body["cuit"] == "20123456786"
         assert body["iva_condition"] == "responsable_inscripto"
         # No debe exponer contenido del cert
         assert "cert_bytes" not in body
@@ -229,7 +204,7 @@ class TestFiscalProfileEndpoints:
         with patch("backend.core.database.pool", pool):
             resp = await async_client.post(
                 "/fiscal/profile",
-                json={"cuit": "20123456789", "iva_condition": "otro"},
+                json={"cuit": "20123456786", "iva_condition": "otro"},
                 headers={"Authorization": f"Bearer {owner_token}"},
             )
         assert resp.status_code == 422
@@ -243,7 +218,7 @@ class TestFiscalProfileEndpoints:
             resp = await async_client.post(
                 "/fiscal/profile",
                 json={
-                    "cuit": "20123456789",
+                    "cuit": "20123456786",
                     "iva_condition": "responsable_inscripto",
                     "ambiente": "sandbox",
                 },
@@ -257,7 +232,7 @@ class TestFiscalProfileEndpoints:
         with patch("backend.core.database.pool", pool):
             resp = await async_client.post(
                 "/fiscal/profile",
-                json={"cuit": "20123456789", "iva_condition": "responsable_inscripto"},
+                json={"cuit": "20123456786", "iva_condition": "responsable_inscripto"},
                 headers={"Authorization": f"Bearer {member_token}"},
             )
         assert resp.status_code == 403

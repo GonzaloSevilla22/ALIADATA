@@ -4,8 +4,8 @@
  *
  * - Muestra un aviso que NOMBRA lo que falta para imprimir mientras falte algo.
  * - Envía sólo los campos que el usuario tocó (el backend es tri-estado:
- *   ausente = conservar, null = borrar), más cuit/iva/ambiente del perfil que
- *   exige el schema del endpoint.
+ *   ausente = conservar, null = borrar). Nunca reenvía cuit, condición ni
+ *   ambiente (fiscal-config-rol-guard): esta sección no los edita.
  * - Inicio de actividades es una fecha y no puede ser futura.
  */
 import { describe, it, expect, vi, beforeEach } from "vitest"
@@ -91,7 +91,7 @@ describe("IssuerPrintDataSection", () => {
     expect(screen.getByLabelText(/inicio de actividades/i)).toHaveAttribute("type", "date")
   })
 
-  it("envía sólo los campos tocados, con los datos base del perfil", async () => {
+  it("envía sólo los campos tocados", async () => {
     state.profile = perfil()
     const user = userEvent.setup()
     render(<IssuerPrintDataSection />)
@@ -100,12 +100,25 @@ describe("IssuerPrintDataSection", () => {
     await user.click(screen.getByRole("button", { name: /guardar datos para imprimir/i }))
 
     await waitFor(() => expect(upsertMock).toHaveBeenCalledTimes(1))
-    expect(upsertMock).toHaveBeenCalledWith({
-      cuit: "20-12345678-6",
-      iva_condition: "monotributista",
-      ambiente: "produccion",
+    expect(upsertMock.mock.calls[0][0]).toStrictEqual({
       domicilio_comercial: "Av. San Martín 1234, Mendoza",
     })
+  })
+
+  it("con una copia vieja del perfil no envía ambiente, CUIT ni condición", async () => {
+    // Otro administrador ya pasó la cuenta a producción; esta pantalla no recargó.
+    state.profile = perfil({ ambiente: "homologacion" })
+    const user = userEvent.setup()
+    render(<IssuerPrintDataSection />)
+
+    await user.type(screen.getByLabelText(/domicilio comercial/i), "Calle Falsa 123")
+    await user.click(screen.getByRole("button", { name: /guardar datos para imprimir/i }))
+
+    await waitFor(() => expect(upsertMock).toHaveBeenCalledTimes(1))
+    const payload = upsertMock.mock.calls[0][0] as Record<string, unknown>
+    expect(payload).not.toHaveProperty("ambiente")
+    expect(payload).not.toHaveProperty("cuit")
+    expect(payload).not.toHaveProperty("iva_condition")
   })
 
   it("vaciar un campo lo borra (null explícito)", async () => {

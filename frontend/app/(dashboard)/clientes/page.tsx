@@ -45,6 +45,7 @@ function toFormInitialData(c: ClientActivity): Client {
     ivaCondition: c.ivaCondition as IvaCondition | undefined,
     legalName:    c.legalName,
     fiscalAddress: c.fiscalAddress,
+    paymentTermsDays: c.paymentTermsDays,
   }
 }
 

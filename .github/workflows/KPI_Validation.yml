@@ -3812,6 +3812,20 @@ jobs:
       - name: Run fiscal emision rol guard gate (strict)
         run: python3 scripts/ci/run_gate_strict.py supabase/tests/test_fiscal_emision_rol_guard.sql
 
+      # fiscal-config-rol-guard, Entrega C1 (governance CRÍTICO): rpc_upsert_fiscal_profile es la única función por la que se
+      # va a escribir el perfil fiscal. El gate la EJECUTA con cada rol: dueño y administrador guardan, los demás P0403 o
+      # P0401; guardado parcial (lo ausente se conserva, incluido el ambiente), alta que exige CUIT y condición, lista cerrada
+      # de claves, validación, fecha de confirmación de la modalidad puesta por el servidor y cuenta activa. BEGIN..ROLLBACK.
+      - name: Run fiscal profile upsert rpc gate (strict)
+        run: python3 scripts/ci/run_gate_strict.py supabase/tests/test_fiscal_profile_upsert_rpc.sql
+
+      # fiscal-config-rol-guard, Entrega C3 (governance CRÍTICO): fiscal_profiles ya no se escribe directo. La aplicación no
+      # tiene INSERT ni UPDATE (tampoco por columna) y la tabla no tiene policies de escritura; INSERT, UPDATE, upsert y DELETE
+      # directos fallan por privilegio para los ocho roles, también el dueño; rpc_upsert_fiscal_profile sigue guardando para
+      # dueño y administrador; la lectura no cambia. EJECUTA cada intento con el rol de la aplicación; BEGIN..ROLLBACK.
+      - name: Run fiscal profiles write only by rpc gate (strict)
+        run: python3 scripts/ci/run_gate_strict.py supabase/tests/test_fiscal_profiles_escritura_solo_rpc.sql
+
       # v31-wsaa-ticket-cache, Entrega A (2026-12-31, governance CRÍTICO): el ticket de acceso de WSAA guardado sólo lo
       # alcanza el dueño de la tabla (ACL de tabla y columna, RLS sin policies, sin vistas, funciones ni publicaciones; las
       # cinco operaciones fallan por privilegio para anon, authenticated y service_role), con control negativo por cada

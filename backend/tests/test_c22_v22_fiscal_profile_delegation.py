@@ -44,7 +44,7 @@ class TestGetFiscalProfileExposesDelegationFlag:
         mock_repo.get_by_account_id.return_value = {
             "id": "aaaaaaaa-aaaa-aaaa-aaaa-aaaaaaaaaaaa",
             "account_id": "bbbbbbbb-bbbb-bbbb-bbbb-bbbbbbbbbbbb",
-            "cuit": "20111111111",
+            "cuit": "20111111112",
             "iva_condition": "responsable_inscripto",
             "ambiente": "homologacion",
             "certificado_afip_path": None,
@@ -69,7 +69,7 @@ class TestGetFiscalProfileExposesDelegationFlag:
         mock_repo.get_by_account_id.return_value = {
             "id": "aaaaaaaa-aaaa-aaaa-aaaa-aaaaaaaaaaaa",
             "account_id": "bbbbbbbb-bbbb-bbbb-bbbb-bbbbbbbbbbbb",
-            "cuit": "20111111111",
+            "cuit": "20111111112",
             "iva_condition": "responsable_inscripto",
             "ambiente": "homologacion",
             "certificado_afip_path": None,
@@ -105,7 +105,7 @@ class TestGetFiscalProfileExposesDelegationFlag:
         mock_repo.get_by_account_id.return_value = {
             "id": "aaaaaaaa-aaaa-aaaa-aaaa-aaaaaaaaaaaa",
             "account_id": "bbbbbbbb-bbbb-bbbb-bbbb-bbbbbbbbbbbb",
-            "cuit": "20111111111",
+            "cuit": "20111111112",
             "iva_condition": "responsable_inscripto",
             "ambiente": "homologacion",
             "certificado_afip_path": None,
@@ -142,7 +142,7 @@ class TestUpsertFiscalProfilePersistsDelegationFlag:
         mock_repo.upsert.return_value = {
             "id": "aaaaaaaa-aaaa-aaaa-aaaa-aaaaaaaaaaaa",
             "account_id": "bbbbbbbb-bbbb-bbbb-bbbb-bbbbbbbbbbbb",
-            "cuit": "20111111111",
+            "cuit": "20111111112",
             "iva_condition": "responsable_inscripto",
             "ambiente": "homologacion",
             "delegacion_autorizada": True,
@@ -150,7 +150,7 @@ class TestUpsertFiscalProfilePersistsDelegationFlag:
 
         auth = {"role": "admin"}
         payload = FiscalProfileCreate(
-            cuit="20111111111",
+            cuit="20111111112",
             iva_condition="responsable_inscripto",
             delegacion_autorizada=True,
         )
@@ -176,14 +176,14 @@ class TestUpsertFiscalProfilePersistsDelegationFlag:
         from backend.schemas.fiscal import FiscalProfileCreate
 
         mock_repo = AsyncMock()
-        mock_repo.upsert.return_value = {"id": "aaa", "account_id": "bbb", "cuit": "20111111111",
+        mock_repo.upsert.return_value = {"id": "aaa", "account_id": "bbb", "cuit": "20111111112",
                                           "iva_condition": "responsable_inscripto", "ambiente": "homologacion",
                                           "delegacion_autorizada": True}  # valor existente en DB
 
         auth = {"role": "admin"}
         # El FiscalProfileForm solo envía cuit + iva_condition (no delegacion_autorizada)
         payload = FiscalProfileCreate(
-            cuit="20111111111",
+            cuit="20111111112",
             iva_condition="responsable_inscripto",
             # delegacion_autorizada NO especificado → exclude_unset lo omite
         )
@@ -219,7 +219,7 @@ class TestDelegationFlagRoleGuard:
         auth = {"role": "member"}
 
         payload = FiscalProfileCreate(
-            cuit="20111111111",
+            cuit="20111111112",
             iva_condition="responsable_inscripto",
             delegacion_autorizada=True,
         )
@@ -241,14 +241,14 @@ class TestDelegationFlagRoleGuard:
 
         mock_repo = AsyncMock()
         mock_repo.upsert.return_value = {
-            "id": "aaa", "account_id": "bbb", "cuit": "20111111111",
+            "id": "aaa", "account_id": "bbb", "cuit": "20111111112",
             "iva_condition": "responsable_inscripto", "ambiente": "homologacion",
             "delegacion_autorizada": True,
         }
         auth = {"role": "admin"}
 
         payload = FiscalProfileCreate(
-            cuit="20111111111",
+            cuit="20111111112",
             iva_condition="responsable_inscripto",
             delegacion_autorizada=True,
         )
