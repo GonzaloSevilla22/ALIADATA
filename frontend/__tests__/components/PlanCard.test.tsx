@@ -3,7 +3,7 @@
  * "destacado" (currentPlan, badge de plan efectivo) de la "disponibilidad
  * de contratación" (canContract + liveSubscriptionPlan, que gobiernan el
  * CTA). Antes de este change ambas cosas colapsaban en `isCurrent`, que es
- * exactamente el bug del incidente del 29-08 (`danielsevilla64`): tenía
+ * exactamente el bug del incidente del 29-08 (`usuario1`): tenía
  * acceso a PRO por cortesía, sin suscripción viva, y el botón estaba
  * deshabilitado igual.
  */

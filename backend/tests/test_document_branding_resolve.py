@@ -93,14 +93,14 @@ async def test_without_a_logo_fingerprint_only_the_rpc_is_called():
 
 
 async def test_the_footer_note_and_the_brand_contact_travel_with_the_branding():
-    repo = FakeRepo({**_RPC_BASE, "brand_footer_note": "Alias: sumar.ropa", "brand_phone": "2615550999",
-                     "brand_email": "ventas@sumar.com.ar", "brand_website": "sumar.com.ar"})
+    repo = FakeRepo({**_RPC_BASE, "brand_footer_note": "Alias: comercio.ejemplo", "brand_phone": "2615550999",
+                     "brand_email": "contacto@example.com", "brand_website": "example.com"})
 
     branding = await resolve_document_branding(repo, ACCOUNT)
 
-    assert branding.footer_note == "Alias: sumar.ropa"
+    assert branding.footer_note == "Alias: comercio.ejemplo"
     assert (branding.brand_contact.phone, branding.brand_contact.email, branding.brand_contact.website) == (
-        "2615550999", "ventas@sumar.com.ar", "sumar.com.ar")
+        "2615550999", "contacto@example.com", "example.com")
 
 
 # ── (ii)(iii) los bytes se piden sólo con huella y se cachean por (cuenta, huella) ──

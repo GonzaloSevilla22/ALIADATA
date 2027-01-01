@@ -14,21 +14,21 @@ import type { PrintedIssuer, ResolvedPalette } from "@/lib/document-branding"
 import { AZUL_PALETTE, NEUTRO_PALETTE, PNG_DATA_URI } from "../../helpers/branding-fixtures"
 
 const ISSUER: PrintedIssuer = {
-  name: "Sumar Ropa Deportiva",
-  legal_name: "Ropa Deportiva SRL",
+  name: "Comercio de Ejemplo",
+  legal_name: "Ejemplo Textil SRL",
   cuit: "20-12345678-6",
   iva_legend: "IVA RESPONSABLE MONOTRIBUTO",
   address: "Av. San Martín 1234, Mendoza",
-  phone: "2617175072",
-  email: "ventas@sumar.com.ar",
-  website: "sumar.com.ar",
+  phone: "2615550101",
+  email: "contacto@example.com",
+  website: "example.com",
 }
 
 const paper = () => screen.getByRole("img", { name: /vista previa del encabezado/i })
 
 function renderPreview(over: Partial<React.ComponentProps<typeof DocumentHeaderPreview>> = {}) {
   return render(
-    <DocumentHeaderPreview issuer={ISSUER} footerNote="Alias: sumar.ropa" palette={AZUL_PALETTE as ResolvedPalette} logoDataUri={PNG_DATA_URI} {...over} />,
+    <DocumentHeaderPreview issuer={ISSUER} footerNote="Alias: comercio.ejemplo" palette={AZUL_PALETTE as ResolvedPalette} logoDataUri={PNG_DATA_URI} {...over} />,
   )
 }
 
@@ -37,16 +37,16 @@ describe("DocumentHeaderPreview", () => {
     renderPreview()
     const view = within(paper())
     for (const text of [
-      "Sumar Ropa Deportiva", "Ropa Deportiva SRL", "CUIT: 20-12345678-6", "IVA RESPONSABLE MONOTRIBUTO",
-      "Av. San Martín 1234, Mendoza", "Tel: 2617175072", "ventas@sumar.com.ar", "sumar.com.ar",
+      "Comercio de Ejemplo", "Ejemplo Textil SRL", "CUIT: 20-12345678-6", "IVA RESPONSABLE MONOTRIBUTO",
+      "Av. San Martín 1234, Mendoza", "Tel: 2615550101", "contacto@example.com", "example.com",
     ]) {
       expect(view.getByText(text), text).toBeInTheDocument()
     }
   })
 
   it("la razón social sólo se muestra si difiere del nombre", () => {
-    renderPreview({ issuer: { ...ISSUER, name: "Ropa Deportiva SRL" } })
-    expect(within(paper()).getAllByText("Ropa Deportiva SRL")).toHaveLength(1)
+    renderPreview({ issuer: { ...ISSUER, name: "Ejemplo Textil SRL" } })
+    expect(within(paper()).getAllByText("Ejemplo Textil SRL")).toHaveLength(1)
   })
 
   it("lleva el título del documento, la banda de la tabla con dos líneas y el total", () => {
@@ -61,7 +61,7 @@ describe("DocumentHeaderPreview", () => {
 
   it("muestra la leyenda al pie de la cuenta, si la hay", () => {
     renderPreview()
-    expect(within(paper()).getByText("Alias: sumar.ropa")).toBeInTheDocument()
+    expect(within(paper()).getByText("Alias: comercio.ejemplo")).toBeInTheDocument()
     renderPreview({ footerNote: null })
   })
 

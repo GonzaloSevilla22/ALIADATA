@@ -809,21 +809,21 @@ class TestConLaMarcaDeLaCuenta:
         assert "negocio.com.ar — Mendoza" in text
 
     def test_la_leyenda_al_pie_de_la_marca_no_va_en_la_factura(self):
-        pdf = _render(_view(), _brand(brand_footer_note="Precios con IVA incluido. Alias: sumar.ropa", **FULL_CONTACT))
+        pdf = _render(_view(), _brand(brand_footer_note="Precios con IVA incluido. Alias: comercio.ejemplo", **FULL_CONTACT))
         text, _ = _pdf_text(pdf)
 
-        assert "Precios con IVA incluido" not in text and "sumar.ropa" not in text
+        assert "Precios con IVA incluido" not in text and "comercio.ejemplo" not in text
 
     def test_una_marca_con_otra_identidad_no_cambia_lo_fiscal_impreso(self):
         """Los datos fiscales salen de la foto congelada, nunca de la marca (design D11)."""
-        view = _view(sumar_doc(emisor_snapshot={**SNAPSHOT, "razon_social": "Ropa Deportiva SRL",
+        view = _view(sumar_doc(emisor_snapshot={**SNAPSHOT, "razon_social": "Ejemplo Textil SRL",
                                                 "nombre_fantasia": None}),
-                     profile={**PROFILE, "razon_social": "Ropa Deportiva SRL", "nombre_fantasia": None})
+                     profile={**PROFILE, "razon_social": "Ejemplo Textil SRL", "nombre_fantasia": None})
         branding = _brand(brand_display_name="Sumar", brand_legal_name="Otra SA", brand_tax_id="20111111112",
                           brand_address="Otro domicilio 999", **FULL_CONTACT)
         text, _ = _pdf_text(_render(view, branding))
 
-        assert "Ropa Deportiva SRL" in text
+        assert "Ejemplo Textil SRL" in text
         for ajeno in ("Otra SA", "Otro domicilio 999", "20-11111111-2", "20111111112"):
             assert ajeno not in text, ajeno
         assert "20-12345678-6" in text                        # el CUIT de la foto
@@ -938,7 +938,7 @@ def _geometry_pdf(view, branding):
     return pdf, invoice_pdf.layout_invoice_header(pdf, view, branding)
 
 
-_FANTASIA_LARGA = "Sumar Ropa Deportiva y Accesorios para Toda la Familia"
+_FANTASIA_LARGA = "Comercio de Ejemplo y Accesorios para Toda la Familia"
 
 
 class TestElRecuadroDelEmisorSeMideAntesDeDibujar:

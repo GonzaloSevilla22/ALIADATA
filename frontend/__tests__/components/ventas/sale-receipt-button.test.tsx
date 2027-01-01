@@ -230,11 +230,11 @@ describe("SaleReceiptButton — la marca de la cuenta", () => {
     await clickDownloadPrint()
 
     const html = await opened.html()
-    expect(html).toContain("Sumar Ropa Deportiva")
-    expect(html).toContain("2617175072")
-    expect(html).toContain("ventas@sumar.com.ar")
-    expect(html).toContain("sumar.com.ar")
-    expect(html).toContain("Alias para transferencias: sumar.ropa")
+    expect(html).toContain("Comercio de Ejemplo")
+    expect(html).toContain("2615550101")
+    expect(html).toContain("contacto@example.com")
+    expect(html).toContain("example.com")
+    expect(html).toContain("Alias para transferencias: comercio.ejemplo")
     expect(html).toContain("--heading: #1d4ed8")
     // nada del perfil del usuario que imprime
     for (const leaked of ["Perfil Usuario", "2611111111", "login@usuario.test", "avatar.test", "yo.png"]) {
@@ -308,7 +308,7 @@ describe("SaleReceiptButton — la marca de la cuenta", () => {
     resolveBranding(BRANDING_RESPONSE)
 
     await waitFor(() => expect(tab.location.href).toBe("blob:mock-brand"))
-    expect(await opened.html()).toContain("Sumar Ropa Deportiva")
+    expect(await opened.html()).toContain("Comercio de Ejemplo")
     expect(tab.close).not.toHaveBeenCalled()
   })
 
@@ -358,9 +358,9 @@ describe("SaleReceiptButton — la marca de la cuenta", () => {
 
     await waitFor(() => expect(writeText).toHaveBeenCalledTimes(1))
     const text = writeText.mock.calls[0][0] as string
-    expect(text).toContain("Sumar Ropa Deportiva")
-    expect(text).toContain("2617175072")
-    expect(text).toContain("ventas@sumar.com.ar")
+    expect(text).toContain("Comercio de Ejemplo")
+    expect(text).toContain("2615550101")
+    expect(text).toContain("contacto@example.com")
     expect(text).not.toContain("login@usuario.test")
     expect(text).not.toContain("Perfil Usuario")
   })
@@ -387,7 +387,7 @@ describe("SaleReceiptButton — la marca de la cuenta", () => {
     }
     expect(JSON.stringify(body)).not.toContain("login@usuario.test")
     const data = share.mock.calls[0][0] as ShareData
-    expect(data.text).toContain("*Sumar Ropa Deportiva*")
+    expect(data.text).toContain("*Comercio de Ejemplo*")
     expect(data.text).not.toContain("Perfil Usuario")
   })
 })
