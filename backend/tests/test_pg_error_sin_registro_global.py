@@ -14,8 +14,10 @@ Se simula con una instancia y el atributo, que no registra nada::
     err.sqlstate = sqlstate
 
 El chequeo es estático (AST) y conservador: no importa asyncpg, y cualquier
-base que no sea un tipo builtin cuenta. Límite: no ve un namespace armado en
-otra variable ni ``types.new_class``.
+base que no sea un tipo builtin cuenta. Está pensado para atajar el descuido,
+no la evasión deliberada. Límites: no ve un namespace armado en otra variable,
+``types.new_class``, una clase que sólo declara ``metaclass=``, ni un
+``sqlstate`` ligado dentro de un ``if``/``try``/``with`` del cuerpo de la clase.
 """
 from __future__ import annotations
 
