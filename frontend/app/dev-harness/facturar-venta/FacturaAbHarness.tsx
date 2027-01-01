@@ -3,7 +3,7 @@
 /**
  * factura-a-b-responsable-inscripto (8.9 / 8.10) — pasada visual de la Factura
  * A y B sin sesión ni backend. `?ri=<caso>`:
- *   a, b, bloqueada, sin-cliente, cargando, error, cerrada → botón REAL con la
+ *   a, b, bloqueada, sin-cliente, cargando, error → botón REAL con la
  *     vista previa simulada;
  *   observaciones → `FiscalInvoiceSummary` autorizado con la 10234, con avisos y
  *     con la 10238 (con cliente en una A, sin cliente en una C);
@@ -136,9 +136,6 @@ function installFetchIntercept(caso: string) {
     if (url.endsWith("/invoice-preview")) {
       if (caso === "cargando") return new Promise<Response>(() => {})
       if (caso === "error") return json({ status: 500, code: "internal_error", detail: "Error interno de base de datos." }, 500)
-      if (caso === "cerrada") {
-        return json({ status: 403, code: "ri_production_not_enabled", detail: "ri_production_not_enabled: la Factura A y B estará disponible pronto." }, 403)
-      }
       return json(preview(caso))
     }
     if (method === "POST" && url.includes("/promote-to-order")) {

@@ -9,7 +9,8 @@
 --   (1) Sello al emitir (venta, suscripción, INSERT directo).
 --   (2) El hueco de la Factura C, en los dos sentidos, con y sin marca de envío.
 --   (3) La autorización congela el ambiente del comprobante, no el del perfil.
---   (4) Factura B de un Responsable Inscripto: conserva homologación; D14 intacto.
+--   (4) Factura B de un Responsable Inscripto: conserva homologación; la
+--       siguiente nace en el ambiente nuevo (producción abierta, 20261103000001).
 --   (5) Inmutabilidad.
 --   (6) CHECK: ni un pendiente sin ambiente ni un valor inválido.
 --   (7) D20: domicilio y documento del receptor por la llamada directa.
@@ -340,11 +341,13 @@ BEGIN
   PERFORM pg_temp.switch('h', 'produccion');
   SELECT * INTO c FROM public.rpc_fiscal_document_claim_pending(d.id, 10);
   PERFORM pg_temp.eq('(4) B se reclama en homologacion', c.ambiente, 'homologacion');
-  PERFORM pg_temp.rejects('(4) D14: con el perfil en producción no emite', 'h',
-    pg_temp.direct('factura_b', NULL, NULL, NULL, NULL), 'P0401', 'ri_production_not_enabled');
-  PERFORM pg_temp.rejects('(4) D14: el RI de producción', 'p',
-    pg_temp.direct('factura_b', NULL, NULL, NULL, NULL), 'P0401', 'ri_production_not_enabled');
-  RAISE NOTICE 'PASS (4): la B de un RI conserva homologación y producción sigue cerrada.';
+  d := pg_temp.run('h', pg_temp.direct('factura_b', NULL, NULL, NULL, NULL));
+  PERFORM pg_temp.eq('(4) la siguiente B nace en produccion', to_jsonb(d)->>'ambiente', 'produccion');
+  d := pg_temp.run('p', pg_temp.direct('factura_b', NULL, NULL, NULL, NULL));
+  PERFORM pg_temp.eq('(4) B del RI de producción', to_jsonb(d)->>'ambiente', 'produccion');
+  SELECT * INTO c FROM public.rpc_fiscal_document_claim_pending(d.id, 10);
+  PERFORM pg_temp.eq('(4) y se envía en produccion', c.ambiente, 'produccion');
+  RAISE NOTICE 'PASS (4): la B de un RI conserva homologación y en producción emite en producción.';
 END $$;
 ROLLBACK TO SAVEPOINT b4;
 

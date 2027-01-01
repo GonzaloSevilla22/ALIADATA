@@ -40,7 +40,6 @@ const DIALOGS: Array<[string, string, string]> = [
   ["sin-cliente", "dialogo-sin-cliente", "Factura B"],
   ["cargando", "dialogo-cargando", "Facturar venta"],
   ["error", "dialogo-error", "Facturar venta"],
-  ["cerrada", "dialogo-produccion-cerrada", "Facturar venta"],
 ]
 
 for (const size of SIZES) {

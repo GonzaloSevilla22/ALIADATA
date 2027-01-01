@@ -1,0 +1,32 @@
+# Ensayo de 20261103000001 y su rollback en el stack local
+-- antes (cuerpos de partida)
+_fiscal_sale_invoice_plan|ea8cc580f72a005d7f595a181e073b42|{postgres=X/postgres,service_role=X/postgres}|36248258a3198552d3a7c5554a645911|f
+rpc_emit_pending_cae|34dc10e07ee59ee6c3225876df28d7d9|{postgres=X/postgres,authenticated=X/postgres,service_role=X/postgres}|5c5ec552936178ffc6f3456d2345abee|t
+rpc_emit_sale_invoice|0d5d2562df4ca99a2284218ba8e49820|{postgres=X/postgres,authenticated=X/postgres,service_role=X/postgres}|6f677b792987774ad687a1fef0b1763f|t
+-- migración, 1a pasada
+NOTICE:  ri-produccion-abierta (introspección): OK — un Responsable Inscripto emite A y B también en produccion.
+exit 0
+-- migración, 2a pasada
+NOTICE:  ri-produccion-abierta (introspección): OK — un Responsable Inscripto emite A y B también en produccion.
+exit 0
+-- con la migración
+_fiscal_sale_invoice_plan|491319cdca250c0c88ef9caa0eaad9ff|{postgres=X/postgres,service_role=X/postgres}|d2b287e812e0043a20fa1cc0f92cb261|f
+rpc_emit_pending_cae|16bb191c76ec1f4b740880a486752acb|{postgres=X/postgres,authenticated=X/postgres,service_role=X/postgres}|57c4209daddb6fa77ed676e9a1950c9c|t
+rpc_emit_sale_invoice|0d5d2562df4ca99a2284218ba8e49820|{postgres=X/postgres,authenticated=X/postgres,service_role=X/postgres}|8b9cbdfb5e2ef9cecd9ce0883f14a080|t
+-- rollback
+NOTICE:  ri-produccion-abierta (rollback): OK — producción cerrada otra vez.
+exit 0
+-- con el rollback
+_fiscal_sale_invoice_plan|ea8cc580f72a005d7f595a181e073b42|{postgres=X/postgres,service_role=X/postgres}|36248258a3198552d3a7c5554a645911|f
+rpc_emit_pending_cae|34dc10e07ee59ee6c3225876df28d7d9|{postgres=X/postgres,authenticated=X/postgres,service_role=X/postgres}|5c5ec552936178ffc6f3456d2345abee|t
+rpc_emit_sale_invoice|0d5d2562df4ca99a2284218ba8e49820|{postgres=X/postgres,authenticated=X/postgres,service_role=X/postgres}|6f677b792987774ad687a1fef0b1763f|t
+-- rollback, 2a pasada
+NOTICE:  ri-produccion-abierta (rollback): OK — producción cerrada otra vez.
+exit 0
+-- migración otra vez
+NOTICE:  ri-produccion-abierta (introspección): OK — un Responsable Inscripto emite A y B también en produccion.
+exit 0
+-- final
+_fiscal_sale_invoice_plan|491319cdca250c0c88ef9caa0eaad9ff|{postgres=X/postgres,service_role=X/postgres}|d2b287e812e0043a20fa1cc0f92cb261|f
+rpc_emit_pending_cae|16bb191c76ec1f4b740880a486752acb|{postgres=X/postgres,authenticated=X/postgres,service_role=X/postgres}|57c4209daddb6fa77ed676e9a1950c9c|t
+rpc_emit_sale_invoice|0d5d2562df4ca99a2284218ba8e49820|{postgres=X/postgres,authenticated=X/postgres,service_role=X/postgres}|8b9cbdfb5e2ef9cecd9ce0883f14a080|t

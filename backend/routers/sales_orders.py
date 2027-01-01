@@ -140,7 +140,7 @@ async def emit_invoice(
 
     OQ-2: ruta bajo el router de ventas (cohesión con la orden, espeja /confirm).
     OQ-3: responde 200 con status='pending_cae' (emisión asíncrona — relay pg_cron).
-    Emisor RI: Factura A o B (en producción, 403 `ri_production_not_enabled`);
+    Emisor RI: Factura A o B, en el ambiente de su perfil;
     con datos faltantes, 409 `invoice_data_incomplete` con `blockers`.
 
     Idempotente: 409 si la orden ya tiene fiscal_document_id.

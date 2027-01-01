@@ -139,6 +139,11 @@ class Issuer:
             self.members[role] = user_id
         return self.members[role]
 
+    async def set_ambiente(self, ambiente: str) -> None:
+        await self.conn.execute(
+            "UPDATE public.fiscal_profiles SET ambiente = $2 WHERE account_id = $1",
+            self.account_id, ambiente)
+
     async def marks(self) -> tuple[int, int]:
         """(comprobantes, números reservados) — lo que un rechazo no puede tocar."""
         return (
@@ -255,13 +260,16 @@ async def test_resolver_matches_the_database_for_every_combination():
 
 # ── 5.7 — Vista previa y emisión A y B por HTTP ──────────────────────────────
 
+# 11.2: producción está abierta; lo mismo tiene que pasar en los dos ambientes.
+@pytest.mark.parametrize("ambiente", ["homologacion", "produccion"])
 @pytest.mark.parametrize(
     ("condition", "tax_id", "comprobante_type"),
     [("responsable_inscripto", CLIENT_CUIT, "factura_a"),
      ("consumidor_final", "30111222", "factura_b")],
 )
-async def test_preview_and_emission_agree(condition, tax_id, comprobante_type):
+async def test_preview_and_emission_agree(condition, tax_id, comprobante_type, ambiente):
     async with _issuers("responsable_inscripto") as (issuer,):
+        await issuer.set_ambiente(ambiente)
         order = await issuer.sale(
             await issuer.client(condition, tax_id),
             (await issuer.product("21"), "999.99"), (await issuer.product("10.5"), "333.33"),
@@ -283,6 +291,7 @@ async def test_preview_and_emission_agree(condition, tax_id, comprobante_type):
         assert preview["blockers"] == []
         document = await _document(issuer.conn, emitted.json()["fiscal_document_id"])
         assert document["comprobante_type"] == comprobante_type
+        assert document["ambiente"] == ambiente
         assert (document["total"], document["neto"], document["iva_amount"]) == (
             Decimal("1333.32"), Decimal("1128.10"), Decimal("205.22"))
         assert json.loads(document["iva_breakdown"])["alicuotas"] == [
@@ -315,6 +324,35 @@ async def test_blocked_emission_leaves_no_trace(client, price, codes):
         assert emitted.status_code == 409, emitted.text
         assert sorted(b["code"] for b in emitted.json()["blockers"]) == codes
         assert await issuer.marks() == before
+
+
+async def test_in_production_without_a_confirmed_mode_only_the_factura_b_goes_out():
+    """Así está la cuenta real el día de la apertura."""
+    async with _issuers("responsable_inscripto") as (issuer,):
+        await issuer.set_ambiente("produccion")
+        await issuer.conn.execute(
+            "UPDATE public.fiscal_profiles SET factura_a_modalidad = NULL "
+            "WHERE account_id = $1", issuer.account_id)
+        product = await issuer.product("21")
+        a_order = await issuer.sale(
+            await issuer.client("responsable_inscripto", CLIENT_CUIT), (product, "121"))
+        b_order = await issuer.sale(None, (product, "121"))
+        headers = _headers(issuer.user_id, issuer.account_id)
+        before = await issuer.marks()
+
+        async with _app() as http:
+            a_preview = await http.get(_preview_path(a_order), headers=headers)
+            a_emitted = await http.post(_emit_path(a_order), headers=headers)
+            assert await issuer.marks() == before
+            b_emitted = await http.post(_emit_path(b_order), headers=headers)
+
+        assert a_preview.status_code == 200, a_preview.text
+        assert [b["code"] for b in a_preview.json()["blockers"]] == ["invoice_a_mode_missing"]
+        assert a_emitted.status_code == 409, a_emitted.text
+        assert [b["code"] for b in a_emitted.json()["blockers"]] == ["invoice_a_mode_missing"]
+        assert b_emitted.status_code == 200, b_emitted.text
+        document = await _document(issuer.conn, b_emitted.json()["fiscal_document_id"])
+        assert (document["comprobante_type"], document["ambiente"]) == ("factura_b", "produccion")
 
 
 async def test_another_account_cannot_preview_or_emit():

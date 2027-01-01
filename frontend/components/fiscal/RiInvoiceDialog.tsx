@@ -188,7 +188,6 @@ export function RiInvoiceDialog({
   const pvIsActive = activePointsOfSale(pointsOfSale).some((pv) => pv.id === selectedPvId)
   const failure = error && !isFetching ? error : null
   const failureCode = failure instanceof PythonApiError ? failure.code : undefined
-  const productionClosed = failureCode === "ri_production_not_enabled"
   const shown = failure ? undefined : preview
 
   const comprobanteType = shown?.comprobante_type ?? null
@@ -240,13 +239,7 @@ export function RiInvoiceDialog({
             </p>
           )}
 
-          {productionClosed && (
-            <p className="rounded-md border border-border bg-muted/30 p-3 text-sm text-foreground">
-              {translateEmitInvoiceError(failure?.message ?? "", failureCode)}
-            </p>
-          )}
-
-          {failure && !productionClosed && (
+          {failure && (
             <div
               role="alert"
               className="flex flex-col items-start gap-2 rounded-md border border-destructive/30 bg-destructive/10 p-3 text-sm text-foreground"
