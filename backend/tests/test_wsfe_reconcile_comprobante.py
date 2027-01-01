@@ -212,6 +212,6 @@ async def test_sin_autorizado_no_hay_comprobante(det):
 @pytest.mark.asyncio
 async def test_la_traduccion_no_escribe_valores_en_el_log(caplog):
     caplog.set_level("DEBUG")
-    await _consultar(_result_get(ImpTotal=98765.43, DocNro="30999999995x", MonCotiz="uno"))
+    await _consultar(_result_get(ImpTotal=98765.43, DocNro="30712345671x", MonCotiz="uno"))
     assert "98765" not in caplog.text
-    assert "30999999995" not in caplog.text
+    assert "30712345671" not in caplog.text

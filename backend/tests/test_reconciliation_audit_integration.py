@@ -89,7 +89,7 @@ async def test_la_lectura_de_la_auditoria():
 
         # El CUIT no sigue al perfil: es el del comprobante.
         await conn.execute(
-            "UPDATE public.fiscal_profiles SET cuit = '27-00000000-6' "
+            "UPDATE public.fiscal_profiles SET cuit = '20-11111111-2' "
             "WHERE account_id = (SELECT account_id FROM public.fiscal_documents WHERE id = $1)",
             autorizado,
         )

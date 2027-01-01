@@ -54,6 +54,9 @@ RESULTADOS = (
 
 _AMBIENTES = ("homologacion", "produccion")
 
+# Si alguno no es lo consultado, la respuesta es sobre otro comprobante.
+_ECO = frozenset({"CbteTipo", "PtoVta", "CbteDesde"})
+
 
 class _AuditRepo(Protocol):
     async def list_authorized_for_audit(
@@ -138,8 +141,8 @@ def _evaluar(doc: dict, request: CAERequest, rec: ReconcileResponse) -> dict:
     )
     result, differing = comparison.verdict, comparison.differing
     # Otro CAE en ese número ya es otro comprobante (el que coincide no prueba
-    # nada: pudo copiarse).
-    if str(rec.cae or "") != str(doc.get("cae") or ""):
+    # nada: pudo copiarse). Salvo que la respuesta sea sobre otra consulta.
+    if not _ECO.intersection(comparison.unverifiable) and str(rec.cae or "") != str(doc.get("cae") or ""):
         result, differing = ES_OTRO, (*differing, "CodAutorizacion")
 
     found: dict = {"result": result, "differing": differing, "unverifiable": comparison.unverifiable}

@@ -352,10 +352,20 @@ class TestBordes:
 
     def test_el_resultado_no_lleva_valores(self):
         ajeno = _en_arca(
-            _factura_a(), imp_total=D("98765.43"), doc_nro=30999999995, cbte_fch=AYER,
+            _factura_a(), imp_total=D("98765.43"), doc_nro=30712345671, cbte_fch=AYER,
             mon_id="DOL", imp_trib=D("777.77"), iva=(IvaRateAmount(9, D("55555.55"), D("1388.89")),),
         )
         resultado = _comparar(_factura_a(), ajeno)
         nombres = {"ImpTotal", "ImpNeto", "ImpIVA", "Iva", "DocNro", "CbteFch", "MonId", "ImpTrib"}
         assert set(resultado.differing) == nombres - {"ImpNeto", "ImpIVA"}
         assert not any(c.isdigit() for c in repr(resultado))
+
+
+def test_los_nombres_que_usan_el_adapter_y_la_sonda_siguen_estando():
+    from backend.services.fiscal import wsfe_adapter
+
+    assert wsfe_adapter._CBTE_CON_IVA == {1, 2, 3, 6, 7, 8}
+    assert wsfe_adapter._cbte_tipo("factura_c") == 11
+    assert wsfe_adapter._iva_discriminado(_factura_b()) == (
+        D("1000.00"), D("210.00"), [{"Id": 5, "BaseImp": 1000.0, "Importe": 210.0}])
+    assert wsfe_adapter._CONDICION_IVA_RECEPTOR_ID["consumidor_final"] == 5

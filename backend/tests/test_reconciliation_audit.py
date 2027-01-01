@@ -34,7 +34,7 @@ def _doc(**overrides) -> dict:
         "id": DOC, "account_id": "acc00000-0000-4000-8000-000000000000",
         "comprobante_type": "factura_c", "punto_de_venta": 3, "number": 501,
         "total": D("32500.00"), "cae": CAE, "emisor_cuit": "20-12345678-6",
-        "cuit": "27-00000000-6", "ambiente": "produccion", "status": "authorized",
+        "cuit": "20-11111111-2", "ambiente": "produccion", "status": "authorized",
         "created_at": ALTA, "authorized_at": AUTORIZADO,
         "fecha_comprobante": datetime.date(2026, 6, 23),
         "receptor_iva_condition": None, "receptor_doc_tipo": None, "receptor_doc_nro": None,
@@ -229,7 +229,7 @@ async def test_la_lectura_es_un_select_con_filtros():
 
 @pytest.mark.asyncio
 async def test_el_resumen_lleva_conteos_nombres_y_la_forma_de_fch_proceso():
-    ajeno = _voucher(imp_total=D("98765.43"), doc_tipo=80, doc_nro=30999999995,
+    ajeno = _voucher(imp_total=D("98765.43"), doc_tipo=80, doc_nro=30712345671,
                      cbte_fch=datetime.date(2026, 6, 1), fch_proceso="20260601")
     ilegible = _voucher(imp_total=None, mon_id=None, fch_proceso=None,
                         unreadable=frozenset({"ImpTotal"}))
@@ -251,7 +251,7 @@ async def test_el_resumen_lleva_conteos_nombres_y_la_forma_de_fch_proceso():
     assert "MonId: 2 de 3" in resumen
     assert "Iva: 0 de 3" in resumen
 
-    prohibidos = ids + [CAE, "79999999999999", "32500", "98765", "30999999995", "12345678",
+    prohibidos = ids + [CAE, "79999999999999", "32500", "98765", "30712345671", "12345678",
                         "2026", "501", "PES"]
     for valor in prohibidos:
         assert valor not in resumen, valor
@@ -321,3 +321,11 @@ async def test_el_script_escribe_solo_el_resumen(monkeypatch, tmp_path, capsys, 
     assert DOC in consola and DOC not in archivo
     assert "Comprobantes: 1" in archivo and "0003-00000501" not in archivo
     conn.close.assert_awaited_once()
+
+
+@pytest.mark.asyncio
+async def test_una_respuesta_sobre_otro_numero_no_es_una_diferencia():
+    """Ni por el CAE: la respuesta no es sobre el comprobante consultado."""
+    row, _ = await _auditar(rec=_rec(_voucher(cbte_desde=502), cae="79999999999999"))
+
+    assert (row.result, row.differing, row.unverifiable) == (dv.SIN_VEREDICTO, (), ("CbteDesde",))
