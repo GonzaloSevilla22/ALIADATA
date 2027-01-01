@@ -41,7 +41,9 @@ El sistema SHALL persistir un perfil fiscal por cuenta en la tabla `fiscal_profi
 
 ### Requirement: Ambiente AFIP configurable por cuenta
 
-El sistema SHALL resolver el ambiente AFIP (homologación o producción) a partir de `fiscal_profiles.ambiente` de la cuenta emisora, no de una variable de entorno global. El cutover de una cuenta a producción SHALL consistir en cambiar `ambiente` a `'produccion'` y subir el certificado real, sin requerir cambios de código ni re-deploy.
+El sistema SHALL resolver el ambiente AFIP (homologación o producción) a partir de `fiscal_profiles.ambiente` de la cuenta emisora, no de una variable de entorno global. El cutover de una cuenta a producción SHALL consistir en cambiar `ambiente` a `'produccion'`, sin requerir cambios de código ni re-deploy.
+
+**MODIFIED por `fiscal-config-rol-guard`.** Reason: el cutover ya no incluye subir un certificado por cuenta, porque la credencial con la que se firma es la de la plataforma (capability `afip-platform-credential`). El cambio de ambiente SHALL estar reservado a dueño y administrador (ver «La configuración fiscal sólo la escriben el dueño y el administrador») y SHALL quedar registrado (ver «Rastro de los cambios de configuración fiscal»).
 
 #### Scenario: El adaptador WSFE usa el ambiente del perfil de la cuenta
 
@@ -54,11 +56,19 @@ El sistema SHALL resolver el ambiente AFIP (homologación o producción) a parti
 - **WHEN** se crea un perfil fiscal sin especificar `ambiente`
 - **THEN** el perfil queda en `'homologacion'`
 
+#### Scenario: Un vendedor no puede cambiar el ambiente
+
+- **GIVEN** una cuenta con `ambiente = 'produccion'` y un miembro cuyo único rol activo es vendedor
+- **WHEN** ese miembro intenta pasar el perfil a `'homologacion'`, por la API o por PostgREST
+- **THEN** la operación es rechazada y el perfil sigue en `'produccion'`
+
 ---
 
 ### Requirement: RLS del perfil fiscal por account_id
 
-El sistema SHALL proteger `fiscal_profiles` con RLS basada en `account_id`: SELECT permitido a los miembros de la cuenta (`account_id = ANY(current_account_ids())`); INSERT y UPDATE permitidos solo a `owner`/`admin` (`is_account_writer(account_id)` en WITH CHECK).
+El sistema SHALL proteger la lectura de `fiscal_profiles` con RLS basada en `account_id`: SELECT permitido a los miembros de la cuenta activa (`account_id IN (SELECT current_account_ids())`). La RLS distingue a quien escribe de quien sólo lee, y NOT SHALL ser el mecanismo que separa al dueño y al administrador del resto de los roles de carga: esa regla la hace cumplir «La configuración fiscal sólo la escriben el dueño y el administrador». El rol `anon` NOT SHALL tener ningún privilegio sobre la tabla, y `authenticated` NOT SHALL tener `DELETE` ni `TRUNCATE`.
+
+**MODIFIED por `fiscal-config-rol-guard`.** Reason: el requirement decía «INSERT y UPDATE permitidos solo a `owner`/`admin` (`is_account_writer(account_id)`)». Desde `v3-rbac-multirole`, `is_account_writer` es verdadera para siete de los ocho roles del catálogo, así que el mecanismo citado dejó de cumplir la regla.
 
 #### Scenario: Miembro de otra cuenta no ve el perfil fiscal
 
@@ -66,19 +76,27 @@ El sistema SHALL proteger `fiscal_profiles` con RLS basada en `account_id`: SELE
 - **WHEN** un miembro de A consulta `fiscal_profiles`
 - **THEN** solo recibe el perfil de A (RLS aísla)
 
-#### Scenario: Member no puede editar el perfil fiscal
+#### Scenario: Un observador no puede editar el perfil fiscal
 
-- **GIVEN** un usuario con rol `member` en la cuenta
+- **GIVEN** un miembro cuyo único rol activo es observador
 - **WHEN** intenta UPDATE sobre `fiscal_profiles` de su cuenta
-- **THEN** la RLS rechaza la operación (solo owner/admin)
+- **THEN** la operación es rechazada y el perfil no cambia
+
+#### Scenario: Nadie borra ni vacía el perfil por PostgREST
+
+- **GIVEN** un usuario `authenticated`, sea cual sea su rol en la cuenta
+- **WHEN** intenta `DELETE` o `TRUNCATE` sobre `fiscal_profiles`
+- **THEN** la operación es rechazada por falta de privilegio
 
 ---
 
 ### Requirement: Puntos de venta de la organización (multi-PV)
 
-El sistema SHALL persistir los puntos de venta AFIP de una cuenta en la tabla `points_of_sale` (`id` UUID PK, `fiscal_profile_id` UUID FK NOT NULL `fiscal_profiles`, `account_id` UUID FK NOT NULL `accounts` (desnormalizado para RLS), `branch_id` UUID FK NULL `branches`, `numero` INTEGER NOT NULL, `is_active` BOOLEAN NOT NULL DEFAULT TRUE, `is_default` BOOLEAN NOT NULL DEFAULT FALSE, `created_at` TIMESTAMPTZ), con UNIQUE `(fiscal_profile_id, numero)`. Una cuenta SHALL poder registrar **dos o más** puntos de venta, sin límite artificial de cantidad. `numero` es el número de punto de venta dado de alta ante AFIP. `branch_id` es opcional en V2.1 (el vínculo con la sucursal se endurece cuando el POS emita, C-29). La tabla SHALL tener RLS por `account_id` (SELECT a miembros de la cuenta; INSERT/UPDATE a `owner`/`admin` vía `is_account_writer(account_id)` en WITH CHECK).
+El sistema SHALL persistir los puntos de venta AFIP de una cuenta en la tabla `points_of_sale` (`id` UUID PK, `fiscal_profile_id` UUID FK NOT NULL `fiscal_profiles`, `account_id` UUID FK NOT NULL `accounts` (desnormalizado para RLS), `branch_id` UUID FK NULL `branches`, `numero` INTEGER NOT NULL, `is_active` BOOLEAN NOT NULL DEFAULT TRUE, `is_default` BOOLEAN NOT NULL DEFAULT FALSE, `created_at` TIMESTAMPTZ), con UNIQUE `(fiscal_profile_id, numero)`. Una cuenta SHALL poder registrar **dos o más** puntos de venta, sin límite artificial de cantidad. `numero` es el número de punto de venta dado de alta ante AFIP. `branch_id` es opcional en V2.1 (el vínculo con la sucursal se endurece cuando el POS emita, C-29). La tabla SHALL tener RLS por `account_id` para la lectura (SELECT a los miembros de la cuenta). La escritura SHALL quedar reservada a dueño y administrador según «La configuración fiscal sólo la escriben el dueño y el administrador».
 
 **MODIFIED por `punto-venta-seleccion` (2026-09-25).** Reason: con dos o más puntos de venta activos no había forma de decir cuál usar por defecto, y la emisión sin PV explícito fallaba siempre (`P0422`) — en prod, el 100% de las cuentas con puntos de venta tiene dos activos. Una cuenta SHALL poder marcar **como mucho un** punto de venta como **predeterminado** (`is_default = true`), garantizado por un índice único parcial sobre `account_id` donde `is_default`. Sólo un punto de venta **activo** SHALL poder ser predeterminado (CHECK `NOT is_default OR is_active`). Desactivar el punto de venta predeterminado SHALL quitarle la marca en la misma operación, de modo que la cuenta queda sin predeterminado (nunca con uno inactivo). Ninguna cuenta existente SHALL recibir un predeterminado automáticamente: la marca la pone el dueño.
+
+**MODIFIED por `fiscal-config-rol-guard`.** Reason: la regla de rol se exigía sólo para `is_default`; el alta, la baja y el cambio de número quedaban abiertos a los siete roles de carga.
 
 #### Scenario: La cuenta registra dos puntos de venta
 
@@ -98,11 +116,11 @@ El sistema SHALL persistir los puntos de venta AFIP de una cuenta en la tabla `p
 - **WHEN** el owner lo desactiva
 - **THEN** la fila queda con `is_active = false` y deja de ofrecerse como PV emisor (no se borra; conserva su historial y secuencia)
 
-#### Scenario: Member no puede crear ni desactivar puntos de venta
+#### Scenario: Un vendedor no puede crear ni desactivar puntos de venta
 
-- **GIVEN** un usuario con rol `member` en la cuenta
-- **WHEN** intenta INSERT o UPDATE sobre `points_of_sale`
-- **THEN** la RLS rechaza la operación (solo owner/admin)
+- **GIVEN** un miembro cuyo único rol activo es vendedor
+- **WHEN** intenta INSERT o UPDATE sobre `points_of_sale`, por la API o por PostgREST
+- **THEN** la base rechaza la operación y ninguna fila cambia
 
 #### Scenario: La RLS aísla los puntos de venta por cuenta
 
@@ -224,6 +242,8 @@ El backend Python SHALL exponer un router `fiscal` con endpoints para leer y cre
 
 **Agregado por `factura-fiscal-imprimible`.** `FiscalProfileCreate` y `FiscalProfileOut` SHALL incluir `razon_social`, `nombre_fantasia`, `domicilio_comercial`, `iibb_numero` e `inicio_actividades`. El upsert SHALL ser tri-estado para estos campos y para `iibb_condition`: un campo ausente del payload conserva el valor guardado; un `null` explícito lo borra; un valor lo reemplaza. El schema SHALL rechazar con 422, antes de tocar la DB, textos por encima de su largo máximo (razón social y nombre de fantasía 120, domicilio 200, IIBB 30) y un `inicio_actividades` posterior a la fecha actual.
 
+**MODIFIED por `fiscal-config-rol-guard`.** Reason: la escritura se autorizaba con el rol de plataforma del token, que tiene todo usuario. El service SHALL exigir la capacidad de configurar la cuenta (`CAN_CONFIGURE`: dueño o administrador de la cuenta activa, resuelta contra la base) antes de escribir, y SHALL responder 403 con `code = insufficient_role` a quien no la tiene, sin tocar el perfil. El rol de plataforma del token NOT SHALL bastar para autorizar esta escritura. `certificado_afip_path` NOT SHALL aceptarse como entrada. La lectura (`GET /fiscal/profile`) sigue abierta a todo miembro de la cuenta.
+
 #### Scenario: Obtener el perfil fiscal de la cuenta
 
 - **WHEN** se hace GET `/fiscal/profile` con un usuario cuya cuenta tiene perfil
@@ -256,13 +276,38 @@ El backend Python SHALL exponer un router `fiscal` con endpoints para leer y cre
 - **WHEN** se hace POST `/fiscal/profile` con `inicio_actividades` posterior a hoy
 - **THEN** la API responde 422 sin tocar la DB
 
+#### Scenario: Un vendedor no puede guardar el perfil fiscal
+
+- **GIVEN** un miembro cuyo único rol activo es vendedor
+- **WHEN** hace POST o PUT `/fiscal/profile`
+- **THEN** la API responde 403 con `code = insufficient_role` y el perfil no cambia
+
+#### Scenario: Un administrador guarda el perfil fiscal
+
+- **GIVEN** un miembro con rol activo de administrador
+- **WHEN** hace POST `/fiscal/profile` con datos válidos
+- **THEN** la API responde 200 y el perfil queda guardado
+
+#### Scenario: Un rol de administrador revocado deja de autorizar sin esperar al token
+
+- **GIVEN** un miembro cuyo token todavía declara el rol de administrador, revocado después de emitirse el token
+- **WHEN** hace POST `/fiscal/profile`
+- **THEN** la API responde 403, porque la capacidad se resuelve contra la base
+
+#### Scenario: El path del certificado no se acepta como entrada
+
+- **WHEN** un dueño hace POST `/fiscal/profile` incluyendo `certificado_afip_path`
+- **THEN** el valor guardado de `certificado_afip_path` no cambia
+
 ---
 
 ### Requirement: API de puntos de venta
 
-El backend Python SHALL exponer en el router `fiscal` endpoints para listar, crear, desactivar y marcar como predeterminado los puntos de venta de la cuenta activa: `GET /fiscal/points-of-sale`, `POST /fiscal/points-of-sale`, `PATCH /fiscal/points-of-sale/{id}` (desactivar), `POST /fiscal/points-of-sale/{id}/default` (marcar como predeterminado) y `DELETE /fiscal/points-of-sale/default` (dejar la cuenta sin predeterminado). El acceso a datos vive en `PointOfSaleRepository` vía JWT-passthrough; los guards de rol (`owner`/`admin`) viven en el service, no en el router. Los schemas `PointOfSaleCreate`/`PointOfSaleOut` (Pydantic v2) SHALL validar `numero` (entero positivo) y exponer `branch_id` opcional; `PointOfSaleOut` SHALL exponer `is_default`.
+El backend Python SHALL exponer en el router `fiscal` endpoints para listar, crear, desactivar y marcar como predeterminado los puntos de venta de la cuenta activa: `GET /fiscal/points-of-sale`, `POST /fiscal/points-of-sale`, `PATCH /fiscal/points-of-sale/{id}` (desactivar), `POST /fiscal/points-of-sale/{id}/default` (marcar como predeterminado) y `DELETE /fiscal/points-of-sale/default` (dejar la cuenta sin predeterminado). El acceso a datos vive en `PointOfSaleRepository` vía JWT-passthrough. El service SHALL exigir la capacidad de configurar la cuenta (`CAN_CONFIGURE`: dueño o administrador, resuelta contra la base) para **toda** escritura —alta, baja y predeterminado—, y el control NOT SHALL vivir en el router. Los schemas `PointOfSaleCreate`/`PointOfSaleOut` (Pydantic v2) SHALL validar `numero` (entero positivo) y exponer `branch_id` opcional; `PointOfSaleOut` SHALL exponer `is_default`.
 
 **MODIFIED por `punto-venta-seleccion` (2026-09-25).** Reason: se agregan los dos endpoints del predeterminado y el campo `is_default`. Marcar un PV como predeterminado SHALL quitar la marca de cualquier otro PV de la cuenta y marcar el pedido dentro de la misma transacción, filtrando explícitamente por `account_id` (la RLS es red, no guard único). Marcar un PV inexistente, de otra cuenta o inactivo SHALL responder 404 sin modificar la marca vigente.
+
+**MODIFIED por `fiscal-config-rol-guard`.** Reason: el alta y la baja se autorizaban con el rol de plataforma del token (`require_role`), que tiene todo usuario; sólo el predeterminado exigía el rol de la cuenta. El rechazo SHALL responder 403 con `code = insufficient_role`.
 
 #### Scenario: Listar los puntos de venta de la cuenta
 
@@ -274,11 +319,17 @@ El backend Python SHALL exponer en el router `fiscal` endpoints para listar, cre
 - **WHEN** se hace POST `/fiscal/points-of-sale` con un `numero` que ya existe para el perfil de la cuenta
 - **THEN** la API responde 409 (violación del UNIQUE `(fiscal_profile_id, numero)`)
 
-#### Scenario: Member no puede crear un punto de venta
+#### Scenario: Un cajero no puede crear un punto de venta
 
-- **GIVEN** un usuario con rol `member` en la cuenta
+- **GIVEN** un miembro cuyo único rol activo es cajero
 - **WHEN** hace POST `/fiscal/points-of-sale`
-- **THEN** la API responde 403 (guard `require_role` owner/admin)
+- **THEN** la API responde 403 con `code = insufficient_role` y no se crea ningún punto de venta
+
+#### Scenario: Un vendedor no puede desactivar un punto de venta
+
+- **GIVEN** un miembro cuyo único rol activo es vendedor y un punto de venta activo
+- **WHEN** hace PATCH `/fiscal/points-of-sale/{id}`
+- **THEN** la API responde 403 con `code = insufficient_role` y el punto de venta sigue activo
 
 #### Scenario: Marcar un predeterminado reemplaza al anterior
 
@@ -298,9 +349,9 @@ El backend Python SHALL exponer en el router `fiscal` endpoints para listar, cre
 - **WHEN** el owner hace DELETE `/fiscal/points-of-sale/default`
 - **THEN** la respuesta es 204 y ningún PV de la cuenta queda con `is_default = true`
 
-#### Scenario: Member no puede cambiar el predeterminado
+#### Scenario: Un vendedor no puede cambiar el predeterminado
 
-- **GIVEN** un usuario con rol `member` en la cuenta
+- **GIVEN** un miembro cuyo único rol activo es vendedor
 - **WHEN** hace POST `/fiscal/points-of-sale/{id}/default` o DELETE `/fiscal/points-of-sale/default`
 - **THEN** la API responde 403 y la marca no cambia
 
@@ -308,11 +359,13 @@ El backend Python SHALL exponer en el router `fiscal` endpoints para listar, cre
 
 ### Requirement: UI de configuración fiscal
 
-El frontend SHALL proveer una página `/configuracion/fiscal` con un formulario del perfil fiscal (CUIT, condición IVA, IIBB, ambiente), un **CRUD mínimo de puntos de venta** (listar / agregar / desactivar / marcar como predeterminado, sin límite de cantidad) y una **guía de onboarding de la delegación en ARCA** que reemplaza los controles de upload del certificado. La guía SHALL mostrar el paso a paso para autorizar a EmprendeSmart (con el CUIT representante de la plataforma) en ARCA → Administrador de Relaciones → Facturación Electrónica, y SHALL ofrecer el control para atestiguar que la delegación fue autorizada (flag `delegacion_autorizada`). La sección de upload de certificado/clave privada (`CertUploadSection`) SHALL eliminarse u ocultarse del flujo de delegación. El CUIT SHALL validarse con el algoritmo módulo 11 (reusando el validador `isValidCuit` de C-22) antes de permitir guardar.
+El frontend SHALL proveer una página `/configuracion/fiscal` con un formulario del perfil fiscal (CUIT, condición IVA, IIBB, ambiente), un **CRUD mínimo de puntos de venta** (listar / agregar / desactivar / marcar como predeterminado, sin límite de cantidad) y una **guía de onboarding de la delegación en ARCA**. La guía SHALL mostrar el paso a paso para autorizar a EmprendeSmart (con el CUIT representante de la plataforma) en ARCA → Administrador de Relaciones → Facturación Electrónica, y SHALL ofrecer el control para atestiguar que la delegación fue autorizada (flag `delegacion_autorizada`). La carga de certificado y clave privada por cuenta NOT SHALL existir en la interfaz. El CUIT SHALL validarse con el algoritmo módulo 11 (reusando el validador `isValidCuit` de C-22) antes de permitir guardar.
 
 **MODIFIED por `punto-venta-seleccion` (2026-09-25).** Reason: la lista de puntos de venta SHALL mostrar cuál es el predeterminado (badge "Predeterminado") y SHALL ofrecer, en cada PV activo que no lo es, una acción accesible "Usar como predeterminado", y en el predeterminado una acción "Quitar predeterminado". Cuando la cuenta tiene dos o más PV activos y ninguno predeterminado, la sección SHALL explicar en una línea para qué sirve marcar uno (qué PV se usa si no se elige al facturar). Los números de PV SHALL mostrarse con el formato de ARCA (4 dígitos, `0003`) usando el mismo helper que el comprobante.
 
 **Agregado por `factura-fiscal-imprimible`.** La página SHALL incluir una sección "Datos para imprimir la factura" con razón social, nombre de fantasía (opcional), domicilio comercial, número de Ingresos Brutos e inicio de actividades, y SHALL mostrar un aviso que nombre los datos que faltan para poder imprimir facturas mientras falte alguno. La sección SHALL usar los componentes de formulario y los tokens semánticos del resto de la página y verse correctamente en desktop y en móvil, en tema claro y oscuro.
+
+**MODIFIED por `fiscal-config-rol-guard`.** Reason: la página se mostraba editable a todo miembro de la cuenta. La página SHALL mostrarse a todo miembro; a quien no tiene la capacidad de configurar (`CAN_CONFIGURE`) SHALL mostrarle los mismos datos en **sólo lectura** —campos deshabilitados y sin las acciones de guardar, atestiguar la delegación, registrar, desactivar ni marcar un punto de venta como predeterminado— junto con un aviso que diga que sólo el dueño o un administrador pueden cambiarlos. Mientras el conjunto de roles del usuario no se resolvió, la página NOT SHALL bloquear ninguna acción (la barrera es el servidor). El modo de sólo lectura SHALL usar los componentes y tokens del resto de la página y verse correctamente en desktop y en móvil, en tema claro y oscuro. Los avisos de otras pantallas que mandan a configurar lo fiscal SHALL decirle a quien no puede configurar que se lo pida al dueño o a un administrador.
 
 #### Scenario: Guardar el perfil fiscal con CUIT válido
 
@@ -369,9 +422,33 @@ El frontend SHALL proveer una página `/configuracion/fiscal` con un formulario 
 - **WHEN** el owner abre `/configuracion/fiscal`
 - **THEN** ve un aviso que dice que para imprimir facturas falta completar el domicilio comercial y el inicio de actividades
 
+#### Scenario: Un vendedor ve la configuración fiscal en sólo lectura
+
+- **GIVEN** un miembro cuyo único rol activo es vendedor, en una cuenta con perfil fiscal y dos puntos de venta
+- **WHEN** abre Configuración → AFIP o `/configuracion/fiscal`
+- **THEN** ve el CUIT, la condición de IVA, el ambiente, el estado de la delegación y los puntos de venta
+- **AND** los campos están deshabilitados y no hay botones para guardar, registrar, desactivar ni marcar un predeterminado
+- **AND** ve el aviso de que sólo el dueño o un administrador pueden cambiar la configuración fiscal
+
+#### Scenario: Un administrador ve la configuración editable
+
+- **GIVEN** un miembro con rol activo de administrador
+- **WHEN** abre `/configuracion/fiscal`
+- **THEN** ve los formularios y las acciones de puntos de venta habilitados, sin el aviso de sólo lectura
+
+#### Scenario: El aviso de un bloqueo fiscal no manda a configurar a quien no puede
+
+- **GIVEN** un cajero en una cuenta que todavía no atestiguó la delegación
+- **WHEN** intenta facturar una venta y la pantalla le explica el bloqueo
+- **THEN** el aviso le dice que le pida al dueño o a un administrador que complete la configuración fiscal
+
+---
+
 ### Requirement: Onboarding de delegación ARCA en el perfil fiscal
 
-El sistema SHALL guiar al usuario para autorizar a EmprendeSmart como **representante** del servicio "Facturación Electrónica" en ARCA (Administrador de Relaciones de Clave Fiscal), reemplazando el trámite de certificado por usuario. El perfil fiscal SHALL persistir una **atestación de delegación** por cuenta (flag booleano, p. ej. `fiscal_profiles.delegacion_autorizada DEFAULT FALSE`), editable solo por `owner`/`admin` (misma RLS que el resto del perfil). La API del perfil (`FiscalProfileOut`) SHALL exponer ese flag y el CUIT representante de la plataforma necesario para mostrar el paso a paso de la autorización. La atestación NO SHALL tratarse como verificación: la confirmación real de que la delegación está vigente es que `FECAESolicitar` se autorice (estrategia "intentar y exponer el error").
+El sistema SHALL guiar al usuario para autorizar a EmprendeSmart como **representante** del servicio "Facturación Electrónica" en ARCA (Administrador de Relaciones de Clave Fiscal), reemplazando el trámite de certificado por usuario. El perfil fiscal SHALL persistir una **atestación de delegación** por cuenta (flag booleano, p. ej. `fiscal_profiles.delegacion_autorizada DEFAULT FALSE`), editable sólo por dueño y administrador (la misma regla que el resto del perfil: «La configuración fiscal sólo la escriben el dueño y el administrador»). La API del perfil (`FiscalProfileOut`) SHALL exponer ese flag y el CUIT representante de la plataforma necesario para mostrar el paso a paso de la autorización. La atestación NO SHALL tratarse como verificación: la confirmación real de que la delegación está vigente es que `FECAESolicitar` se autorice (estrategia "intentar y exponer el error").
+
+**MODIFIED por `fiscal-config-rol-guard`.** Reason: el requirement citaba «misma RLS que el resto del perfil» y un guard `require_role`, y ninguno de los dos distinguía al dueño y al administrador del resto de los roles de carga.
 
 #### Scenario: La cuenta atestigua la delegación
 
@@ -384,9 +461,211 @@ El sistema SHALL guiar al usuario para autorizar a EmprendeSmart como **represen
 - **THEN** la respuesta incluye el estado de la delegación (`delegacion_autorizada`) y el CUIT representante de la plataforma para guiar la autorización
 - **AND** nunca incluye material criptográfico (ni de la cuenta ni del representante)
 
-#### Scenario: Member no puede atestiguar la delegación
+#### Scenario: Un vendedor no puede atestiguar la delegación
 
-- **GIVEN** un usuario con rol `member` en la cuenta
-- **WHEN** intenta cambiar el flag de delegación
-- **THEN** la API responde 403 (guard `require_role` owner/admin)
+- **GIVEN** un miembro cuyo único rol activo es vendedor
+- **WHEN** intenta cambiar el flag de delegación, por la API o por PostgREST
+- **THEN** la operación es rechazada (403 con `code = insufficient_role` por la API) y el flag no cambia
+
+### Requirement: La configuración fiscal sólo la escriben el dueño y el administrador
+
+El sistema SHALL rechazar toda alta y todo cambio sobre `fiscal_profiles` y `points_of_sale` hechos por un usuario que no tenga un rol activo de dueño (`owner`) o administrador (`admin`) en la cuenta de la fila, cualquiera sea el camino: la API, PostgREST o una función de la base. El control SHALL vivir en la base, en un punto de paso obligado de las dos tablas, y SHALL distinguir a quien no escribe en la cuenta (`P0401`) de quien escribe pero no configura (`P0403 insufficient_role`). `account_id` NOT SHALL poder cambiarse en ninguna de las dos tablas, ni `fiscal_profile_id` en `points_of_sale`. El borrado de filas de las dos tablas NOT SHALL estar disponible para los roles `anon` y `authenticated`, y el borrado en cascada de una cuenta que se elimina NOT SHALL quedar bloqueado por este control. El control SHALL aplicar a toda sesión que corra con un rol de aplicación (`authenticated` o `anon`), incluida una escritura hecha desde una función de la base invocada por ese usuario, y NOT SHALL alcanzar a las sesiones privilegiadas (migraciones, tareas programadas, rol de servicio). El conjunto de roles SHALL declararse una vez en la base, una en el backend y una en la interfaz, y un test SHALL fallar si divergen.
+
+#### Scenario: Un vendedor no puede cambiar el perfil fiscal por PostgREST
+
+- **GIVEN** un miembro cuyo único rol activo es vendedor
+- **WHEN** envía un `UPDATE` de `ambiente`, `cuit`, `iva_condition` o `delegacion_autorizada` sobre el perfil de su cuenta
+- **THEN** la base rechaza la operación con `P0403` y ninguna columna cambia
+
+#### Scenario: Ningún rol de carga que no configura puede escribir
+
+- **GIVEN** cinco miembros cuyo único rol activo es, respectivamente, vendedor, cajero, depósito, compras y contable
+- **WHEN** cada uno intenta crear o cambiar el perfil fiscal o un punto de venta
+- **THEN** los cinco son rechazados con `P0403`
+
+#### Scenario: El observador es rechazado como quien no escribe
+
+- **GIVEN** un miembro cuyo único rol activo es observador
+- **WHEN** intenta cambiar el perfil fiscal o un punto de venta
+- **THEN** la operación es rechazada y ninguna fila cambia
+
+#### Scenario: El dueño y el administrador escriben con normalidad
+
+- **GIVEN** un dueño y un administrador de la misma cuenta
+- **WHEN** cada uno cambia el perfil fiscal y da de alta y de baja un punto de venta
+- **THEN** las operaciones se aplican
+
+#### Scenario: Un rol de configuración vencido no autoriza
+
+- **GIVEN** un miembro cuyo rol de administrador ya venció y que conserva el de vendedor
+- **WHEN** intenta cambiar el perfil fiscal
+- **THEN** la base rechaza la operación con `P0403`
+
+#### Scenario: Un perfil no se muda de cuenta
+
+- **GIVEN** un usuario que es dueño de dos cuentas
+- **WHEN** intenta cambiar el `account_id` del perfil fiscal o de un punto de venta de una hacia la otra
+- **THEN** la operación es rechazada
+
+#### Scenario: Una sesión privilegiada escribe sin pasar por el control
+
+- **GIVEN** una sesión con un rol privilegiado de la base, que no es un rol de aplicación
+- **WHEN** actualiza una columna de `fiscal_profiles`
+- **THEN** la actualización se aplica, haya o no un usuario en la sesión
+
+#### Scenario: Una función invocada por un vendedor tampoco escribe
+
+- **GIVEN** una función `SECURITY DEFINER` de la base que actualiza el perfil fiscal
+- **WHEN** la invoca un miembro cuyo único rol activo es vendedor
+- **THEN** la escritura es rechazada con `P0403`
+
+#### Scenario: Una sesión de aplicación sin usuario no escribe
+
+- **GIVEN** una sesión con el rol `authenticated` y sin usuario identificado
+- **WHEN** intenta crear o cambiar un perfil fiscal o un punto de venta
+- **THEN** la operación es rechazada
+
+#### Scenario: Eliminar una cuenta sigue borrando su configuración fiscal
+
+- **GIVEN** una cuenta con perfil fiscal y puntos de venta
+- **WHEN** la cuenta se elimina
+- **THEN** su perfil fiscal y sus puntos de venta se borran en cascada, sin que el control de rol lo impida
+
+#### Scenario: El control no depende de la puerta
+
+- **GIVEN** un miembro cuyo único rol activo es cajero
+- **WHEN** intenta desactivar un punto de venta primero por la API y después por PostgREST
+- **THEN** los dos intentos son rechazados y el punto de venta sigue activo
+
+---
+
+### Requirement: Rastro de los cambios de configuración fiscal
+
+El sistema SHALL registrar en `audit_logs` cada alta o cambio del perfil fiscal y de los puntos de venta, con la cuenta, el usuario que lo hizo y el momento. Para `ambiente`, `cuit`, `iva_condition`, `delegacion_autorizada`, `factura_a_modalidad` e `iva_rate_default` SHALL guardar el valor anterior y el nuevo; para las demás columnas, cuáles cambiaron. El registro SHALL producirse por cualquier camino de escritura y NOT SHALL generarse cuando ningún valor cambió.
+
+#### Scenario: Cambiar el ambiente deja rastro
+
+- **GIVEN** una cuenta con `ambiente = 'homologacion'`
+- **WHEN** el dueño lo cambia a `'produccion'`
+- **THEN** queda una fila en `audit_logs` con la cuenta, el usuario, la acción de cambio de perfil fiscal y `ambiente` con el valor anterior y el nuevo
+
+#### Scenario: Guardar sin cambios no deja rastro
+
+- **GIVEN** un perfil fiscal guardado
+- **WHEN** el dueño vuelve a guardar los mismos valores
+- **THEN** no se agrega ninguna fila a `audit_logs`
+
+#### Scenario: Desactivar un punto de venta deja rastro
+
+- **GIVEN** un punto de venta activo
+- **WHEN** un administrador lo desactiva
+- **THEN** queda una fila en `audit_logs` con la acción de baja de punto de venta, su número y el usuario
+
+#### Scenario: Un cambio por PostgREST también queda registrado
+
+- **GIVEN** un dueño que escribe el perfil fiscal directamente por PostgREST
+- **WHEN** cambia la condición de IVA
+- **THEN** queda la misma fila en `audit_logs` que si lo hubiera hecho por la API
+
+---
+
+### Requirement: No existe carga de certificado por cuenta
+
+El sistema NOT SHALL exponer endpoints ni pantallas para subir un certificado o una clave privada por cuenta, y el bucket `afip-certs` NOT SHALL ser legible ni escribible por los roles `anon` y `authenticated`. La credencial con la que se firma es la de la plataforma (capability `afip-platform-credential`). La columna `fiscal_profiles.certificado_afip_path` SHALL conservarse, sin que ninguna API la acepte como entrada.
+
+#### Scenario: Los endpoints de carga ya no existen
+
+- **WHEN** un dueño llama `POST /fiscal/profile/cert-upload-url` o `PUT /fiscal/profile/cert-path`
+- **THEN** la API responde que la ruta no existe
+
+#### Scenario: Un miembro no puede leer el bucket de certificados
+
+- **GIVEN** un miembro autenticado de una cuenta
+- **WHEN** intenta leer o escribir un objeto del bucket `afip-certs` bajo la carpeta de su cuenta
+- **THEN** el almacenamiento rechaza la operación
+
+---
+
+### Requirement: El perfil fiscal se escribe por una única función de la base
+
+El sistema SHALL escribir `fiscal_profiles` únicamente a través de una función `SECURITY DEFINER` de la base que resuelve por sí misma la cuenta activa del usuario, exige un rol activo de dueño o administrador y acepta una lista cerrada de campos. Los roles `anon` y `authenticated` NOT SHALL tener `INSERT` ni `UPDATE` sobre la tabla, y la tabla NOT SHALL tener policies de escritura. `id`, `account_id`, `created_at`, `certificado_afip_path` y `factura_a_confirmada_at` NOT SHALL ser escribibles por el usuario. La función NOT SHALL recibir la cuenta por parámetro.
+
+#### Scenario: Un dueño no puede escribir el perfil por PostgREST
+
+- **GIVEN** un dueño autenticado
+- **WHEN** envía un `INSERT` o un `UPDATE` directo sobre `fiscal_profiles`
+- **THEN** PostgREST lo rechaza por falta de privilegio y el perfil no cambia
+
+#### Scenario: La API sigue guardando con normalidad
+
+- **GIVEN** un administrador
+- **WHEN** guarda el perfil fiscal desde `/configuracion/fiscal`
+- **THEN** el perfil queda guardado y la respuesta tiene la misma forma que antes
+
+#### Scenario: La función rechaza un campo fuera de la lista
+
+- **WHEN** se invoca la función con un campo que no está en la lista cerrada, como `factura_a_confirmada_at` o `account_id`
+- **THEN** la función rechaza la llamada con `P0400` sin escribir nada
+
+#### Scenario: La función opera sobre la cuenta activa
+
+- **GIVEN** un usuario que es dueño de la cuenta A y vendedor en la cuenta B, con B como cuenta activa
+- **WHEN** invoca la función
+- **THEN** la función rechaza la llamada con `P0403` y no toca el perfil de A ni el de B
+
+#### Scenario: La función rechaza a quien no configura
+
+- **GIVEN** un miembro cuyo único rol activo es contable
+- **WHEN** invoca la función directamente por PostgREST
+- **THEN** la función rechaza la llamada con `P0403`
+
+---
+
+### Requirement: Guardar el perfil fiscal sólo cambia lo que se envía
+
+El sistema SHALL tratar el guardado del perfil fiscal como parcial para todos sus campos: un campo ausente del pedido conserva el valor guardado, incluidos `cuit`, `iva_condition` y `ambiente`. El alta de un perfil SHALL exigir `cuit` e `iva_condition`. Un `null` SHALL borrar el dato sólo en los campos que lo admiten y SHALL rechazarse en los demás. Cada sección de la pantalla de configuración fiscal SHALL enviar sólo los campos que edita.
+
+#### Scenario: Un guardado sin ambiente no lo cambia
+
+- **GIVEN** un perfil con `ambiente = 'produccion'`
+- **WHEN** se guarda el perfil enviando sólo el domicilio comercial
+- **THEN** el perfil sigue en `'produccion'`
+
+#### Scenario: Un formulario desactualizado no pisa el ambiente
+
+- **GIVEN** dos administradores con la pantalla abierta mientras el perfil está en `'homologacion'`
+- **WHEN** el primero pasa el perfil a `'produccion'` y después el segundo, sin recargar, guarda los datos para imprimir
+- **THEN** el perfil sigue en `'produccion'`
+
+#### Scenario: Crear un perfil sin CUIT se rechaza
+
+- **GIVEN** una cuenta sin perfil fiscal
+- **WHEN** se intenta guardar sin `cuit` o sin `iva_condition`
+- **THEN** el pedido es rechazado y no se crea ningún perfil
+
+#### Scenario: Null en un campo obligatorio se rechaza
+
+- **WHEN** se guarda el perfil con `ambiente: null`
+- **THEN** el pedido es rechazado y el ambiente no cambia
+
+---
+
+### Requirement: El servidor valida el CUIT del emisor
+
+El sistema SHALL rechazar en el servidor un CUIT del emisor que no tenga once dígitos o cuyo dígito verificador no corresponda: la API con 422 antes de tocar la base, y la función de escritura del perfil con un error de validación. La API SHALL reutilizar la validación que el backend ya tiene para el CUIT (`is_valid_cuit`). La función de la base SHALL aplicar la misma regla, y un test SHALL comparar con los mismos casos las tres implementaciones (interfaz, backend y base).
+
+#### Scenario: Dígito verificador inválido por la API
+
+- **WHEN** un dueño hace POST `/fiscal/profile` con un CUIT de once dígitos cuyo dígito verificador es incorrecto
+- **THEN** la API responde 422 y el perfil no cambia
+
+#### Scenario: Un texto que no es un CUIT
+
+- **WHEN** un dueño hace POST `/fiscal/profile` con `cuit` igual a un texto arbitrario
+- **THEN** la API responde 422 y el perfil no cambia
+
+#### Scenario: La función de la base no guarda un CUIT inválido
+
+- **WHEN** se invoca la función de escritura del perfil con un CUIT cuyo dígito verificador es incorrecto
+- **THEN** la función rechaza la llamada sin escribir nada
 
