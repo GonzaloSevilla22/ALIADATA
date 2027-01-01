@@ -83,9 +83,14 @@ export interface FiscalProfileApiRow {
   factura_a_habilitacion_pendiente?: boolean
 }
 
+/**
+ * Guardado parcial (fiscal-config-rol-guard): un campo ausente conserva el valor
+ * guardado, así que cada formulario manda sólo lo que edita. `cuit` e
+ * `iva_condition` sólo son obligatorios en el alta (lo exige el servidor).
+ */
 export interface FiscalProfileInput {
-  cuit: string
-  iva_condition: IvaCondition
+  cuit?: string
+  iva_condition?: IvaCondition
   iibb_condition?: string | null
   ambiente?: Ambiente
   certificado_afip_path?: string | null
@@ -190,7 +195,7 @@ export function useFiscalProfile() {
 
 /**
  * Upsert del perfil fiscal.
- * Valida el CUIT con módulo-11 (isValidCuit de C-22) antes de enviarlo al backend.
+ * Si el pedido trae CUIT, lo valida con módulo-11 (isValidCuit de C-22) antes de enviarlo.
  */
 export function useUpsertFiscalProfile() {
   const queryClient = useQueryClient()
@@ -198,7 +203,7 @@ export function useUpsertFiscalProfile() {
   return useMutation({
     mutationFn: async (input: FiscalProfileInput): Promise<FiscalProfile> => {
       // OQ-4: validar CUIT del emisor con módulo-11 (reusar isValidCuit de C-22)
-      if (!isValidCuit(input.cuit)) {
+      if (input.cuit !== undefined && !isValidCuit(input.cuit)) {
         throw new Error("CUIT inválido: verificá el formato y el dígito verificador (módulo 11).")
       }
       // v22: delegacion_autorizada se envía explícitamente (true/false, no omitido)
