@@ -1,0 +1,32 @@
+Corrida: 2026-12-31T22:26:05Z sobre el código de main en 5681486e
+Comando: PYTHONPATH=. AUTH_ALLOW_HS256_FALLBACK=true python openspec/changes/reconciliacion-verifica-comprobante/evidence/reproduccion-adopcion-ajena.py
+
+Reproducción sobre el CAERelayProcessor vigente (adaptador y repositorio en memoria)
+
+== Escenario 1: carrera perdida, rechazo explícito 10016 ==
+  Documento local: total 1500.00, receptor sin identificar (DocTipo 99)
+  Envíos de FECAESolicitar hechos por el relay: 1
+  Estado final del documento: authorized, número 7, CAE 70000000000001
+  En ARCA, el número 7 es de: otro sistema — total 9999.00, DocTipo 80, CAE 70000000000001
+  RESULTADO: ADOPTÓ EL CAE DE UN COMPROBANTE AJENO (importe y receptor distintos)
+
+== Escenario 2: el envío nunca llegó y otro sistema usó el número ==
+  Documento local: total 1500.00, receptor sin identificar (DocTipo 99)
+  Envíos de FECAESolicitar hechos por el relay: 0
+  Estado final del documento: authorized, número 7, CAE 70000000000001
+  En ARCA, el número 7 es de: otro sistema — total 9999.00, DocTipo 80, CAE 70000000000001
+  RESULTADO: ADOPTÓ EL CAE DE UN COMPROBANTE AJENO (importe y receptor distintos)
+
+== Control: el comprobante de ARCA es el nuestro ==
+  Documento local: total 1500.00, receptor sin identificar (DocTipo 99)
+  Envíos de FECAESolicitar hechos por el relay: 0
+  Estado final del documento: authorized, número 7, CAE 70000000000002
+  En ARCA, el número 7 es de: esta app — total 1500.00, DocTipo 99, CAE 70000000000002
+  RESULTADO: no adoptó un comprobante ajeno
+
+RESUMEN
+  Escenarios con comprobante ajeno adoptado: 2 de 2
+  Control (comprobante propio) adoptado como ajeno: no
+  El relay hizo la misma secuencia de llamadas en los tres casos: ReconcileResponse no trae importes ni receptor.
+
+Código de salida: 0
