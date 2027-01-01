@@ -225,7 +225,7 @@ Con tu visto bueno escrito del 2026-12-31, la facturación real queda abierta pa
 - [ ] Avisale que las ventas viejas sin facturar salen con la fecha del día en que se emiten.
 - [ ] Recordale que la app **todavía no hace notas de crédito**: una factura mal hecha se anula en ARCA, «Comprobantes en línea».
 
-## 16. `fiscal-config-rol-guard`, Entrega A — prueba real con un segundo usuario (después del merge)
+## 16. `fiscal-config-rol-guard` — prueba real con un segundo usuario (change completo, en producción)
 
 La configuración fiscal (perfil y puntos de venta) pasa a ser sólo del dueño y del administrador. Hoy todos los miembros con rol son dueños, así que nadie nota el cambio; la prueba necesita un segundo usuario.
 
@@ -235,6 +235,11 @@ La configuración fiscal (perfil y puntos de venta) pasa a ser sólo del dueño 
 - [ ] Entrar como dueño: guardar el perfil y dar de alta y de baja un punto de venta funciona igual que antes.
 
 - [ ] (Entrega B) Con el usuario **Vendedor**: en `/ventas`, facturar una venta sin comprobante funciona. Si podés sumar un usuario con rol **Depósito** o **Contable**: no ve la acción «Facturar» en `/ventas` ni en `/ventas/ordenes`.
+
+- [x] (Entrega C2, 2027-01-01) Como dueño, guardar el perfil fiscal con el backend nuevo: hecho, nombre de fantasía y condición frente al IVA, dos veces cada uno.
+- [ ] (Entrega C3) Como dueño, guardar una vez más el perfil fiscal (por ejemplo el nombre de fantasía) ahora que la tabla sólo se escribe por su función. Si falla, avisar: hay rollback preparado.
+- [ ] (Entrega C4) Cambiar sólo los datos para imprimir y comprobar que el ambiente y el CUIT siguen como estaban.
+- [ ] (Entrega B, pendiente de antes) Emitir una Factura C de prueba en homologación con la cuenta de pruebas, cuando vuelva el servicio de homologación de ARCA.
 
 Si algo de esto falla, avisame con la pantalla y el rol del usuario.
 
