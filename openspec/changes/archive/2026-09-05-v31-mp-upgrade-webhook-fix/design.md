@@ -131,7 +131,7 @@ Lo que sí se preserva es el **propósito** de la regla: no cortar a ciegas y po
 
 ## Candidatos identificados por la primera suscripción real (2026-09-04/05)
 
-La primera suscripción real acreditada de punta a punta (Daniel, plan Inicial, pago MP
+La primera suscripción real acreditada de punta a punta (el cliente, plan Inicial, pago MP
 `176341057469` — ver `tasks.md` 5.1 y `docs/gates-mercadopago-2026-08-27.md`) destapó una
 cadena de 7 hotfixes (#511-#517) y dejó, sin implementar, los siguientes candidatos.
 Documentados acá para que no se pierdan; **ninguno se implementa en este change**.
@@ -152,7 +152,7 @@ Documentados acá para que no se pierdan; **ninguno se implementa en este change
 
 - **(b) Acción "descartar" en la cola de ambiguas** (`/admin/pagos/ambiguas`) — hoy no
   existe ninguna forma de sacar una fila de la cola salvo asignarla a una cuenta. La fila
-  `caeaa3a1-42b2-44bf-b938-ce20452160ff` (preapproval rechazado, `cancelled` en MP, sin
+  `id-redactado` (preapproval rechazado, `cancelled` en MP, sin
   cobro) va a quedar visible en el panel de administración indefinidamente porque no tiene
   ninguna cuenta legítima a la que asignarse y tampoco una salida limpia. Necesita un
   estado terminal explícito (`discarded`/`dismissed`) distinto de "resuelta" para no
@@ -161,7 +161,7 @@ Documentados acá para que no se pierdan; **ninguno se implementa en este change
 - **(c) Botón en la UI de admin para `POST /payments/subscriptions/{id}/replay-charges`**
   — el endpoint (sumado en #515) hoy solo se invoca a mano (curl/Postman) con el JWT de
   admin del PO. Es la herramienta que corrigió la cuota que no se había replicado al
-  resolver la ambigua de Daniel; sin un botón en `/admin/pagos/ambiguas` (o donde
+  resolver la ambigua del cliente; sin un botón en `/admin/pagos/ambiguas` (o donde
   corresponda), cada resolución manual futura que arrastre cuotas ya cobradas depende de
   que alguien recuerde el endpoint y sepa armar el request a mano.
 

@@ -31,9 +31,9 @@ El modelo actual es **cert por usuario**: cada cuenta tramita su certificado, au
 
 ## Decisions
 
-### D1 — Certificado representante: reusar `AliadataProd` (CUIT 20422662457) para el MVP
+### D1 — Certificado representante: reusar `AliadataProd` (CUIT XXXXXXXXXXX) para el MVP
 
-**Decisión (recomendada, a confirmar en Gate 0):** usar el certificado de producción `AliadataProd` (CUIT 20422662457) que el PO ya creó y validó contra ARCA producción, como representante de la plataforma para el MVP.
+**Decisión (recomendada, a confirmar en Gate 0):** usar el certificado de producción `AliadataProd` (CUIT XXXXXXXXXXX) que el PO ya creó y validó contra ARCA producción, como representante de la plataforma para el MVP.
 
 **Por qué:** ya existe, ya tiene cadena de producción validada (CAE real obtenido), y es el CUIT del PO (que además factura las suscripciones). Evita el trámite de sacar un CUIT/cert de empresa nuevo para arrancar.
 
@@ -99,9 +99,9 @@ En `_call_wsfe`/normalización de error, distinguir el código/detalle de AFIP d
 
 ## Open Questions — RESUELTAS (Gate 0 sign-off, 2026-06-23, PO: GonzaloSevilla22)
 
-- **OQ-1 ✅ RESUELTA:** Reusar `AliadataProd` (CUIT 20422662457, cert ya validado en producción) como representante de la plataforma para el MVP. No se crea un CUIT/cert de empresa dedicado en esta fase.
+- **OQ-1 ✅ RESUELTA:** Reusar `AliadataProd` (CUIT XXXXXXXXXXX, cert ya validado en producción) como representante de la plataforma para el MVP. No se crea un CUIT/cert de empresa dedicado en esta fase.
 - **OQ-2 ✅ RESUELTA:** Conservar el per-user cert como opción avanzada/fallback oculto (no eliminar los code paths de cert por usuario). El flujo de delegación es el default; el per-user queda gateado detrás del flag avanzado. Los endpoints de cert-upload se marcan deprecados (no expuestos en la UI de delegación, pero el código permanece).
 - **OQ-3 ✅ RESUELTA:** La private key de plataforma vive en **variables de entorno del backend** (`AFIP_PLATFORM_CERT` = PEM del certificado, `AFIP_PLATFORM_KEY` = PEM de la clave privada, `AFIP_PLATFORM_CUIT` = CUIT del representante). Leídas solo server-side por el backend (Render secrets). NUNCA en respuestas de API ni en logs. **Governance CRÍTICO — rotación: reusar las variables de entorno del secret manager de Render; nunca comitear material criptográfico real.**
 - **OQ-4 ✅ RESUELTA:** NO se gatea la emisión por el flag `delegacion_autorizada`. La emisión siempre se intenta (strategy "attempt-and-surface"). Si AFIP rechaza por "no autorizado a representar", el error se mapea a `DELEGATION_NOT_AUTHORIZED` con mensaje accionable. El comprobante NO queda `authorized`; el error es reintentable (el relay lo reintenta después de que el usuario autorice en ARCA). El flag `delegacion_autorizada` es solo UX (advertencia pre-intento).
 - **OQ-5 ✅ RESUELTA:** El botón "Enviar al ARCA" en la venta queda **OUT OF SCOPE** de este change (follow-up en `producto-facturacion-afip-ux`). No se implementa aquí.
-- **OQ-6 ✅ RESUELTA:** La cuenta del PO (CUIT 20422662457) transiciona automáticamente: el mismo cert que es el representante de la plataforma se usa para representarse a sí mismo. No requiere trámite extra ni migración de datos. Los objetos ya subidos a `afip-certs/{account_id}/` quedan inertes (no se eliminan; la factory dejará de consultarlos para ese usuario una vez configurado el cert de plataforma).
+- **OQ-6 ✅ RESUELTA:** La cuenta del PO (CUIT XXXXXXXXXXX) transiciona automáticamente: el mismo cert que es el representante de la plataforma se usa para representarse a sí mismo. No requiere trámite extra ni migración de datos. Los objetos ya subidos a `afip-certs/{account_id}/` quedan inertes (no se eliminan; la factory dejará de consultarlos para ese usuario una vez configurado el cert de plataforma).

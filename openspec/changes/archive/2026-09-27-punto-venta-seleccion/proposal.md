@@ -2,11 +2,11 @@
 
 El PO pidió: *"quiero que en la venta se pueda elegir el punto de venta o al facturar, por si tienen más de 1"*. Hoy la app **no deja elegir** el punto de venta (PV) en ningún camino de facturación de ventas, y el comportamiento depende de por dónde se factura:
 
-- **`/ventas` (venta cargada a mano → "Facturar" → "Emitir comprobante")**: `sale-operations-list.tsx:163` le pasa a `EmitInvoiceButton` `pointsOfSale?.[0]?.id` — el PV de **menor número**, sin preguntar. Y como `GET /fiscal/points-of-sale` lista **activos e inactivos** (`point_of_sale_repository.list_by_account`), si el PV de menor número está desactivado la emisión falla con `P0404 point_of_sale_not_found_or_inactive`. Así se emitió la primera factura real de Sumar (2026-09-25, PV 3, número 501): salió por el 3 porque es el menor, no porque alguien lo eligiera.
+- **`/ventas` (venta cargada a mano → "Facturar" → "Emitir comprobante")**: `sale-operations-list.tsx:163` le pasa a `EmitInvoiceButton` `pointsOfSale?.[0]?.id` — el PV de **menor número**, sin preguntar. Y como `GET /fiscal/points-of-sale` lista **activos e inactivos** (`point_of_sale_repository.list_by_account`), si el PV de menor número está desactivado la emisión falla con `P0404 point_of_sale_not_found_or_inactive`. Así se emitió la primera factura real del cliente (2026-09-25, PV 3, número 501): salió por el 3 porque es el menor, no porque alguien lo eligiera.
 - **`/ventas/ordenes` (donde se facturan las ventas del POS — el POS no emite inline, su banner "Facturar esta venta →" lleva ahí)**: la página sólo manda un PV si hay **uno** activo; con dos o más manda `null` y la RPC de emisión (`rpc_emit_pending_cae`, D11 de C-27) rechaza con **`P0422 ambiguous_point_of_sale`**. **Medido en prod hoy: 2 de 2 cuentas con puntos de venta tienen dos activos** (3 y 9999, las dos). O sea: **el 100% de las cuentas que facturan no puede facturar una venta del POS**, y el mensaje amigable que ya existe ("Seleccioná cuál usar") no tiene dónde seleccionar.
 - **`EmitirComprobanteDialog.tsx`** tiene el selector de PV hecho (auto-elige si hay uno, exige elegir si hay varios) y **no lo usa nadie**: es código muerto desde v22. `EmitirSuscripcionDialog` (`/admin/pagos`) tiene una **segunda copia** del mismo selector.
 
-Sumar tiene los PV 3 y 9999 activos y el PO quiere conservar los dos, así que "desactivá uno" no es la respuesta.
+El cliente tiene los PV 3 y 9999 activos y el PO quiere conservar los dos, así que "desactivá uno" no es la respuesta.
 
 ## What Changes
 

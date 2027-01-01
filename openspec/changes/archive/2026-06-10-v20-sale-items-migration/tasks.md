@@ -71,7 +71,7 @@
 
 ## 9. Cutover de ventas y compras (operacional)
 
-- [x] 9.1 Smoke test en prod con cuenta de prueba (2c48d819 — c.bageta, 0 transacciones reales): flag `on` activado vía INSERT en `account_feature_flags`. DO block transaccional verificó: INSERT en `sale_items` con product_id correcto, variante NULL (doble escritura), stock decrementado, idempotencia (UNIQUE constraint bloquea duplicados), `v_sales_flat` retorna fila correctamente. Rollback completo (0 filas filtradas, stock restaurado). Flag del smoke account queda ON (cuenta vacía, seguro).
+- [x] 9.1 Smoke test en prod con cuenta de prueba (id-redactado — usuario-redactado, 0 transacciones reales): flag `on` activado vía INSERT en `account_feature_flags`. DO block transaccional verificó: INSERT en `sale_items` con product_id correcto, variante NULL (doble escritura), stock decrementado, idempotencia (UNIQUE constraint bloquea duplicados), `v_sales_flat` retorna fila correctamente. Rollback completo (0 filas filtradas, stock restaurado). Flag del smoke account queda ON (cuenta vacía, seguro).
 - [x] 9.2 Flag ON global: `INSERT INTO account_feature_flags ... SELECT FROM accounts ON CONFLICT DO UPDATE`. 26 cuentas totales, 26 con flag ON, 0 sin flag. Verificado con `accounts_missing_flag = 0`.
 - [x] 9.3 Migración `20260616000006_v20_dashboard_channel_margin.sql` aplicada vía `npx supabase db push --linked`. COGS lee de `sale_items` JOIN `products`. Pre/post comparison: revenue_diff=0, cogs_diff=0 para todos los canales (sin_canal: 56.1%, otro: 59.9% — idéntico). Tests en `backend/tests/test_sale_items.py` (4 tests nuevos group 9.3, todos GREEN).
 

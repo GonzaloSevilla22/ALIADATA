@@ -4,6 +4,11 @@ v21-wsfe-production-hardening — agrega ticket_cache para la cache del TA (D5).
 v22-afip-delegation-billing — gate "platform cert configured?" reemplaza has_cert per-account.
 
 build_cae_adapter(platform_provider, ticket_cache) -> FiscalDocumentPort
+build_cae_adapter_from_settings(conn)            -> el ÚNICO constructor de producción
+
+v31-wsaa-ticket-cache: `build_cae_adapter_from_settings` exige la conexión de
+servicio y arma con ella la caché del TA. Un candado de test
+(`test_wsfe_ticket_wiring.py`) falla si otro módulo construye el adapter.
 
   platform_provider configurado  -> WSFEAdapter real (WSAA + WSFEv1)
   platform_provider no config / None -> WSFEStubAdapter (default seguro)
@@ -26,11 +31,18 @@ Design ref: D4 (v22 gate), W4 (C-31), D5 (v21-wsfe-production-hardening)
 from __future__ import annotations
 from typing import TYPE_CHECKING
 
+from backend.repositories.platform_wsaa_ticket_repository import PlatformWsaaTicketRepository
 from backend.services.fiscal.fiscal_document_port import FiscalDocumentPort
+from backend.services.fiscal.platform_ticket_cache import (
+    PlatformPostgresTicketCache,
+    ambientes_habilitados,
+)
 from backend.services.fiscal.ticket_cache_port import TicketCache
 from backend.services.fiscal.wsfe_stub_adapter import WSFEStubAdapter
 
 if TYPE_CHECKING:
+    import asyncpg
+
     from backend.services.fiscal.platform_credential_provider import PlatformCredentialProvider
 
 
@@ -69,7 +81,7 @@ def build_cae_adapter(  # noqa: D417 — el gate de ambiente se explica en el do
             Si configurado → WSFEAdapter real con cert de plataforma.
         ticket_cache: puerto de cache del TA (D5). Si es None, el adapter llama
             loginCms en cada invocación (no rompe, pero genera cooldown de WSAA).
-            Inyectar PlatformPostgresTicketCache en prod.
+            En producción la arma `build_cae_adapter_from_settings`.
         has_cert: (backward-compat, ignorado) era True si la cuenta tenía cert per-account.
         service_client: (backward-compat, ignorado para el gate de delegación).
         account_id: (backward-compat, ignorado).
@@ -90,24 +102,38 @@ def build_cae_adapter(  # noqa: D417 — el gate de ambiente se explica en el do
     return WSFEStubAdapter()
 
 
-def build_cae_adapter_from_settings(
-    ticket_cache: TicketCache | None = None,
-) -> FiscalDocumentPort:
-    """Conveniencia para los relay points: construye el adapter desde la config global.
+def build_cae_adapter_from_settings(conn: "asyncpg.Connection") -> FiscalDocumentPort:
+    """El adapter de producción: desde la config global y con la caché del TA.
 
-    Los relay points llaman esto en vez de construir el provider manualmente.
-    El provider se crea a partir de `settings` (env vars del proceso actual).
+    Args:
+        conn: conexión de SERVICIO (`get_service_conn`, o la del script). La
+            tabla del ticket no tiene privilegios para ningún otro rol. Es
+            obligatoria: sin ella no se arma una caché apagada en silencio.
 
     Returns:
         WSFEAdapter real si está completo AFIP_PLATFORM_CERT/KEY/CUIT o su juego
-        `_HOMO`; WSFEStubAdapter si no hay ninguno (default seguro).
+        `_HOMO`; WSFEStubAdapter si no hay ninguno (default seguro). La caché
+        opera sólo en los ambientes de `AFIP_TA_CACHE_AMBIENTES`.
+
+    Raises:
+        TypeError: sin conexión.
     """
+    if conn is None:
+        raise TypeError("build_cae_adapter_from_settings requiere la conexión de servicio")
     try:
         from backend.core.config import settings
         from backend.services.fiscal.platform_credential_provider import PlatformCredentialProvider
         provider = PlatformCredentialProvider(settings=settings)
     except Exception:
         provider = None  # type: ignore[assignment]
+
+    ticket_cache = None
+    if provider is not None and provider.is_configured():
+        ticket_cache = PlatformPostgresTicketCache(
+            PlatformWsaaTicketRepository(conn),
+            provider,
+            ambientes_habilitados(settings.afip_ta_cache_ambientes),
+        )
 
     return build_cae_adapter(
         platform_provider=provider,

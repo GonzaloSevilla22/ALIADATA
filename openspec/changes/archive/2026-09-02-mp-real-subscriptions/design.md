@@ -257,7 +257,7 @@ qué `preapproval` existe, puede que no sepamos de quién es").
 
 ### D12 — Migración de la cuenta pagadora, según lo firmado
 
-**Decisión**: para `danielsevilla64` (`accounts.id 0f627a85-7d01-4323-8b3f-122bd834a4ab`), `plan_expires_at` se fija en **activación + 30 días**; el mes y medio ya transcurrido queda de cortesía. El PO le envía el enlace de la suscripción nueva. **No se genera ningún cobro retroactivo ni automático.**
+**Decisión**: para `usuario-redactado` (`accounts.id id-redactado`), `plan_expires_at` se fija en **activación + 30 días**; el mes y medio ya transcurrido queda de cortesía. El PO le envía el enlace de la suscripción nueva. **No se genera ningún cobro retroactivo ni automático.**
 
 **Por qué**: es la decisión firmada por el PO el 2026-07-31. Acá solo se materializa.
 

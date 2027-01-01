@@ -54,7 +54,7 @@ Precisión de los montos: los precios unitarios SHALL mostrarse con su precisió
 - **THEN** el título, la cabecera, el total y el sello "ACEPTADO" usan la tinta de la paleta Neutro y ningún elemento usa el verde (16, 185, 129)
 
 #### Scenario: leyenda al pie de la cuenta
-- **GIVEN** una cuenta con la leyenda al pie "Alias para transferencias: sumar.ropa"
+- **GIVEN** una cuenta con la leyenda al pie "Alias para transferencias: comercio.ejemplo"
 - **WHEN** se construye el PDF de un presupuesto de dos páginas
 - **THEN** las dos páginas llevan esa leyenda y la leyenda de presupuesto no válido como factura
 

@@ -37,7 +37,7 @@ function logoPng(w = 360, h = 120) {
   return Buffer.concat([Buffer.from([0x89, 0x50, 0x4e, 0x47, 0x0d, 0x0a, 0x1a, 0x0a]), chunk('IHDR', ihdr), chunk('IDAT', deflateSync(raw)), chunk('IEND', Buffer.alloc(0))])
 }
 
-const base = { display_name: 'Sumar Ropa Deportiva', phone: '2617175072', email: 'ventas@sumar.com.ar', website: 'sumar.com.ar', footer_note: 'Alias para transferencias: sumar.ropa' }
+const base = { display_name: 'Comercio de Ejemplo', phone: '2615550101', email: 'contacto@example.com', website: 'example.com', footer_note: 'Alias para transferencias: comercio.ejemplo' }
 const variants = [
   ['neutro-sin-logo', { ...base, palette_preset: 'neutro' }, false],
   ['azul-con-logo', { ...base, palette_preset: 'azul' }, true],

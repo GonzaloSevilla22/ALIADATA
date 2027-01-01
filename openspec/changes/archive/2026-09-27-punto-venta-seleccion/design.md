@@ -1,19 +1,19 @@
 ## Context
 
-**Pedido del PO (2026-09-25):** *"quiero que en la venta se pueda elegir el punto de venta o al facturar, por si tienen más de 1"*. Llegó el mismo día en que Sumar (cuenta `3834e5d7…`, CUIT 27213790337) emitió su primera factura real: Factura C, PV 3, número 501 (ARCA tenía 500 en ese PV: la app continúa la numeración del sistema anterior vía `FECompUltimoAutorizado + 1`, #580), CAE autorizado.
+**Pedido del PO (2026-09-25):** *"quiero que en la venta se pueda elegir el punto de venta o al facturar, por si tienen más de 1"*. Llegó el mismo día en que un cliente emitió su primera factura real: Factura C, PV 3, número 501 (ARCA tenía 500 en ese PV: la app continúa la numeración del sistema anterior vía `FECompUltimoAutorizado + 1`, #580), CAE autorizado.
 
 **Estado medido (sólo lectura, prod `gxdhpxvdjjkmxhdkkwyb`, 2026-09-25):**
 
 | Medición | Valor |
 |---|---|
-| Cuentas con puntos de venta | 2 (`3834e5d7` Sumar, `9b52ebe0` plataforma) |
+| Cuentas con puntos de venta | 2 (un cliente y la plataforma) |
 | …con **dos o más** PV activos | **2 de 2** — las dos tienen 3 y 9999 |
 | …con algún PV inactivo | 0 |
 | PV con `branch_id` no nulo | 0 de 4 |
-| Sucursales activas por cuenta | 1 y 1 (Sumar tiene 3 filas, 1 activa) |
+| Sucursales activas por cuenta | 1 y 1 (el cliente tiene 3 filas, 1 activa) |
 | `fiscal_profiles` con CUIT distinto | 2 de 2 (el duplicado de CUIT de `fiscal-emision-segura` ya se corrigió) |
 | `delegacion_autorizada` | `true` en los dos perfiles |
-| Comprobantes de venta emitidos | 1 (Sumar, PV 3, desde `/ventas`) |
+| Comprobantes de venta emitidos | 1 (un cliente, PV 3, desde `/ventas`) |
 
 **Caminos de facturación hoy (código en `main` `57791247`):**
 
@@ -151,7 +151,7 @@ Se conserva: título, tipo de comprobante resuelto por el backend (no editable),
 - **OQ-2 — Orden de preselección.** Recomendado: última elección de la sesión **antes** que el predeterminado (D6). Alternativa: el predeterminado siempre primero y la memoria sólo cuando no hay predeterminado.
 - **OQ-3 — ¿La facturación de suscripciones (`/admin/pagos`) también debería usar el predeterminado del lado del servidor?** Recomendado: **no** en este change (D5) — sólo gana la preselección en la UI.
 - **OQ-4 — Delegación no autorizada en el diálogo.** Recomendado: **aviso no bloqueante** (D10). Alternativa: bloquear, y entonces agregar el mismo bloqueo al camino de un solo PV para que sean consistentes.
-- **OQ-5 — ¿Marcar un predeterminado automáticamente para Sumar?** Recomendado: **no** — no sabemos cuál prefiere; el dueño lo marca en Configuración (el diálogo funciona sin predeterminado). Si el PO dice cuál, es un `UPDATE` de una fila con su OK, fuera de la migración.
+- **OQ-5 — ¿Marcar un predeterminado automáticamente para el cliente?** Recomendado: **no** — no sabemos cuál prefiere; el dueño lo marca en Configuración (el diálogo funciona sin predeterminado). Si el PO dice cuál, es un `UPDATE` de una fila con su OK, fuera de la migración.
 
 ## Sign-off del PO (2026-09-26)
 
@@ -161,7 +161,7 @@ El PO firmó el 2026-09-26: *"arrancá la implementación con lo recomendado de 
 - **OQ-2 → última elección de la sesión primero, después el predeterminado** (D6): `resolvePreselectedPointOfSale` = última de la sesión (si sigue activa) > predeterminado > único activo > ninguno.
 - **OQ-3 → no** (D5): `/admin/pagos` sólo gana la preselección en pantalla; `rpc_emit_subscription_payment_cae` no se toca (el gate fija su `md5`).
 - **OQ-4 → aviso no bloqueante** (D10): con la delegación ARCA no autorizada el diálogo muestra un aviso y deja confirmar.
-- **OQ-5 → no** se marca ningún predeterminado automáticamente para Sumar: lo marca el dueño en Configuración. La migración no hace backfill.
+- **OQ-5 → no** se marca ningún predeterminado automáticamente para el cliente: lo marca el dueño en Configuración. La migración no hace backfill.
 
 ## Notas del apply (2026-09-26)
 

@@ -11,7 +11,7 @@ Design ref: D4, D7
 from __future__ import annotations
 
 import datetime
-from unittest.mock import AsyncMock, MagicMock, patch
+from unittest.mock import ANY, ANY, AsyncMock, MagicMock, patch
 
 import pytest
 
@@ -69,8 +69,8 @@ class TestWSFEAdapterMocked:
 
         assert resp.is_approved is True
         assert resp.cae == "12345678901234"
-        mock_wsaa.assert_called_once_with(cae_request)
-        mock_wsfe.assert_called_once_with(cae_request, "token-fake", "sign-fake")
+        mock_wsaa.assert_called_once_with(cae_request, ANY)
+        mock_wsfe.assert_called_once_with(cae_request, "token-fake", "sign-fake", ANY)
 
     @pytest.mark.asyncio
     async def test_call_wsfe_reads_cbtenro_not_nro(self):

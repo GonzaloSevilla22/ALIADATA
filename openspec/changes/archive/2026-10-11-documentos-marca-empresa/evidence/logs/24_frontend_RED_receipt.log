@@ -851,7 +851,7 @@ AssertionError: Sumar: expected '<!DOCTYPE html>\n<html lang="es">\n<h…' to co
 + </html>
 
  ❯ __tests__/lib/receipt.test.ts:278:28
-    276|       "Alias para transferencias: sumar.ropa",
+    276|       "Alias para transferencias: comercio.ejemplo",
     277|     ]) {
     278|       expect(html, needle).toContain(needle)
        |                            ^
@@ -3813,12 +3813,12 @@ AssertionError: expected '<!DOCTYPE html>\n<html lang="es">\n<h…' to contain '
 ⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯[10/15]⎯
 
  FAIL  __tests__/lib/receipt.test.ts > comprobante interno — la marca de la cuenta en el HTML > la web se imprime como TEXTO, nunca como enlace
-AssertionError: expected '<!DOCTYPE html>\n<html lang="es">\n<h…' to contain 'sumar.com.ar'
+AssertionError: expected '<!DOCTYPE html>\n<html lang="es">\n<h…' to contain 'example.com'
 
 - Expected
 + Received
 
-- sumar.com.ar
+- example.com
 + <!DOCTYPE html>
 + <html lang="es">
 + <head>
@@ -4225,7 +4225,7 @@ AssertionError: expected '<!DOCTYPE html>\n<html lang="es">\n<h…' to contain '
  ❯ __tests__/lib/receipt.test.ts:366:18
     364|   it("la web se imprime como TEXTO, nunca como enlace", () => {
     365|     const html = generateReceiptHTML(makeOp(), fullOpts())
-    366|     expect(html).toContain("sumar.com.ar")
+    366|     expect(html).toContain("example.com")
        |                  ^
     367|     expect(html).not.toMatch(/<a\s/i)
     368|     expect(html).not.toMatch(/href=/i)
@@ -4677,7 +4677,7 @@ AssertionError: expected '🧾 *Comprobante de Venta — Mi Negocio…' to conta
     386|     expect(text).toContain("Sumar")
        |                  ^
     387|     expect(text).toContain("2615550999")
-    388|     expect(text).toContain("ventas@sumar.com.ar")
+    388|     expect(text).toContain("contacto@example.com")
 
 ⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯[13/15]⎯
 

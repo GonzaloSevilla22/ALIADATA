@@ -41,7 +41,7 @@ for url in (SUPABASE_URL, BACKEND):
 E2E_CUIT = "20-12345678-6"      # allow-list sintetica (backend/tests/test_fixtures_sin_cuit_real.py)
 E2E_PV = 9911
 OWNER_PHONE = "2615550199"      # teléfono del PERFIL del dueño: la factura NO lo tiene que imprimir
-LONG_FANTASY = "Sumar Ropa Deportiva y Accesorios para Toda la Familia"
+LONG_FANTASY = "Comercio de Ejemplo y Accesorios para Toda la Familia"
 LINE_NAME = "Ciclista Lycra con Bolsillos Kaese Talle 2 Negro"
 
 
@@ -175,13 +175,13 @@ def authorize_invoice(ctx: dict, jwt: str, *, fantasy: str | None, lines: int) -
 
 # ── Marcas de la cuenta ──────────────────────────────────────────────────────────────────────────────────
 
-CONTACT = {"phone": "2617175072", "email": "ventas@sumar.com.ar", "website": "sumar.com.ar"}
-FOOTER = "Alias para transferencias: sumar.ropa  (esta leyenda NO va en la factura)"
+CONTACT = {"phone": "2615550101", "email": "contacto@example.com", "website": "example.com"}
+FOOTER = "Alias para transferencias: comercio.ejemplo  (esta leyenda NO va en la factura)"
 BRANDS = {
-    "neutro-logo-horizontal": (dict(display_name="Sumar Ropa Deportiva", **CONTACT, footer_note=FOOTER, palette_preset="neutro"), "horizontal"),
-    "azul-logo-cuadrado": (dict(display_name="Sumar Ropa Deportiva", **CONTACT, footer_note=FOOTER, palette_preset="azul"), "cuadrado"),
-    "bordo-logo-horizontal": (dict(display_name="Sumar Ropa Deportiva", **CONTACT, footer_note=FOOTER, palette_preset="bordo"), "horizontal"),
-    "grafito-solo-email": (dict(display_name="Sumar Ropa Deportiva", email="ventas@sumar.com.ar", palette_preset="grafito"), None),
+    "neutro-logo-horizontal": (dict(display_name="Comercio de Ejemplo", **CONTACT, footer_note=FOOTER, palette_preset="neutro"), "horizontal"),
+    "azul-logo-cuadrado": (dict(display_name="Comercio de Ejemplo", **CONTACT, footer_note=FOOTER, palette_preset="azul"), "cuadrado"),
+    "bordo-logo-horizontal": (dict(display_name="Comercio de Ejemplo", **CONTACT, footer_note=FOOTER, palette_preset="bordo"), "horizontal"),
+    "grafito-solo-email": (dict(display_name="Comercio de Ejemplo", email="contacto@example.com", palette_preset="grafito"), None),
 }
 
 

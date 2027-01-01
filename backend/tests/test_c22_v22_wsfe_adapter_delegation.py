@@ -19,6 +19,7 @@ from unittest.mock import AsyncMock, MagicMock, patch
 
 import pytest
 
+from backend.services.fiscal.ticket_cache_port import TicketCache, WsaaTicket
 from backend.services.fiscal.fiscal_document_port import CAERequest, CAEResponse
 
 
@@ -171,7 +172,7 @@ class TestAuthCuitIsEmissorNotPlatform:
 
         captured_auth = {}
 
-        async def mock_call_wsfe_capture_auth(invoice_data, token, sign):
+        async def mock_call_wsfe_capture_auth(invoice_data, token, sign, session):
             # Simular el armado de Auth como lo hace _call_wsfe
             auth = {
                 "Token": token,
@@ -209,7 +210,7 @@ class TestAuthCuitIsEmissorNotPlatform:
 
         captured_auth_calls = []
 
-        async def capture_call_wsfe(invoice_data, token, sign):
+        async def capture_call_wsfe(invoice_data, token, sign, session):
             captured_auth_calls.append({
                 "cuit_emisor": invoice_data.cuit_emisor,
                 "token": token,
@@ -274,7 +275,7 @@ class TestTACacheKeyByPlatformAndAmbiente:
         """4.1 RED: la cache key incluye el CUIT del representante, no el del emisor."""
         from backend.services.fiscal.wsfe_adapter import WSFEAdapter
 
-        mock_cache = MagicMock()
+        mock_cache = MagicMock(spec=TicketCache)
         mock_cache.get.return_value = None  # Cache miss para forzar loginCms
 
         adapter = WSFEAdapter(
@@ -317,9 +318,9 @@ class TestTACacheKeyByPlatformAndAmbiente:
             # Primer get: miss (fuerza loginCms). Segundo get: hit (reusar TA).
             if call_count[0] == 1:
                 return None
-            return ("cached-token", "cached-sign", datetime.datetime.now(datetime.timezone.utc) + datetime.timedelta(hours=10))
+            return WsaaTicket("cached-token", "cached-sign", datetime.datetime.now(datetime.timezone.utc) + datetime.timedelta(hours=10))
 
-        mock_cache = MagicMock()
+        mock_cache = MagicMock(spec=TicketCache)
         mock_cache.get.side_effect = cache_get
 
         adapter = WSFEAdapter(
@@ -357,9 +358,9 @@ class TestTACacheKeyByPlatformAndAmbiente:
 
         set_keys = []
 
-        mock_cache = MagicMock()
+        mock_cache = MagicMock(spec=TicketCache)
         mock_cache.get.return_value = None
-        def capture_set(key, *args, **kwargs):
+        def capture_set(key, ticket):
             set_keys.append(key)
         mock_cache.set.side_effect = capture_set
 
@@ -390,7 +391,7 @@ class TestTACacheKeyByPlatformAndAmbiente:
         from backend.services.fiscal.wsfe_adapter import WSFEAdapter
 
         # Cache retorna TA expirado (None = expired, ya lo filtra el cache)
-        mock_cache = MagicMock()
+        mock_cache = MagicMock(spec=TicketCache)
         mock_cache.get.return_value = None  # Expired → cache miss
 
         login_count = [0]
@@ -459,7 +460,7 @@ class TestAdapterFactoryPlatformGate:
         from backend.services.fiscal.adapter_factory import build_cae_adapter
         from backend.services.fiscal.wsfe_adapter import WSFEAdapter
 
-        mock_cache = MagicMock()
+        mock_cache = MagicMock(spec=TicketCache)
         adapter = build_cae_adapter(
             platform_provider=mock_platform_provider,
             ticket_cache=mock_cache,
@@ -486,7 +487,7 @@ class TestDelegationNotAuthorizedMapping:
         # Simular que _call_wsfe levanta la excepción que produce el error de delegación
         # En AFIP el error de "representante no autorizado" viene en Observaciones con
         # un código de autenticación/token. El adapter normaliza esto.
-        async def mock_call_wsfe_delegation_error(invoice_data, token, sign):
+        async def mock_call_wsfe_delegation_error(invoice_data, token, sign, session):
             # Simular respuesta AFIP de error de delegación
             raise RuntimeError("El certificado no está habilitado para representar al CUIT 20111111111 — código AFIP: AUTH-TOKEN-REJECTED")
 
@@ -516,7 +517,7 @@ class TestDelegationNotAuthorizedMapping:
 
         adapter = WSFEAdapter(platform_provider=mock_platform_provider)
 
-        async def mock_call_wsfe_data_rejection(invoice_data, token, sign):
+        async def mock_call_wsfe_data_rejection(invoice_data, token, sign, session):
             return CAEResponse(
                 cae=None,
                 cae_due_date=None,
@@ -545,7 +546,7 @@ class TestDelegationNotAuthorizedMapping:
         adapter = WSFEAdapter(platform_provider=mock_platform_provider)
 
         # Simular que _get_wsaa_token levanta el error de delegación
-        async def mock_wsaa_delegation_error(invoice_data):
+        async def mock_wsaa_delegation_error(invoice_data, session):
             raise RuntimeError(
                 "El representante 20422662457 no está autorizado a actuar "
                 "en nombre del CUIT 20111111111 para el servicio wsfe"

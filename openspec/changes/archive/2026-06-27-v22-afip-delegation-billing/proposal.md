@@ -28,5 +28,5 @@ Hoy la facturación electrónica con CAE (construida en C-27 `fiscal-profile` + 
 - **DB / migraciones.** Reconciliación de `wsaa_access_tickets` (de per-CUIT a per-ambiente); columna/flag de delegación en `fiscal_profiles`. Migraciones escritas en `supabase/migrations/`, aplicadas por CI (`deploy.yml`), no a mano.
 - **Frontend (Next.js).** `frontend/components/settings/FiscalSettings.tsx` (quitar `CertUploadSection`, agregar guía de delegación ARCA), hooks de perfil fiscal asociados.
 - **Seguridad / governance.** CRÍTICO: la clave privada del certificado de plataforma es el secreto más sensible del sistema. Requiere sign-off explícito del PO (Gate 0) antes de cualquier implementación. Dinero real / fiscal.
-- **Cuenta del PO.** Ya tiene un cert per-user (`AliadataProd`, CUIT 20422662457) con cadena de producción validada; hay que definir cómo transiciona al modelo de delegación (Open Question).
+- **Cuenta del PO.** Ya tiene un cert per-user (`AliadataProd`, CUIT XXXXXXXXXXX) con cadena de producción validada; hay que definir cómo transiciona al modelo de delegación (Open Question).
 - **No cambia.** Los campos de CAE de producción ya resueltos (RG 5616, array Iva, numeración, Factura C) y el ciclo de vida `pending_cae → authorized/rejected` con relay `pg_cron`.
