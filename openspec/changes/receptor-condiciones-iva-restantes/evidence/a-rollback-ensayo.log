@@ -1,0 +1,60 @@
+### partida esperada (partida-*.md5): ae0fb64b / 5af0dd1d / 0d5d2562
+### 1. migración aplicada
+_fiscal_receptor_letter|7757abdb3d2ec8104a77df3079906350|e4b00401e8c2149a13f8da4f1e9b8dad|{postgres=X/postgres,service_role=X/postgres}
+_fiscal_sale_invoice_plan|bb0f693b29fb5dcbb72939701edf7f11|e11947d262846e3bd1f71fb69a44a2f4|{postgres=X/postgres,service_role=X/postgres}
+rpc_emit_pending_cae|a742e2c24e04cc1f6b2a18d51579501e|7b9b063d93e2011b4c8a8b5f80af779e|{postgres=X/postgres,authenticated=X/postgres,service_role=X/postgres}
+rpc_emit_sale_invoice|0771e01463bce8ac5c71b0e6f437d8c7|0a45ec6d3a39be0dd1aa2c64967be72f|{postgres=X/postgres,authenticated=X/postgres,service_role=X/postgres}
+clients_iva_condition_check|t|CHECK ((iva_condition = ANY (ARRAY['responsable_inscripto'::text, 'monotributista'::text, 'monotributista_social'::text, 'trabajador_independiente_promovido'::text, 'exento'::text, 'no_alcanzado'::text, 'consumidor_final'::text])))
+suppliers_iva_condition_check|f|CHECK ((iva_condition = ANY (ARRAY['responsable_inscripto'::text, 'monotributista'::text, 'monotributista_social'::text, 'trabajador_independiente_promovido'::text, 'exento'::text, 'no_alcanzado'::text, 'consumidor_final'::text]))) NOT VALID
+### 2. segunda pasada
+NOTICE:  receptor-condiciones-iva (introspección): OK — siete condiciones, una sola regla de letra.
+_fiscal_receptor_letter|7757abdb3d2ec8104a77df3079906350|e4b00401e8c2149a13f8da4f1e9b8dad|{postgres=X/postgres,service_role=X/postgres}
+_fiscal_sale_invoice_plan|bb0f693b29fb5dcbb72939701edf7f11|e11947d262846e3bd1f71fb69a44a2f4|{postgres=X/postgres,service_role=X/postgres}
+rpc_emit_pending_cae|a742e2c24e04cc1f6b2a18d51579501e|7b9b063d93e2011b4c8a8b5f80af779e|{postgres=X/postgres,authenticated=X/postgres,service_role=X/postgres}
+rpc_emit_sale_invoice|0771e01463bce8ac5c71b0e6f437d8c7|0a45ec6d3a39be0dd1aa2c64967be72f|{postgres=X/postgres,authenticated=X/postgres,service_role=X/postgres}
+clients_iva_condition_check|t|CHECK ((iva_condition = ANY (ARRAY['responsable_inscripto'::text, 'monotributista'::text, 'monotributista_social'::text, 'trabajador_independiente_promovido'::text, 'exento'::text, 'no_alcanzado'::text, 'consumidor_final'::text])))
+suppliers_iva_condition_check|f|CHECK ((iva_condition = ANY (ARRAY['responsable_inscripto'::text, 'monotributista'::text, 'monotributista_social'::text, 'trabajador_independiente_promovido'::text, 'exento'::text, 'no_alcanzado'::text, 'consumidor_final'::text]))) NOT VALID
+### 3. rollback (sin filas nuevas)
+NOTICE:  rollback receptor-condiciones-iva: clientes 0, proveedores 0, comprobantes 0 con condiciones nuevas
+COMMIT
+_fiscal_sale_invoice_plan|ae0fb64bdac6cf790939ceba1dbdfd48|132557adcc7ba5d64b2ab3f945232eec|{postgres=X/postgres,service_role=X/postgres}
+rpc_emit_pending_cae|5af0dd1d48ac048b42814dd66c293a2a|3f0243692d2758c5a2478072f4490efe|{postgres=X/postgres,authenticated=X/postgres,service_role=X/postgres}
+rpc_emit_sale_invoice|0d5d2562df4ca99a2284218ba8e49820|8b9cbdfb5e2ef9cecd9ce0883f14a080|{postgres=X/postgres,authenticated=X/postgres,service_role=X/postgres}
+clients_iva_condition_check|t|CHECK ((iva_condition = ANY (ARRAY['responsable_inscripto'::text, 'monotributista'::text, 'exento'::text, 'consumidor_final'::text])))
+suppliers_iva_condition_check|f|CHECK ((iva_condition = ANY (ARRAY['responsable_inscripto'::text, 'monotributista'::text, 'exento'::text, 'consumidor_final'::text]))) NOT VALID
+### 4. reaplicación
+NOTICE:  receptor-condiciones-iva (introspección): OK — siete condiciones, una sola regla de letra.
+_fiscal_receptor_letter|7757abdb3d2ec8104a77df3079906350|e4b00401e8c2149a13f8da4f1e9b8dad|{postgres=X/postgres,service_role=X/postgres}
+_fiscal_sale_invoice_plan|bb0f693b29fb5dcbb72939701edf7f11|e11947d262846e3bd1f71fb69a44a2f4|{postgres=X/postgres,service_role=X/postgres}
+rpc_emit_pending_cae|a742e2c24e04cc1f6b2a18d51579501e|7b9b063d93e2011b4c8a8b5f80af779e|{postgres=X/postgres,authenticated=X/postgres,service_role=X/postgres}
+rpc_emit_sale_invoice|0771e01463bce8ac5c71b0e6f437d8c7|0a45ec6d3a39be0dd1aa2c64967be72f|{postgres=X/postgres,authenticated=X/postgres,service_role=X/postgres}
+clients_iva_condition_check|t|CHECK ((iva_condition = ANY (ARRAY['responsable_inscripto'::text, 'monotributista'::text, 'monotributista_social'::text, 'trabajador_independiente_promovido'::text, 'exento'::text, 'no_alcanzado'::text, 'consumidor_final'::text])))
+suppliers_iva_condition_check|f|CHECK ((iva_condition = ANY (ARRAY['responsable_inscripto'::text, 'monotributista'::text, 'monotributista_social'::text, 'trabajador_independiente_promovido'::text, 'exento'::text, 'no_alcanzado'::text, 'consumidor_final'::text]))) NOT VALID
+### 5. rollback con una fila nueva (en una transacción aparte): se detiene sin tocar nada
+INSERT 0 1
+NOTICE:  rollback receptor-condiciones-iva: clientes 0, proveedores 1, comprobantes 0 con condiciones nuevas
+ERROR:  rollback receptor-condiciones-iva: hay filas con condiciones nuevas. Decidir con el PO antes de revertir (ver la cabecera).
+_fiscal_receptor_letter|7757abdb3d2ec8104a77df3079906350|e4b00401e8c2149a13f8da4f1e9b8dad|{postgres=X/postgres,service_role=X/postgres}
+_fiscal_sale_invoice_plan|bb0f693b29fb5dcbb72939701edf7f11|e11947d262846e3bd1f71fb69a44a2f4|{postgres=X/postgres,service_role=X/postgres}
+rpc_emit_pending_cae|a742e2c24e04cc1f6b2a18d51579501e|7b9b063d93e2011b4c8a8b5f80af779e|{postgres=X/postgres,authenticated=X/postgres,service_role=X/postgres}
+rpc_emit_sale_invoice|0771e01463bce8ac5c71b0e6f437d8c7|0a45ec6d3a39be0dd1aa2c64967be72f|{postgres=X/postgres,authenticated=X/postgres,service_role=X/postgres}
+clients_iva_condition_check|t|CHECK ((iva_condition = ANY (ARRAY['responsable_inscripto'::text, 'monotributista'::text, 'monotributista_social'::text, 'trabajador_independiente_promovido'::text, 'exento'::text, 'no_alcanzado'::text, 'consumidor_final'::text])))
+suppliers_iva_condition_check|f|CHECK ((iva_condition = ANY (ARRAY['responsable_inscripto'::text, 'monotributista'::text, 'monotributista_social'::text, 'trabajador_independiente_promovido'::text, 'exento'::text, 'no_alcanzado'::text, 'consumidor_final'::text]))) NOT VALID
+### 6. con la decisión del PO: funciones restauradas, CHECK ampliados
+NOTICE:  rollback receptor-condiciones-iva: clientes 0, proveedores 1, comprobantes 0 con condiciones nuevas
+NOTICE:  rollback receptor-condiciones-iva: los CHECK quedan ampliados (hay filas con condiciones nuevas).
+COMMIT
+_fiscal_sale_invoice_plan|ae0fb64bdac6cf790939ceba1dbdfd48|132557adcc7ba5d64b2ab3f945232eec|{postgres=X/postgres,service_role=X/postgres}
+rpc_emit_pending_cae|5af0dd1d48ac048b42814dd66c293a2a|3f0243692d2758c5a2478072f4490efe|{postgres=X/postgres,authenticated=X/postgres,service_role=X/postgres}
+rpc_emit_sale_invoice|0d5d2562df4ca99a2284218ba8e49820|8b9cbdfb5e2ef9cecd9ce0883f14a080|{postgres=X/postgres,authenticated=X/postgres,service_role=X/postgres}
+clients_iva_condition_check|t|CHECK ((iva_condition = ANY (ARRAY['responsable_inscripto'::text, 'monotributista'::text, 'monotributista_social'::text, 'trabajador_independiente_promovido'::text, 'exento'::text, 'no_alcanzado'::text, 'consumidor_final'::text])))
+suppliers_iva_condition_check|f|CHECK ((iva_condition = ANY (ARRAY['responsable_inscripto'::text, 'monotributista'::text, 'monotributista_social'::text, 'trabajador_independiente_promovido'::text, 'exento'::text, 'no_alcanzado'::text, 'consumidor_final'::text]))) NOT VALID
+DELETE 1
+### 7. reaplicación final
+NOTICE:  receptor-condiciones-iva (introspección): OK — siete condiciones, una sola regla de letra.
+_fiscal_receptor_letter|7757abdb3d2ec8104a77df3079906350|e4b00401e8c2149a13f8da4f1e9b8dad|{postgres=X/postgres,service_role=X/postgres}
+_fiscal_sale_invoice_plan|bb0f693b29fb5dcbb72939701edf7f11|e11947d262846e3bd1f71fb69a44a2f4|{postgres=X/postgres,service_role=X/postgres}
+rpc_emit_pending_cae|a742e2c24e04cc1f6b2a18d51579501e|7b9b063d93e2011b4c8a8b5f80af779e|{postgres=X/postgres,authenticated=X/postgres,service_role=X/postgres}
+rpc_emit_sale_invoice|0771e01463bce8ac5c71b0e6f437d8c7|0a45ec6d3a39be0dd1aa2c64967be72f|{postgres=X/postgres,authenticated=X/postgres,service_role=X/postgres}
+clients_iva_condition_check|t|CHECK ((iva_condition = ANY (ARRAY['responsable_inscripto'::text, 'monotributista'::text, 'monotributista_social'::text, 'trabajador_independiente_promovido'::text, 'exento'::text, 'no_alcanzado'::text, 'consumidor_final'::text])))
+suppliers_iva_condition_check|f|CHECK ((iva_condition = ANY (ARRAY['responsable_inscripto'::text, 'monotributista'::text, 'monotributista_social'::text, 'trabajador_independiente_promovido'::text, 'exento'::text, 'no_alcanzado'::text, 'consumidor_final'::text]))) NOT VALID

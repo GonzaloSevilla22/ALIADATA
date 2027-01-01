@@ -20,7 +20,7 @@
 ## 2. A1 — dominio puro
 
 - [ ] 2.1 (RED) `declared_voucher.py`: lo declarado para A, B y C, con los casos de 1.2. Con desglose ilegible o documento no numérico, el comparador obtiene «no se puede derivar» y el envío conserva el error de hoy
-- [ ] 2.2 (GREEN) Módulo puro, con `_iva_discriminado`, `_cbte_tipo` y las tablas mudadas desde el adaptador. Alias en `wsfe_adapter.py` para quien los importa de ahí (la sonda)
+- [ ] 2.2 (GREEN) Módulo puro, con `_iva_discriminado`, `_cbte_tipo` y `_CBTE_CON_IVA` mudados desde el adaptador. La tabla de condiciones de IVA no se muda: se importa de `receptor_condition.py`. Alias en `wsfe_adapter.py` para quien los importa de ahí (la sonda)
 - [ ] 2.3 (REFACTOR) `_call_wsfe` arma `det_request` desde esa función, en el mismo punto que hoy. 1.2 sigue en verde sin editarse. El umbral `RECEPTOR_REQUIRED` queda en el envío. Commit propio
 - [ ] 2.4 (RED) Ventana de fecha: 15:00; 00:01 y 00:04 admiten el día anterior; 00:06 no; 23:59:30 admite el siguiente; marca en UTC de otro día calendario; marca sin huso
 - [ ] 2.5 (RED) `compare_voucher`: una fila por campo de D2 en igual, distinto, ausente e ilegible. Un centavo; `1500.0` y `1500.00`; `Iva` desordenado; alícuotas en una C; `DocTipo` 99 sin `DocNro`; eco de otro número; una diferencia junto con un campo ausente
@@ -89,7 +89,7 @@
 ## 11. Entrega B — el rechazo como prueba: base
 
 - [ ] 11.1 Con lo anotado en 6.4, decidir si `FchProceso` sirve (D9) y dejarlo escrito en el design. Si no trae hora o no se puede confirmar el huso, 12.6 no se hace
-- [ ] 11.2 Elegir el próximo número de migración libre mirando `main`, los PR abiertos y las ramas en curso (la última en `main` al escribir esto es `20261105000001`). Tomar los md5 vivos de las cinco funciones del relay
+- [ ] 11.2 Elegir el próximo número de migración libre mirando `main`, los PR abiertos y las ramas en curso (la última en `main` al escribir esto es `20261106000001`). Tomar los md5 vivos de las cinco funciones del relay
 - [ ] 11.3 Red de seguridad: los gates SQL fiscales existentes, en verde en el stack local
 - [ ] 11.4 (RED) Gate `supabase/tests/test_fiscal_rechazo_explicito.sql`, que **ejecuta** la función: escribe con marca y número correctos; se niega sin marca, con otro número, congelado, autorizado o inexistente; una marca nueva con el mismo número deja el registro sin efecto; permisos por rol
 - [ ] 11.5 (GREEN) Migración: tres columnas NULL y `rpc_fiscal_document_record_submit_rejection`, `SECURITY DEFINER`, `search_path`, `REVOKE` y `GRANT` en el mismo archivo, `COMMENT`. Reaplicable. Rollback en `supabase/migrations_bak/`

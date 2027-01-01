@@ -312,7 +312,7 @@ class TestResolveCommercialIssuer:
             "auth_email": "auth@example.com", "contact_email": "otro@example.com",
         }
         assert issuer_from_rpc(leaky).email is None
-        assert issuer_from_rpc({**leaky, "brand_email": "ventas@sumar.com.ar"}).email == "ventas@sumar.com.ar"
+        assert issuer_from_rpc({**leaky, "brand_email": "contacto@example.com"}).email == "contacto@example.com"
 
     def test_issuer_from_rpc_ignores_any_other_key_that_holds_an_email(self):
         """Ningún campo del emisor impreso puede terminar siendo un email de acceso."""
@@ -1187,7 +1187,7 @@ class TestBrandedIssuerData:
         assert "Dulces Mía" in text
 
 
-NOTE = "Alias para transferencias: sumar.ropa"
+NOTE = "Alias para transferencias: comercio.ejemplo"
 
 
 class TestBrandedFooter:

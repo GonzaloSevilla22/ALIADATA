@@ -1,0 +1,94 @@
+--- partida-_fiscal_sale_invoice_plan.sql	2026-12-31 23:03:09.018797500 -0300
++++ nuevo-_fiscal_sale_invoice_plan.sql	2026-12-31 23:06:23.358044000 -0300
+@@ -27,6 +27,7 @@
+   v_iva           numeric(15,2);
+   v_negative      boolean;
+   v_zero_iva      boolean;
++  v_letter        text;   -- receptor-condiciones-iva-restantes (D3)
+ BEGIN
+   SELECT id, cuit, iva_condition, ambiente, iva_rate_default INTO v_profile
+   FROM   public.fiscal_profiles WHERE account_id = p_account_id;
+@@ -79,10 +80,17 @@
+     v_blockers := v_blockers || jsonb_build_object('code', 'client_condition_missing',
+       'message', 'Indicá la condición frente al IVA de este cliente: de eso depende si va Factura A o B.');
+   ELSE
+-    v_type := CASE WHEN v_cond IN ('responsable_inscripto', 'monotributista') THEN 'factura_a' ELSE 'factura_b' END;
++    v_letter := public._fiscal_receptor_letter(v_cond);
++    IF v_letter IS NULL THEN
++      -- Una condición que el sistema no conoce no recibe letra: nunca Factura B por defecto.
++      v_blockers := v_blockers || jsonb_build_object('code', 'client_condition_unsupported',
++        'message', 'La condición frente al IVA de este cliente no está admitida. Corregila en su ficha.');
++    ELSE
++      v_type := CASE v_letter WHEN 'A' THEN 'factura_a' ELSE 'factura_b' END;
++    END IF;
+   END IF;
+ 
+-  IF v_doc_valid AND v_cond IN ('responsable_inscripto', 'monotributista', 'exento') AND length(v_doc) <> 11 THEN
++  IF v_doc_valid AND v_cond <> 'consumidor_final' AND length(v_doc) <> 11 THEN
+     v_blockers := v_blockers || jsonb_build_object('code', 'client_cuit_missing',
+       'message', 'Falta el CUIT del cliente.');
+   END IF;
+@@ -220,4 +228,3 @@
+     'warnings', v_warnings);
+ END;
+ $function$
+-
+--- partida-rpc_emit_pending_cae.sql	2026-12-31 23:03:09.973624500 -0300
++++ nuevo-rpc_emit_pending_cae.sql	2026-12-31 23:06:23.358044000 -0300
+@@ -92,7 +92,7 @@
+     IF p_comprobante_type = 'factura_a' THEN
+       IF p_receptor_doc_tipo IS DISTINCT FROM 80
+          OR COALESCE(p_receptor_doc_nro, '') !~ '^[0-9]{11}$'
+-         OR COALESCE(v_client_iva_condition, '') NOT IN ('responsable_inscripto', 'monotributista') THEN
++         OR public._fiscal_receptor_letter(v_client_iva_condition) IS DISTINCT FROM 'A' THEN
+         RAISE EXCEPTION 'receptor_invalid_for_type: la Factura A exige CUIT y un cliente Responsable Inscripto o monotributista'
+           USING ERRCODE = 'P0422';
+       END IF;
+@@ -101,7 +101,7 @@
+         RAISE EXCEPTION '%: no se puede emitir Factura A con la configuración fiscal actual', v_error
+           USING ERRCODE = 'P0422';
+       END IF;
+-    ELSIF v_client_iva_condition IN ('responsable_inscripto', 'monotributista')
++    ELSIF public._fiscal_receptor_letter(v_client_iva_condition) IS DISTINCT FROM 'B'
+           OR p_receptor_doc_tipo NOT IN (80, 96, 99) THEN
+       RAISE EXCEPTION 'receptor_invalid_for_type: a un Responsable Inscripto o monotributista le corresponde Factura A'
+         USING ERRCODE = 'P0422';
+@@ -249,4 +249,3 @@
+   );
+ END;
+ $function$
+-
+--- partida-rpc_emit_sale_invoice.sql	2026-12-31 23:03:10.947801100 -0300
++++ nuevo-rpc_emit_sale_invoice.sql	2026-12-31 23:06:23.358044000 -0300
+@@ -13,6 +13,7 @@
+   v_comprobante_type  text;
+   v_receptor_doc_tipo integer;
+   v_receptor_doc_nro  text;
++  v_doc               text;   -- receptor-condiciones-iva-restantes (D5)
+   v_emit_result       jsonb;
+   v_existing_status   text;   -- venta-editable-sin-cae (D5)
+   -- venta-editable-vs-promocion-legacy (D6): la orden tiene que reflejar su venta.
+@@ -183,6 +184,18 @@
+         ELSIF v_client.iva_condition IN ('monotributista', 'exento') THEN
+           v_receptor_doc_tipo := 96;
+           v_receptor_doc_nro  := v_client.tax_id;
++        -- receptor-condiciones-iva-restantes (D5): las condiciones nuevas informan
++        -- el documento por la cantidad de dígitos (11 → CUIT 80; 7 u 8 → DNI 96).
++        ELSIF v_client.iva_condition <> 'consumidor_final'
++              AND public._fiscal_receptor_letter(v_client.iva_condition) IS NOT NULL THEN
++          v_doc := regexp_replace(v_client.tax_id, '[[:space:].-]', '', 'g');
++          IF v_doc ~ '^[0-9]{11}$' THEN
++            v_receptor_doc_tipo := 80;
++            v_receptor_doc_nro  := v_doc;
++          ELSIF v_doc ~ '^[0-9]{7,8}$' THEN
++            v_receptor_doc_tipo := 96;
++            v_receptor_doc_nro  := v_doc;
++          END IF;
+         END IF;
+         -- consumidor_final con tax_id → seguir como NULL (99/0)
+       END IF;
+@@ -217,4 +230,3 @@
+   RETURN v_emit_result;
+ END;
+ $function$
+-

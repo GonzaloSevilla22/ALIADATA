@@ -99,7 +99,7 @@ _(ninguna)_
 - **Backend, A1.** Módulo nuevo en `services/fiscal/` con la definición de lo que se declara a ARCA y la comparación; servicio y script de auditoría. `wsfe_adapter.py`, `fiscal_document_port.py`, `wsfe_stub_adapter.py` y una lectura nueva en `fiscal_document_repository.py`.
 - **Backend, A2.** `cae_relay_processor.py`, el registro `CRITICAL` de `wsfe_adapter.py`; el motivo del congelamiento en `sales_repository.py`, `sales_order_repository.py`, `routers/fiscal.py` y sus esquemas.
 - **Frontend, A2.** `lib/aliadata-contact.ts` (el correo de soporte, que hoy está escrito a mano en las dos páginas legales), `FiscalDocumentBadge`, `FiscalInvoiceSummary`, `FiscalSettings`, `sale-operations-list`, `sale-form`, `lib/fiscal-comprobante.ts`, `lib/types.ts`.
-- **Base.** Nada en la A. B: tres columnas y una función interna. C: una función interna. Número de migración: el próximo libre al momento de cada apply (la última en `main` al actualizar este documento es `20261105000001`).
+- **Base.** Nada en la A. B: tres columnas y una función interna. C: una función interna. Número de migración: el próximo libre al momento de cada apply (la última en `main` al actualizar este documento es `20261106000001`).
 - **Llamadas a ARCA.** Ninguna de más: la consulta que ya se hace trae todos los datos.
 - **Dependencias.** Ninguna nueva.
 - **Convive con** `v31-wsaa-ticket-cache` y `factura-a-b-responsable-inscripto`, que tocan los mismos archivos. Orden en el design, D15. La Factura A y B ya está habilitada en producción (#729 y #733): eso vuelve más urgente la Entrega A.

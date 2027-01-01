@@ -1,0 +1,9 @@
+NOTICE:  PASS (setup): un emisor Responsable Inscripto y uno monotributista.
+NOTICE:  PASS (0): función de la letra interna, una definición por función y dominios de las tres tablas.
+NOTICE:  PASS (0b): las tres condiciones nuevas se guardan en clientes y proveedores; lo inventado no.
+NOTICE:  PASS (1): A para RI y las tres variantes de monotributo; B para exento, no alcanzado, consumidor final y sin condición; nada para lo desconocido.
+NOTICE:  PASS (2): A a RI y las tres variantes de monotributo, B al resto, con CUIT y condición congelados.
+NOTICE:  PASS (2b): CUIT faltante bloquea; la llamada directa con la letra equivocada se rechaza sin numerar.
+NOTICE:  PASS (2c): una condición desconocida no recibe letra y no emite ni A ni B.
+NOTICE:  PASS (3): 11 dígitos → DocTipo 80, 7 u 8 → 96, el resto sin documento.
+NOTICE:  PASS (4): la Factura C de las cuatro condiciones de hoy, sin condición y sin cliente es la de siempre.

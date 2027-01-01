@@ -110,7 +110,7 @@ describe("PlanComparison — flujo nuevo de suscripciones (task 8.1/8.2)", () =>
 /**
  * planes-suscribirse-plan-vigente (grupo 4, D3/D4/D8) — regla única de
  * contratación: `tier !== 'gratis' && !billingExempt && !haySuscripcionViva`.
- * El caso central es el incidente del 29-08: `danielsevilla64` tenía PRO
+ * El caso central es el incidente del 29-08: `usuario1` tenía PRO
  * como plan efectivo, sin suscripción viva, y no había CTA.
  */
 describe("PlanComparison — regla única de contratación (grupo 4)", () => {

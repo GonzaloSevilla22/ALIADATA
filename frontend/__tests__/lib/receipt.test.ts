@@ -254,10 +254,10 @@ const FULL: DocumentBranding = {
   ...DEFAULT_DOCUMENT_BRANDING,
   is_default: false,
   issuer: {
-    name: "Sumar", legal_name: "Ropa Deportiva SRL", cuit: "20-12345678-6", iva_legend: "IVA RESPONSABLE MONOTRIBUTO",
-    address: "Av. San Martín 1234, Mendoza", phone: "2615550999", email: "ventas@sumar.com.ar", website: "sumar.com.ar",
+    name: "Sumar", legal_name: "Ejemplo Textil SRL", cuit: "20-12345678-6", iva_legend: "IVA RESPONSABLE MONOTRIBUTO",
+    address: "Av. San Martín 1234, Mendoza", phone: "2615550999", email: "contacto@example.com", website: "example.com",
   },
-  footer_note: "Alias para transferencias: sumar.ropa",
+  footer_note: "Alias para transferencias: comercio.ejemplo",
   palette: AZUL_PALETTE,
 }
 
@@ -270,18 +270,18 @@ describe("comprobante interno — la marca de la cuenta en el HTML", () => {
   it("imprime nombre, razón social, CUIT, IVA, domicilio, teléfono, email del negocio, web y leyenda al pie", () => {
     const html = generateReceiptHTML(makeOp(), fullOpts())
     for (const needle of [
-      "Sumar", "Ropa Deportiva SRL", "CUIT: 20-12345678-6", "IVA RESPONSABLE MONOTRIBUTO",
-      "Av. San Martín 1234, Mendoza", "2615550999", "ventas@sumar.com.ar", "sumar.com.ar",
-      "Alias para transferencias: sumar.ropa",
+      "Sumar", "Ejemplo Textil SRL", "CUIT: 20-12345678-6", "IVA RESPONSABLE MONOTRIBUTO",
+      "Av. San Martín 1234, Mendoza", "2615550999", "contacto@example.com", "example.com",
+      "Alias para transferencias: comercio.ejemplo",
     ]) {
       expect(html, needle).toContain(needle)
     }
   })
 
   it("la razón social sólo se imprime si difiere del nombre", () => {
-    const same = { ...FULL, issuer: { ...FULL.issuer, name: "Ropa Deportiva SRL" } }
+    const same = { ...FULL, issuer: { ...FULL.issuer, name: "Ejemplo Textil SRL" } }
     const html = generateReceiptHTML(makeOp(), { branding: toReceiptBranding(same) })
-    expect(html.match(/Ropa Deportiva SRL/g)!.length).toBe(2)   // el nombre en el <title> y en el encabezado; ninguna segunda línea
+    expect(html.match(/Ejemplo Textil SRL/g)!.length).toBe(2)   // el nombre en el <title> y en el encabezado; ninguna segunda línea
   })
 
   it("el logo es una imagen data: PNG/JPEG y no la URL de un avatar", () => {
@@ -362,7 +362,7 @@ describe("comprobante interno — la marca de la cuenta en el HTML", () => {
 
   it("la web se imprime como TEXTO, nunca como enlace", () => {
     const html = generateReceiptHTML(makeOp(), fullOpts())
-    expect(html).toContain("sumar.com.ar")
+    expect(html).toContain("example.com")
     expect(html).not.toMatch(/<a\s/i)
     expect(html).not.toMatch(/href=/i)
   })
@@ -384,8 +384,8 @@ describe("comprobante interno — textos de WhatsApp y portapapeles", () => {
     const text = generateReceiptText(makeOp(), fullOpts())
     expect(text).toContain("Sumar")
     expect(text).toContain("2615550999")
-    expect(text).toContain("ventas@sumar.com.ar")
-    expect(text).toContain("sumar.com.ar")
+    expect(text).toContain("contacto@example.com")
+    expect(text).toContain("example.com")
   })
 
   it("sin contacto cargado no hay bloque de contacto, y nunca un email de login", () => {
@@ -411,7 +411,7 @@ describe("comprobante interno — payload del PDF del servidor", () => {
       ["client_name", "currency", "date_label", "items", "receipt_number", "total"],
     )
     expect(JSON.stringify(payload)).not.toContain("Sumar")
-    expect(JSON.stringify(payload)).not.toContain("ventas@sumar.com.ar")
+    expect(JSON.stringify(payload)).not.toContain("contacto@example.com")
   })
 })
 

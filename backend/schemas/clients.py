@@ -12,8 +12,12 @@ from pydantic import BaseModel, BeforeValidator, ConfigDict, Field
 from backend.core.client_activity import ClientActivityStatus
 from backend.schemas.common import PageOut
 
+# Condiciones de IVA de un cliente o proveedor. Espeja el catálogo fiscal
+# (services/fiscal/receptor_condition.py) y los CHECK de la base; no es la
+# condición del emisor. La paridad la fija un test.
 IvaCondition = Literal[
-    "responsable_inscripto", "monotributista", "exento", "consumidor_final"
+    "responsable_inscripto", "monotributista", "monotributista_social",
+    "trabajador_independiente_promovido", "exento", "no_alcanzado", "consumidor_final",
 ]
 
 # clientes-frecuentes-historial — client-activity §"Umbrales canónicos":

@@ -65,7 +65,7 @@ async def test_get_document_logo_returns_none_when_the_account_has_no_logo():
 
 DATA = {
     "display_name": "Sumar", "legal_name": None, "tax_id": "20-12345678-6", "address": None, "phone": "2615550999",
-    "email": "ventas@sumar.com.ar", "website": None, "footer_note": "Alias: sumar.ropa",
+    "email": "contacto@example.com", "website": None, "footer_note": "Alias: comercio.ejemplo",
     "palette_preset": "personalizado", "accent_color": "#7c2d12",
 }
 

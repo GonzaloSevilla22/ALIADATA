@@ -142,9 +142,9 @@ El default es «sin veredicto». Un adaptador que no informe el comprobante term
 | `cae_relay_processor.py` | Pide el veredicto y actúa |
 | `wsfe_stub_adapter.py` | Recuerda lo que «autorizó» y lo devuelve en `comprobante`. Con un registro inyectado que sólo trae números, lo arma desde el pedido. Se le puede inyectar un comprobante ajeno |
 
-`_iva_discriminado`, `_CBTE_CON_IVA`, `_CONDICION_IVA_RECEPTOR_ID` y `_cbte_tipo` pasan al módulo puro. El adaptador conserva los nombres como alias, porque la sonda de homologación los importa de ahí.
+`_iva_discriminado`, `_CBTE_CON_IVA` y `_cbte_tipo` pasan al módulo puro. El adaptador conserva los nombres como alias, porque la sonda de homologación los importa de ahí.
 
-La tabla de condiciones de IVA del receptor tiene otro dueño propuesto: `receptor-condiciones-iva-restantes` la lleva a `receptor_condition.py`. Si ese change entra primero, `declared_voucher.py` importa esa tabla y no define una segunda (D15).
+La tabla de condiciones de IVA del receptor ya tiene dueño: `receptor-condiciones-iva-restantes` la dejó en `receptor_condition.py` (`RECEPTOR_CONDITIONS`, en `main` desde #739), y el adaptador deriva de ahí `_CONDICION_IVA_RECEPTOR_ID`. `declared_voucher.py` importa ese catálogo y no define una segunda tabla (D15).
 
 **El `CRITICAL` del adaptador se muda, en A2.** Hoy `reconcile_submitted` registra que el documento «se autoriza con ese CAE» antes de que nadie lo decida. Esa señal es la que se vigila en producción, y con este change sería falsa en dos de los tres veredictos. La emite el processor, una por veredicto, con nombres de campo y sin valores.
 
@@ -301,7 +301,7 @@ En la misma consulta se anota la forma de `FchProceso`. **A2 no se mergea sin es
 | `factura-a-b-responsable-inscripto` | `cae_relay_processor.py` y `fiscal_document_repository.py`, en su apertura de producción, ya completa en `main` (#729 y #733; detalle abajo) | Sin conflicto de lógica. Abrir A y B suma emisores que ya facturan con otro sistema: con la apertura hecha, la Entrega A es más urgente |
 | `receptor-cuit-padron-arca` | Su freno se deriva de las observaciones guardadas, y su Entrega A ya está en `main` (#736) | Sin conflicto. Este change evita que la observación de una factura ajena frene a un cliente nuestro |
 | `fiscal-config-rol-guard` | `FiscalSettings.tsx` ya mergeado; su delta modifica «UI de configuración fiscal» | El aviso de D12 va como requirement nuevo, para que los deltas no se pisen |
-| `receptor-condiciones-iva-restantes` (propose mergeado el 2026-12-31, espera al PO) | La tabla `_CONDICION_IVA_RECEPTOR_ID`: ese change la lleva a un módulo puro propio (`receptor_condition.py`) y le suma tres condiciones | Una sola tabla. El que llegue segundo importa la del primero, sin copiarla (D6). La comparación usa la misma tabla que el envío, así que una condición nueva queda cubierta sin tocar este change |
+| `receptor-condiciones-iva-restantes` (Entrega A en `main`, #739) | El catálogo de condiciones de IVA del receptor: vive en `receptor_condition.py` (`RECEPTOR_CONDITIONS`) con tres condiciones nuevas, y el adaptador deriva de ahí `_CONDICION_IVA_RECEPTOR_ID` | Una sola tabla: `declared_voucher.py` la importa, sin copiarla (D6). La comparación usa la misma tabla que el envío, así que las condiciones nuevas quedan cubiertas sin tocar este change |
 
 **Apertura de producción de `factura-a-b-responsable-inscripto`.** Se completó el 2026-12-31 en dos pasos (#729 y #733). Verificado en `main`:
 
@@ -311,7 +311,7 @@ En la misma consulta se anota la forma de `FchProceso`. **A2 no se mergea sin es
 
 Consecuencias para este change: el apply parte de `origin/main` actualizado; las líneas citadas acá y en la evidencia son de `5681486e` y ya se corrieron, así que manda el nombre de la función; y desde ahora también se reconcilian Facturas A y B de producción, que la comparación ya cubre.
 
-**Número de migración.** La última en `main` al actualizar este documento es `20261105000001`. Las Entregas B y C usan el próximo libre al momento de cada apply.
+**Número de migración.** La última en `main` al actualizar este documento es `20261106000001`. Las Entregas B y C usan el próximo libre al momento de cada apply.
 
 Las Entregas B y C suman gates a `KPI_Validation.yml` y a `MONEY_GATES`: conflicto textual, se rebasa.
 

@@ -199,7 +199,7 @@
       "name": "el perfil fiscal manda en la identidad fiscal; la marca en el nombre comercial",
       "rpc": {
         "nombre_fantasia": null,
-        "razon_social": "Ropa Deportiva SRL",
+        "razon_social": "Ejemplo Textil SRL",
         "cuit": "20123456786",
         "domicilio_comercial": null,
         "business_name": "Almacén Don José",
@@ -219,7 +219,7 @@
       },
       "expected": {
         "name": "Sumar",
-        "legal_name": "Ropa Deportiva SRL",
+        "legal_name": "Ejemplo Textil SRL",
         "cuit": "20-12345678-6",
         "address": null,
         "phone": null,
@@ -573,7 +573,7 @@
         "brand_tax_id": null,
         "brand_address": null,
         "brand_phone": null,
-        "brand_email": "ventas@sumar.com.ar",
+        "brand_email": "contacto@example.com",
         "brand_website": null,
         "brand_footer_note": null,
         "palette_preset": null,
@@ -588,7 +588,7 @@
         "address": null,
         "phone": null,
         "iva_legend": null,
-        "email": "ventas@sumar.com.ar",
+        "email": "contacto@example.com",
         "website": null,
         "footer_note": null
       },

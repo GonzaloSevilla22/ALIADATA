@@ -83,7 +83,7 @@ Los tests vigentes fijan ese recorrido: `backend/tests/test_fiscal_emision_segur
 
 ## 3. Comprobado por ejecución
 
-Dos arneses en esta carpeta, reproducibles, sin red, sin base y con datos sintéticos. No son tests del proyecto. Los registros son de `5681486e`; vueltos a correr sobre `main` después de #729, #732, #733 y #736, dan el mismo resultado.
+Dos arneses en esta carpeta, reproducibles, sin red, sin base y con datos sintéticos. No son tests del proyecto. Los registros son de `5681486e`; vueltos a correr sobre `main` después de #729, #732, #733, #736 y #739, dan el mismo resultado.
 
 | Arnés | Registro | Qué es real | Qué cubre |
 |---|---|---|---|
