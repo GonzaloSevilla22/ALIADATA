@@ -42,9 +42,9 @@ RPC_EMPTY = {
 }
 
 SETTINGS_BODY = {
-    "display_name": "Sumar", "legal_name": "Ropa Deportiva SRL", "tax_id": "20-12345678-6",
-    "address": "Av. San Martín 1234, Mendoza", "phone": "2615550999", "email": "ventas@sumar.com.ar",
-    "website": "sumar.com.ar", "footer_note": "Alias: sumar.ropa", "palette_preset": "grafito", "accent_color": None,
+    "display_name": "Sumar", "legal_name": "Ejemplo Textil SRL", "tax_id": "20-12345678-6",
+    "address": "Av. San Martín 1234, Mendoza", "phone": "2615550999", "email": "contacto@example.com",
+    "website": "example.com", "footer_note": "Alias: comercio.ejemplo", "palette_preset": "grafito", "accent_color": None,
 }
 
 
@@ -143,15 +143,15 @@ class TestGetBranding:
     async def test_the_issuer_is_the_printed_one_with_its_sources(self, async_client, api):
         repo, pool, conn = api
         repo.get_commercial_issuer.return_value = {
-            **RPC_EMPTY, "nombre_fantasia": "Sumar", "razon_social": "Ropa Deportiva SRL", "cuit": "20123456786",
-            "iva_condition": "monotributista", "brand_email": "ventas@sumar.com.ar",
+            **RPC_EMPTY, "nombre_fantasia": "Sumar", "razon_social": "Ejemplo Textil SRL", "cuit": "20123456786",
+            "iva_condition": "monotributista", "brand_email": "contacto@example.com",
         }
         with patch("backend.core.database.pool", pool):
             body = (await async_client.get("/document-branding", headers=_headers("seller"))).json()
         issuer = body["issuer"]
-        assert issuer["name"] == "Sumar" and issuer["legal_name"] == "Ropa Deportiva SRL"
+        assert issuer["name"] == "Sumar" and issuer["legal_name"] == "Ejemplo Textil SRL"
         assert issuer["cuit"] == "20-12345678-6" and issuer["iva_legend"] == "IVA RESPONSABLE MONOTRIBUTO"
-        assert issuer["email"] == "ventas@sumar.com.ar" and issuer["phone"] == "2615550101"
+        assert issuer["email"] == "contacto@example.com" and issuer["phone"] == "2615550101"
         assert body["sources"]["name"] == "fiscal" and body["sources"]["phone"] == "owner"
         assert body["sources"]["email"] == "brand" and body["sources"]["iva"] == "fiscal"
 
@@ -162,13 +162,13 @@ class TestGetBranding:
         assert without["fiscal"] is None
 
         repo.get_commercial_issuer.return_value = {
-            **RPC_EMPTY, "razon_social": "Ropa Deportiva SRL", "nombre_fantasia": "Sumar", "cuit": "20123456786",
+            **RPC_EMPTY, "razon_social": "Ejemplo Textil SRL", "nombre_fantasia": "Sumar", "cuit": "20123456786",
             "domicilio_comercial": "Av. San Martín 1234", "iva_condition": "monotributista",
         }
         with patch("backend.core.database.pool", pool):
             with_profile = (await async_client.get("/document-branding", headers=_headers("seller"))).json()
         assert with_profile["fiscal"] == {
-            "razon_social": "Ropa Deportiva SRL", "nombre_fantasia": "Sumar", "cuit": "20-12345678-6",
+            "razon_social": "Ejemplo Textil SRL", "nombre_fantasia": "Sumar", "cuit": "20-12345678-6",
             "domicilio_comercial": "Av. San Martín 1234", "iva_condition": "monotributista",
         }
 
@@ -296,11 +296,11 @@ class TestPutBranding:
             ({"email": "no-es-un-email"}, "email"),
             ({"email": "con espacio@dominio.com"}, "email"),
             ({"email": "a@b"}, "email"),
-            ({"email": "x" * 109 + "@sumar.com.ar"}, "email"),
+            ({"email": "x" * 110 + "@example.com"}, "email"),
             ({"tax_id": "20-12345678-7"}, "tax_id"),            # dígito verificador
             ({"tax_id": "123"}, "tax_id"),
             ({"website": "sumar com.ar"}, "website"),
-            ({"website": "sumar.com<script>"}, "website"),
+            ({"website": "example.com<script>"}, "website"),
             ({"website": "x" * 121}, "website"),
             ({"palette_preset": "rosa"}, "palette_preset"),
             ({"palette_preset": "personalizado", "accent_color": None}, "accent_color"),

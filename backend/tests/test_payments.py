@@ -976,8 +976,8 @@ RECEIPT_ROW = {
     "plan": "pro",
     "amount": Decimal("69900.00"),
     "created_at": datetime.datetime(2026, 6, 13, 16, 33, 40, tzinfo=datetime.timezone.utc),
-    "customer_email": "danielsevilla64@gmail.com",
-    "customer_name": "Roberto Daniel Sevilla",
+    "customer_email": "usuario1@example.com",
+    "customer_name": "Cliente de Ejemplo",
 }
 
 
@@ -1007,7 +1007,7 @@ async def test_list_receipts_admin_ok(async_client, mock_service_pool):
     body = resp.json()
     assert body["total"] == 1
     assert body["items"][0]["receipt_number"] == "RC-2026-000001"
-    assert body["items"][0]["customer_email"] == "danielsevilla64@gmail.com"
+    assert body["items"][0]["customer_email"] == "usuario1@example.com"
 
 
 async def test_download_receipt_pdf_admin_ok(async_client, mock_service_pool):

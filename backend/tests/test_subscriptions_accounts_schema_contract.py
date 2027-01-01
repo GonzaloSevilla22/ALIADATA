@@ -2,7 +2,7 @@
 HOTFIX subscription-webhook-idempotency-contract (2026-09-04, dinero real).
 
 Bug secundario descubierto durante el diagnóstico del incidente de
-tubecoventas6@gmail.com: public.accounts NO tiene columna `updated_at`
+usuario2@example.com: public.accounts NO tiene columna `updated_at`
 (verificado en prod vía Supabase MCP — columnas reales: id, billing_plan,
 billing_status, trial_plan, trial_started_at, trial_expires_at,
 owner_user_id, created_at, plan_expires_at, billing_exempt,

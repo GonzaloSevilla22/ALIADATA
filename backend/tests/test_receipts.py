@@ -53,7 +53,7 @@ def test_build_receipt_pdf_accepts_datetime_and_name():
     pdf = build_receipt_pdf(
         _sample(
             issued_at=datetime.datetime(2026, 6, 13, 16, 33, 40, tzinfo=datetime.timezone.utc),
-            customer_name="Roberto Daniel Sevilla",
+            customer_name="Cliente de Ejemplo",
             plan="avanzado",
             amount=34900,
         )
@@ -71,7 +71,7 @@ def test_build_receipt_pdf_unknown_plan_does_not_crash():
 
 def _sale_sample(**overrides) -> SalesReceiptData:
     base = dict(
-        branding=DocumentBranding.neutral(CommercialIssuer(name="Sumar Ropa Deportiva", phone="2617175072")),
+        branding=DocumentBranding.neutral(CommercialIssuer(name="Comercio de Ejemplo", phone="2615550101")),
         receipt_number="25D8135F",
         date_label="Sabado, 13 de junio de 2026",
         items=[
@@ -122,7 +122,7 @@ async def test_sales_receipt_pdf_endpoint_returns_pdf(async_client, receipt_repo
     repo, (pool, conn) = receipt_repo
     token = make_token({"role": "user"})
     payload = {
-        "business_name": "Sumar Ropa Deportiva",
+        "business_name": "Comercio de Ejemplo",
         "receipt_number": "25D8135F",
         "date_label": "Sabado, 13 de junio de 2026",
         "items": [
@@ -233,12 +233,12 @@ def _text_color_before(content: str, word: str, *, last: bool = False) -> str:
 
 class TestSalesReceiptPdfBranding:
     def test_it_carries_the_name_the_logo_the_business_email_and_the_palette(self):
-        branding = _brand(logo=_logo(), brand_display_name="Sumar", brand_email="ventas@sumar.com.ar",
+        branding = _brand(logo=_logo(), brand_display_name="Sumar", brand_email="contacto@example.com",
                           brand_phone="2615550999", palette_preset="azul")
         pdf = build_sales_receipt_pdf(_sale_sample(branding=branding))
 
         text = _text(pdf)
-        assert "Sumar" in text and "ventas@sumar.com.ar" in text and "Tel: 2615550999" in text
+        assert "Sumar" in text and "contacto@example.com" in text and "Tel: 2615550999" in text
         assert _images(pdf) == 1
         content = _content(pdf)
         assert f"{_ops((29, 78, 216))} rg" in content                       # azul
@@ -267,8 +267,8 @@ class TestSalesReceiptPdfBranding:
         assert _text_color_before(content, "$ 40.750,00  ", last=True) == _ops((30, 41, 59))
 
     def test_the_account_footer_note_is_printed(self):
-        pdf = build_sales_receipt_pdf(_sale_sample(branding=_brand(brand_footer_note="Alias: sumar.ropa")))
-        assert "Alias: sumar.ropa" in _text(pdf)
+        pdf = build_sales_receipt_pdf(_sale_sample(branding=_brand(brand_footer_note="Alias: comercio.ejemplo")))
+        assert "Alias: comercio.ejemplo" in _text(pdf)
 
     def test_it_is_still_labeled_as_a_sales_receipt_without_fiscal_validity(self):
         text = " ".join(_text(build_sales_receipt_pdf(_sale_sample())).split())
@@ -362,7 +362,7 @@ class TestSalesReceiptPdfEndpoint:
         repo, (pool, conn) = receipt_repo
         with patch("backend.core.database.pool", pool):
             resp = await async_client.post(
-                "/sales/receipt-pdf", json={**PAYLOAD, "business_name": "Sumar Ropa Deportiva"}, headers=_auth())
+                "/sales/receipt-pdf", json={**PAYLOAD, "business_name": "Comercio de Ejemplo"}, headers=_auth())
         assert resp.status_code == 200
 
     async def test_without_a_session_it_is_401(self, async_client, receipt_repo):

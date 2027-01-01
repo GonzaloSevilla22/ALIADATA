@@ -44,7 +44,7 @@ import { PythonApiError } from "@/lib/api/python-api-error"
 import { BRANDING_RESPONSE, BRANDING_RESPONSE_DEFAULT, LOGO_SHA, PNG_DATA_URI } from "../../helpers/branding-fixtures"
 
 const FISCAL = {
-  razon_social: "Ropa Deportiva SRL",
+  razon_social: "Ejemplo Textil SRL",
   nombre_fantasia: "Sumar",
   cuit: "20-12345678-6",
   domicilio_comercial: "Av. San Martín 1234",
@@ -74,12 +74,12 @@ beforeEach(() => {
 describe("DocumentBrandingSettings — datos de la empresa", () => {
   it("precarga lo guardado en cada campo", () => {
     render(<DocumentBrandingSettings />)
-    expect(screen.getByLabelText(/nombre comercial/i)).toHaveValue("Sumar Ropa Deportiva")
-    expect(screen.getByLabelText(/teléfono/i)).toHaveValue("2617175072")
-    expect(screen.getByLabelText(/email del negocio/i)).toHaveValue("ventas@sumar.com.ar")
-    expect(screen.getByLabelText(/sitio web/i)).toHaveValue("sumar.com.ar")
+    expect(screen.getByLabelText(/nombre comercial/i)).toHaveValue("Comercio de Ejemplo")
+    expect(screen.getByLabelText(/teléfono/i)).toHaveValue("2615550101")
+    expect(screen.getByLabelText(/email del negocio/i)).toHaveValue("contacto@example.com")
+    expect(screen.getByLabelText(/sitio web/i)).toHaveValue("example.com")
     expect(screen.getByLabelText(/domicilio/i)).toHaveValue("Av. San Martín 1234, Mendoza")
-    expect(screen.getByLabelText(/leyenda al pie/i)).toHaveValue("Alias para transferencias: sumar.ropa")
+    expect(screen.getByLabelText(/leyenda al pie/i)).toHaveValue("Alias para transferencias: comercio.ejemplo")
   })
 
   it("aclara que el email del negocio no es el email con el que se entra a la app", () => {
@@ -99,7 +99,7 @@ describe("DocumentBrandingSettings — datos de la empresa", () => {
     render(<DocumentBrandingSettings />)
 
     const block = screen.getByText(/tomado de datos fiscales \(afip\)/i).closest("section") as HTMLElement
-    expect(within(block).getByText("Ropa Deportiva SRL")).toBeInTheDocument()
+    expect(within(block).getByText("Ejemplo Textil SRL")).toBeInTheDocument()
     expect(within(block).getByText("20-12345678-6")).toBeInTheDocument()
     expect(within(block).getByText("Av. San Martín 1234")).toBeInTheDocument()
     expect(within(block).getByText(/monotributo/i)).toBeInTheDocument()
@@ -133,8 +133,8 @@ describe("DocumentBrandingSettings — datos de la empresa", () => {
 describe("DocumentBrandingSettings — vista previa en vivo", () => {
   it("muestra el emisor guardado", () => {
     render(<DocumentBrandingSettings />)
-    expect(within(preview()).getByText("Sumar Ropa Deportiva")).toBeInTheDocument()
-    expect(within(preview()).getByText("ventas@sumar.com.ar")).toBeInTheDocument()
+    expect(within(preview()).getByText("Comercio de Ejemplo")).toBeInTheDocument()
+    expect(within(preview()).getByText("contacto@example.com")).toBeInTheDocument()
   })
 
   it("cambia mientras se escribe, antes de guardar", () => {
@@ -365,7 +365,7 @@ describe("DocumentBrandingSettings — permisos", () => {
 describe("DocumentBrandingSettings — contrato", () => {
   it("no depende de ningún dato del perfil del usuario (todo sale de la marca de la cuenta)", () => {
     const branding: DocumentBranding = parseDocumentBranding(BRANDING_RESPONSE)
-    expect(branding.issuer.name).toBe("Sumar Ropa Deportiva")
+    expect(branding.issuer.name).toBe("Comercio de Ejemplo")
     render(<DocumentBrandingSettings />)
     expect(preview().textContent).not.toMatch(/@.*test\.local/)
   })

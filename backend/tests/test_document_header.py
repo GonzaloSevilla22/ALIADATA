@@ -57,8 +57,8 @@ def _pdf() -> FPDF:
 
 def _issuer(**over) -> CommercialIssuer:
     base = dict(
-        name="Sumar", legal_name="Ropa Deportiva SRL", cuit="20-12345678-6", address="Av. San Martín 1234, Mendoza",
-        phone="2615550101", iva_legend="IVA RESPONSABLE MONOTRIBUTO", email="ventas@sumar.com.ar", website="sumar.com.ar",
+        name="Sumar", legal_name="Ejemplo Textil SRL", cuit="20-12345678-6", address="Av. San Martín 1234, Mendoza",
+        phone="2615550101", iva_legend="IVA RESPONSABLE MONOTRIBUTO", email="contacto@example.com", website="example.com",
     )
     base.update(over)
     return CommercialIssuer(**base)
@@ -74,8 +74,8 @@ def test_issuer_block_lists_the_lines_in_the_documented_order():
     block = issuer_block(_issuer(), None)
     assert block.name == "Sumar"
     assert [line.text for line in block.lines] == [
-        "Ropa Deportiva SRL", "CUIT: 20-12345678-6", "IVA RESPONSABLE MONOTRIBUTO",
-        "Av. San Martín 1234, Mendoza", "Tel: 2615550101", "ventas@sumar.com.ar", "sumar.com.ar",
+        "Ejemplo Textil SRL", "CUIT: 20-12345678-6", "IVA RESPONSABLE MONOTRIBUTO",
+        "Av. San Martín 1234, Mendoza", "Tel: 2615550101", "contacto@example.com", "example.com",
     ]
 
 
@@ -85,8 +85,8 @@ def test_the_iva_legend_is_the_only_bold_line():
 
 
 def test_the_legal_name_is_omitted_when_it_is_the_name_ignoring_case():
-    assert [l.text for l in issuer_block(_issuer(name="Ropa Deportiva SRL"), None).lines][0] == "CUIT: 20-12345678-6"
-    assert "ROPA DEPORTIVA SRL" not in [l.text for l in issuer_block(_issuer(name="ropa deportiva srl", legal_name="ROPA DEPORTIVA SRL"), None).lines]
+    assert [l.text for l in issuer_block(_issuer(name="Ejemplo Textil SRL"), None).lines][0] == "CUIT: 20-12345678-6"
+    assert "EJEMPLO TEXTIL SRL" not in [l.text for l in issuer_block(_issuer(name="ejemplo textil srl", legal_name="EJEMPLO TEXTIL SRL"), None).lines]
 
 
 def test_missing_data_is_omitted_not_printed_empty():
@@ -208,8 +208,8 @@ def test_draw_prints_the_texts_and_the_logo_image():
     draw_issuer_column(pdf, 18, 20, WIDTH, issuer_block(_issuer(), _logo()), NEUTRAL, LOGO_BOX)
     reader = PdfReader(io.BytesIO(bytes(pdf.output())))
     text = reader.pages[0].extract_text()
-    for needle in ("Sumar", "Ropa Deportiva SRL", "CUIT: 20-12345678-6", "IVA RESPONSABLE MONOTRIBUTO",
-                   "Av. San Martín 1234", "Tel: 2615550101", "ventas@sumar.com.ar", "sumar.com.ar"):
+    for needle in ("Sumar", "Ejemplo Textil SRL", "CUIT: 20-12345678-6", "IVA RESPONSABLE MONOTRIBUTO",
+                   "Av. San Martín 1234", "Tel: 2615550101", "contacto@example.com", "example.com"):
         assert needle in text
     assert len(reader.pages[0].images) == 1
 
@@ -268,7 +268,7 @@ def test_each_text_is_drawn_exactly_where_the_layout_said():
     layout = layout_issuer_column(drawn, 18, 25, WIDTH, block, LOGO_BOX)
     draw_issuer_column(drawn, 18, 25, WIDTH, block, NEUTRAL, LOGO_BOX)
 
-    for item, needle in zip(layout.items, ("Sumar", "Ropa Deportiva SRL", "CUIT: 20-12345678-6", "IVA RESPONSABLE")):
+    for item, needle in zip(layout.items, ("Sumar", "Ejemplo Textil SRL", "CUIT: 20-12345678-6", "IVA RESPONSABLE")):
         reference = _pdf()
         reference.set_font("Helvetica", "B" if item.bold else "", item.size)
         reference.set_xy(18, item.y)

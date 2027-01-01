@@ -40,7 +40,7 @@ describe("resolvePlanAccessContextLine — precedencia de motivos (D5)", () => {
     expect(line).toMatch(/prueba/i)
   })
 
-  it("plan pago con vencimiento futuro: menciona cuándo se corta el acceso (caso real danielsevilla64)", () => {
+  it("plan pago con vencimiento futuro: menciona cuándo se corta el acceso (caso real usuario1)", () => {
     const line = resolvePlanAccessContextLine({
       billingExempt: false,
       trialPlan: null,
