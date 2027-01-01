@@ -39,7 +39,14 @@ from typing import TYPE_CHECKING
 
 from backend.core.timezone import today_in_argentina
 from backend.services.fiscal.comprobante import COMPROBANTE_AFIP_CODE, resolve_receptor_doc
-from backend.services.fiscal.declared_voucher import CBTE_CON_IVA, cbte_tipo_arca, iva_discriminado
+from backend.services.fiscal.declared_voucher import (
+    CBTE_CON_IVA,
+    alic_iva,
+    cbte_tipo_arca,
+    declared_voucher,
+    iva_discriminado,
+    receptor_condition_id,
+)
 from backend.services.fiscal.receptor_condition import RECEPTOR_CONDITIONS
 from backend.services.fiscal.fiscal_document_port import (
     ArcaObservacion,
@@ -1196,23 +1203,14 @@ class WSFEAdapter(FiscalDocumentPort):
         }
 
         # ── (1) CondicionIVAReceptorId — RG 5616/2024 ──────────────────────────
-        # La ausencia de este campo provoca Code 10246 en ARCA.
-        # Fallamos explicitamente ante una condicion sin mapeo (no omitimos el campo).
-        receptor_condition = invoice_data.receptor_iva_condition
-        if receptor_condition is None:
-            # Default seguro para flujos que aun no envian la condicion
-            receptor_condition = "consumidor_final"
-        if receptor_condition not in _CONDICION_IVA_RECEPTOR_ID:
-            raise ValueError(
-                f"CondicionIVAReceptorId: condicion IVA del receptor desconocida: "
-                f"'{receptor_condition}'. Valores validos: {list(_CONDICION_IVA_RECEPTOR_ID)}"
-            )
-        condicion_iva_receptor_id = _CONDICION_IVA_RECEPTOR_ID[receptor_condition]
+        # La ausencia de este campo provoca Code 10246 en ARCA. Fallamos
+        # explicitamente ante una condicion sin mapeo, ANTES de consultar nada.
+        receptor_condition_id(invoice_data)
 
         # ── Identificación del receptor (DocTipo/DocNro) — fiscal-receptor-iva-relay (D2) ──
         # 80=CUIT, 96=DNI, 99=sin identificar (DocNro=0). Reemplaza el DocTipo=99 hardcodeado.
         total = float(invoice_data.total)
-        doc_tipo, doc_nro = self._resolve_receptor_doc(invoice_data)
+        doc_tipo, _ = self._resolve_receptor_doc(invoice_data)
 
         # ── Umbral de identificación obligatoria del receptor — RG 5824/2026 (D3) ──
         # A partir del umbral, ARCA exige identificar al consumidor final. Por debajo,
@@ -1250,43 +1248,34 @@ class WSFEAdapter(FiscalDocumentPort):
                 cbte_tipo,
             )
 
-        # ── (2) Array Iva / totales consistentes (D3) ───────────────────────────
-        total_conceptos_no_gravados = 0
-        total_op_exentas = 0
-        total_tributos = 0
-
-        if cbte_tipo in _CBTE_CON_IVA:
-            # Tipo A/B: IVA discriminado, una entrada por alícuota (D6).
-            neto, iva, iva_array = _iva_discriminado(invoice_data)
-            imp_neto, imp_iva = float(neto), float(iva)
-        else:
-            # Tipo C (monotributista emisor): sin IVA discriminado.
-            imp_neto = total
-            imp_iva = 0.0
-            iva_array = None  # NO incluir el campo Iva
-
         # ── Armar FECAEDetRequest ────────────────────────────────────────────────
-        # DocTipo/DocNro derivados del receptor (D2) — ya resueltos arriba.
+        # Lo que se declara se define en un solo lugar, compartido con la
+        # comparación de la reconciliación (reconciliacion-verifica-comprobante,
+        # D1). Acá pasa el desglose de IVA, que puede levantar: después de la
+        # consulta del último autorizado y antes de la marca. Los `float` y los
+        # `int` de este borde son los que ARCA recibe.
+        declarado = declared_voucher(invoice_data)
         det_request: dict = {
-            "Concepto": 1,   # Productos
-            "DocTipo": doc_tipo,   # 80=CUIT, 96=DNI, 99=sin identificar (D2)
-            "DocNro": doc_nro,
+            "Concepto": declarado.concepto,
+            "DocTipo": declarado.doc_tipo,   # 80=CUIT, 96=DNI, 99=sin identificar (D2)
+            "DocNro": declarado.doc_nro,
             "CbteDesde": cbte_numero,
             "CbteHasta": cbte_numero,
             "CbteFch": fecha,
-            "ImpTotal": total,
-            "ImpTotConc": total_conceptos_no_gravados,
-            "ImpNeto": imp_neto,
-            "ImpOpEx": total_op_exentas,
-            "ImpIVA": imp_iva,
-            "ImpTrib": total_tributos,
-            "MonId": "PES",
-            "MonCotiz": 1,
-            "CondicionIVAReceptorId": condicion_iva_receptor_id,
+            "ImpTotal": float(declarado.imp_total),
+            "ImpTotConc": int(declarado.imp_tot_conc),
+            "ImpNeto": float(declarado.imp_neto),
+            "ImpOpEx": int(declarado.imp_op_ex),
+            "ImpIVA": float(declarado.imp_iva),
+            "ImpTrib": int(declarado.imp_trib),
+            "MonId": declarado.mon_id,
+            "MonCotiz": int(declarado.mon_cotiz),
+            "CondicionIVAReceptorId": declarado.condicion_iva_receptor_id,
         }
 
-        if iva_array is not None:
-            det_request["Iva"] = {"AlicIva": iva_array}
+        # Tipo C: NO incluir el campo Iva.
+        if declarado.iva is not None:
+            det_request["Iva"] = {"AlicIva": [alic_iva(rate) for rate in declarado.iva]}
 
         request_body = {
             "Auth": auth,
