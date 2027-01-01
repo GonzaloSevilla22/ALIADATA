@@ -9,13 +9,13 @@
 
 - [x] 0.1 [PO] Aprobar el proposal y responder OQ-1 a OQ-5. Anotar la respuesta y la fecha en `proposal.md`. Si alguna va por otra opción, ajustar design, specs y tasks con la tabla «Open Questions» del design. **Aprobado el 2027-01-01** («aprobado con lo recomendado»): las cinco por la recomendada, sin ajustes
 - [ ] 0.2 [PO] Decir si algún cliente sigue facturando con otro sistema en un punto de venta cargado en la app
-- [ ] 0.3 Re-medir en producción, sólo conteos: `pending_cae`, marcas vivas y congelados. Si hay alguno, parar y avisar: A2 cambia cómo se resuelve
-- [ ] 0.4 Partir de `origin/main` actualizado. Ver el estado de `v31-wsaa-ticket-cache` (Entrega B) y del PR de apertura de producción de `factura-a-b-responsable-inscripto`, que toca el processor y el repository, y avisar a esas sesiones (design, D15). Ubicar el código por nombre de función: las líneas citadas son de `5681486e`
+- [x] 0.3 Re-medir en producción, sólo conteos: `pending_cae`, marcas vivas y congelados. Si hay alguno, parar y avisar: A2 cambia cómo se resuelve. **Medido el 2027-01-01 13:42 ART, sólo conteos: 0 en `pending_cae`, 0 marcas vivas, 0 congelados en la historia**
+- [x] 0.4 Partir de `origin/main` actualizado. Ver el estado de `v31-wsaa-ticket-cache` (Entrega B) y del PR de apertura de producción de `factura-a-b-responsable-inscripto`, que toca el processor y el repository, y avisar a esas sesiones (design, D15). Ubicar el código por nombre de función: las líneas citadas son de `5681486e`
 
 ## 1. A1 — línea base
 
-- [ ] 1.1 Red de seguridad: correr la suite fiscal completa y anotar el resultado. Si algo falla antes de tocar, detenerse e informarlo
-- [ ] 1.2 Caracterización del envío, en verde **antes** de extraer nada: el `FECAEDetRequest` completo de una A con dos alícuotas, una B, una C sin identificar y una C con CUIT. También los errores previos al envío (desglose, condición de IVA, umbral, tipo desconocido): su texto y qué llamadas a ARCA y qué marca hubo antes de cada uno
+- [x] 1.1 Red de seguridad: correr la suite fiscal completa y anotar el resultado. Si algo falla antes de tocar, detenerse e informarlo. **Resultado: 53 archivos, 1431 pasan y 7 fallan; los 7 son los preexistentes de `test_invoice_pdf` (layout del PDF en local). Arneses iguales a sus `.log`; autoprueba de la sonda 33/0**
+- [x] 1.2 Caracterización del envío, en verde **antes** de extraer nada: el `FECAEDetRequest` completo de una A con dos alícuotas, una B, una C sin identificar y una C con CUIT. También los errores previos al envío (desglose, condición de IVA, umbral, tipo desconocido): su texto y qué llamadas a ARCA y qué marca hubo antes de cada uno
 
 ## 2. A1 — dominio puro
 
