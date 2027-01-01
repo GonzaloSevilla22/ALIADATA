@@ -1,0 +1,16 @@
+
+=================================== ERRORS ====================================
+_____________ ERROR collecting tests/test_reconciliation_audit.py _____________
+ImportError while importing test module '<ruta>/backend\tests\test_reconciliation_audit.py'.
+Hint: make sure your test modules/packages have valid Python names.
+Traceback:
+<ruta>/importlib\__init__.py:88: in import_module
+    return _bootstrap._gcd_import(name[level:], package, level)
+           ^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^
+backend\tests\test_reconciliation_audit.py:17: in <module>
+    from backend.services.fiscal import reconciliation_audit as audit
+E   ImportError: cannot import name 'reconciliation_audit' from 'backend.services.fiscal' (<ruta>/backend\services\fiscal\__init__.py)
+=========================== short test summary info ===========================
+ERROR backend\tests\test_reconciliation_audit.py
+!!!!!!!!!!!!!!!!!!! Interrupted: 1 error during collection !!!!!!!!!!!!!!!!!!!!
+1 error in 0.58s

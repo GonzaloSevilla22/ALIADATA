@@ -36,8 +36,8 @@
 
 ## 4. A1 — servicio y script de auditoría
 
-- [ ] 4.1 (RED y GREEN) Servicio y script de sólo lectura según D13, con el molde de `fecha_backfill.py` y de `list_authorized_without_fecha` (leída de `main` al momento: pasa a usar el ambiente del comprobante): veredictos, no auditables, sin consultar, fecha contra el lapso del historial, límite de cantidad y filtro por tipo y ambiente. Un test impone que el repositorio que recibe no tenga métodos de escritura
-- [ ] 4.2 (RED y GREEN) La salida para `evidence/` lleva sólo conteos, nombres de campo, qué campos vinieron y la **forma** de `FchProceso` (cantidad de posiciones), nunca valores
+- [x] 4.1 (RED y GREEN) Servicio y script de sólo lectura según D13, con el molde de `fecha_backfill.py` y de `list_authorized_without_fecha` (leída de `main` al momento: pasa a usar el ambiente del comprobante): veredictos, no auditables, sin consultar, fecha contra el lapso del historial, límite de cantidad y filtro por tipo y ambiente. Un test impone que el repositorio que recibe no tenga métodos de escritura
+- [x] 4.2 (RED y GREEN) La salida para `evidence/` lleva sólo conteos, nombres de campo, qué campos vinieron y la **forma** de `FchProceso` (cantidad de posiciones), nunca valores
 
 ## 5. A1 — cierre
 

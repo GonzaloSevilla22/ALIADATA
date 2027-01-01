@@ -50,6 +50,7 @@ from backend.services.fiscal.declared_voucher import (
 )
 from backend.services.fiscal.receptor_condition import RECEPTOR_CONDITIONS
 from backend.services.fiscal.fiscal_document_port import (
+    ARCA_FIELDS,
     ArcaComprobante,
     ArcaObservacion,
     CAERequest,
@@ -248,27 +249,28 @@ def _arca_iva(node: object) -> tuple[IvaRateAmount, ...] | None:
     ) or None
 
 
-# (campo de ARCA, atributo de ArcaComprobante, parser)
-_ARCA_CAMPOS = (
-    ("CbteTipo", "cbte_tipo", _arca_entero),
-    ("PtoVta", "punto_de_venta", _arca_entero),
-    ("CbteDesde", "cbte_desde", _arca_entero),
-    ("Concepto", "concepto", _arca_entero),
-    ("DocTipo", "doc_tipo", _arca_entero),
-    ("DocNro", "doc_nro", _arca_entero),
-    ("ImpTotal", "imp_total", _arca_decimal),
-    ("ImpTotConc", "imp_tot_conc", _arca_decimal),
-    ("ImpNeto", "imp_neto", _arca_decimal),
-    ("ImpOpEx", "imp_op_ex", _arca_decimal),
-    ("ImpIVA", "imp_iva", _arca_decimal),
-    ("ImpTrib", "imp_trib", _arca_decimal),
-    ("MonId", "mon_id", _arca_texto),
-    ("MonCotiz", "mon_cotiz", _arca_decimal),
-    ("CondicionIVAReceptorId", "condicion_iva_receptor_id", _arca_entero),
-    ("EmisionTipo", "emision_tipo", _arca_texto),
-    ("FchProceso", "fch_proceso", _arca_crudo),
-    ("Iva", "iva", _arca_iva),
-)
+# Cómo se lee cada atributo de `ArcaComprobante`; el nombre de ARCA sale de
+# `ARCA_FIELDS`. `cbte_fch` no está: la interpreta `_parse_cbte_fch`.
+_ARCA_PARSERS = {
+    "cbte_tipo": _arca_entero,
+    "punto_de_venta": _arca_entero,
+    "cbte_desde": _arca_entero,
+    "concepto": _arca_entero,
+    "doc_tipo": _arca_entero,
+    "doc_nro": _arca_entero,
+    "imp_total": _arca_decimal,
+    "imp_tot_conc": _arca_decimal,
+    "imp_neto": _arca_decimal,
+    "imp_op_ex": _arca_decimal,
+    "imp_iva": _arca_decimal,
+    "imp_trib": _arca_decimal,
+    "mon_id": _arca_texto,
+    "mon_cotiz": _arca_decimal,
+    "condicion_iva_receptor_id": _arca_entero,
+    "emision_tipo": _arca_texto,
+    "fch_proceso": _arca_crudo,
+    "iva": _arca_iva,
+}
 
 
 def _parse_comprobante(det: object, *, cbte_fch: datetime.date | None) -> ArcaComprobante | None:
@@ -293,7 +295,8 @@ def _parse_comprobante(det: object, *, cbte_fch: datetime.date | None) -> ArcaCo
                 ilegibles.add(nombre)
                 return None
 
-        for nombre, atributo, parser in _ARCA_CAMPOS:
+        for atributo, parser in _ARCA_PARSERS.items():
+            nombre = ARCA_FIELDS[atributo]
             raw = leer(nombre)
             if raw is None:
                 continue

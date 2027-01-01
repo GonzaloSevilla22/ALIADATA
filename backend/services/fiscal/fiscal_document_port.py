@@ -128,6 +128,30 @@ class CAEResponse:
     observaciones: list[ArcaObservacion] | None = None
 
 
+# Atributo de `ArcaComprobante` → nombre del campo en `ResultGet` de ARCA.
+ARCA_FIELDS: dict[str, str] = {
+    "cbte_tipo": "CbteTipo",
+    "punto_de_venta": "PtoVta",
+    "cbte_desde": "CbteDesde",
+    "concepto": "Concepto",
+    "doc_tipo": "DocTipo",
+    "doc_nro": "DocNro",
+    "cbte_fch": "CbteFch",
+    "imp_total": "ImpTotal",
+    "imp_tot_conc": "ImpTotConc",
+    "imp_neto": "ImpNeto",
+    "imp_op_ex": "ImpOpEx",
+    "imp_iva": "ImpIVA",
+    "imp_trib": "ImpTrib",
+    "mon_id": "MonId",
+    "mon_cotiz": "MonCotiz",
+    "condicion_iva_receptor_id": "CondicionIVAReceptorId",
+    "emision_tipo": "EmisionTipo",
+    "fch_proceso": "FchProceso",
+    "iva": "Iva",
+}
+
+
 @dataclass(frozen=True)
 class ArcaComprobante:
     """Lo que ARCA informa de un comprobante (`FECompConsultar`), en tipos de dominio.
@@ -160,6 +184,10 @@ class ArcaComprobante:
     # confirmados; la comparación la ignora).
     fch_proceso: str | None = None
     unreadable: frozenset[str] = frozenset()
+
+    def present_fields(self) -> tuple[str, ...]:
+        """Los campos (con el nombre de ARCA) que vinieron y se pudieron leer."""
+        return tuple(name for attr, name in ARCA_FIELDS.items() if getattr(self, attr) is not None)
 
 
 @dataclass
