@@ -5020,7 +5020,7 @@ No toca `rpc_emit_sale_invoice`, `_c29_confirm_order_core` ni la emisión de sus
 
 Los puntos de venta no pasaron a función propia (design D11).
 
-**Verificación.** Gates `test_fiscal_profile_upsert_rpc.sql` y `test_fiscal_profiles_escritura_solo_rpc.sql`, rojo antes y verde después, cableados por el wrapper estricto. Casos de CUIT compartidos por frontend, backend y base (`frontend/__tests__/fixtures/cuit-cases.json`). Integración por HTTP contra Postgres real. En producción, por catálogo (2027-01-01): 355 migraciones, una sola definición de la función, la aplicación sólo lee `fiscal_profiles`, queda sólo la policy de lectura. Entre C2 y C3 el PO guardó el perfil desde la pantalla con el backend nuevo (4 guardados en el rastro, ninguno tocó el ambiente).
+**Verificación.** Gates `test_fiscal_profile_upsert_rpc.sql` y `test_fiscal_profiles_escritura_solo_rpc.sql`, rojo antes y verde después, cableados por el wrapper estricto. Casos de CUIT compartidos por frontend, backend y base (`frontend/__tests__/fixtures/cuit-cases.json`). Integración por HTTP contra Postgres real. En producción, por catálogo (2027-01-01): 355 migraciones, una sola definición de la función, la aplicación sólo lee `fiscal_profiles`, queda sólo la policy de lectura. Entre C2 y C3 el PO guardó el perfil desde la pantalla con el backend nuevo (4 guardados en el rastro, ninguno tocó el ambiente), y volvió a guardarlo después de C3 (rastro posterior al deploy).
 
 **Hallazgos del apply.**
 - La interfaz exige los dos guiones en el CUIT y el formulario fiscal no verifica el dígito; el backend y la base aceptan con o sin guiones y sí lo verifican. La diferencia quedó declarada caso por caso en los casos compartidos.

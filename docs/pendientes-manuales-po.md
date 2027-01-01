@@ -237,7 +237,7 @@ La configuración fiscal (perfil y puntos de venta) pasa a ser sólo del dueño 
 - [ ] (Entrega B) Con el usuario **Vendedor**: en `/ventas`, facturar una venta sin comprobante funciona. Si podés sumar un usuario con rol **Depósito** o **Contable**: no ve la acción «Facturar» en `/ventas` ni en `/ventas/ordenes`.
 
 - [x] (Entrega C2, 2027-01-01) Como dueño, guardar el perfil fiscal con el backend nuevo: hecho, nombre de fantasía y condición frente al IVA, dos veces cada uno.
-- [ ] (Entrega C3) Como dueño, guardar una vez más el perfil fiscal (por ejemplo el nombre de fantasía) ahora que la tabla sólo se escribe por su función. Si falla, avisar: hay rollback preparado.
+- [x] (Entrega C3, 2027-01-01) Como dueño, guardar una vez más el perfil fiscal ahora que la tabla sólo se escribe por su función: hecho, guardó bien.
 - [ ] (Entrega C4) Cambiar sólo los datos para imprimir y comprobar que el ambiente y el CUIT siguen como estaban.
 - [ ] (Entrega B, pendiente de antes) Emitir una Factura C de prueba en homologación con la cuenta de pruebas, cuando vuelva el servicio de homologación de ARCA.
 

@@ -96,7 +96,7 @@ Governance CRÍTICO. Nada de esto empieza sin la aprobación del PO (0.1). Cada 
 - [x] 10.2 (RED) Gate: `INSERT` y `UPDATE` directos sobre `fiscal_profiles` como `authenticated` se rechazan por falta de privilegio, también para el dueño; la función sigue guardando; la tabla no tiene policies de escritura
 - [x] 10.3 Migración: `REVOKE INSERT, UPDATE` a `authenticated` y `DROP POLICY` de `fiscal_profiles_writer_insert` y `fiscal_profiles_writer_update`
 - [x] 10.4 `test_is_account_writer_pivot.sql`: el conteo baja dos policies y una tabla, con la explicación en su cabecera
-- [ ] 10.5 (#746 mergeado y verificado en producción por catálogo el 2027-01-01; **falta** el guardado desde la pantalla después de C3, §16 de `docs/pendientes-manuales-po.md`) PR sólo de migración, CI en verde, merge. Verificar en producción privilegios y policies, y guardar un perfil desde la pantalla
+- [x] 10.5 (#746 mergeado y verificado en producción por catálogo el 2027-01-01; el PO guardó el perfil desde la pantalla después de C3, con rastro posterior al deploy) PR sólo de migración, CI en verde, merge. Verificar en producción privilegios y policies, y guardar un perfil desde la pantalla
 
 ## 11. Entrega C4: guardado parcial en la pantalla
 
