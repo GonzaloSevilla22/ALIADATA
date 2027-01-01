@@ -5039,6 +5039,17 @@ No toca `rpc_emit_sale_invoice`, `_c29_confirm_order_core` ni la emisión de sus
 
 ---
 
+## Fix ad-hoc `gate-edicion-dinero-orden-eventos` — 2027-01-01 (PR **#741**; sin change OPSX, sin migración ni código de aplicación)
+
+**Qué pasaba.** El gate `supabase/tests/test_edicion_dinero_compra_gasto.sql` leía «el evento de este paso» con `ORDER BY ctid DESC LIMIT 1`. `ctid` es la posición física de la fila, no el orden de inserción. Si un `VACUUM` de `public.events` (o el autovacuum) corre entre dos pasos, la fila nueva cae en una página anterior y la lectura devuelve el evento de la edición previa del mismo gasto. Así falló `validate-kpis` en #737 con «X1-b ExpenseAdjusted amount: esperaba <300> y dio <500>». Cierra el candidato que dejó `repo-publico-datos-reales`.
+**Reproducción.** El gate sin tocar ninguna aserción, con un `VACUUM public.events` desde otra sesión entre el bloque X4 y el de gastos: falla 6 de 6 con ese mismo mensaje (stack local, Postgres 17.6). Sin el `VACUUM` pasa.
+**Arreglo.** Dos helpers en el gate. `pg_temp.ev_mark()` deja vistos los eventos que existen; `pg_temp.ev_new(tipo, agregado)` devuelve el único evento nuevo de ese tipo y falla si no es exactamente uno. Las cuatro lecturas (tres `ExpenseAdjusted` y una `PurchaseAdjusted`) los usan. Ordenar por `occurred_at` no alcanzaba: es `now()`, igual para todos los eventos de la transacción del gate.
+**Verificación.** Gate corregido: 5 de 5 tal cual y 6 de 6 bajo la misma reproducción. Controles negativos: esperar otro importe falla leyendo el evento nuevo, y sin la marca `ev_new` falla con «hay <2>».
+**Barrido.** Ningún otro gate usa `ctid`. Hay 43 lecturas de «el último» por una marca de tiempo en 17 gates, y todas esas columnas son `now()`: dentro de una transacción empatan. Sonda: cada gate corrido resolviendo el empate hacia la primera fila física y hacia la última. 15 gates (40 lecturas) pasan en los dos sentidos; el control positivo, este gate con `ORDER BY occurred_at`, falla en uno. Las otras tres lecturas tienen un solo candidato: la sesión abierta de una caja (índice único) y la fila de auditoría de un ajuste de precios que el propio gate cuenta.
+**Regla que deja para un gate nuevo.** En un gate de una sola transacción, «el último» no se lee por `ctid` ni por una marca de tiempo: se marca lo que existe antes del paso y se lee lo nuevo.
+
+---
+
 ## Change `reconciliacion-verifica-comprobante` — PROPOSE 2026-12-31 (sólo artefactos; governance **CRÍTICO**: sin código hasta la aprobación del PO)
 
 **Pedido.** Antes de adoptar un CAE en la reconciliación, comprobar que el comprobante que ARCA tiene en ese número es el nuestro; decidir qué hacer si no lo es, y si conviene avisar que el punto de venta debe ser exclusivo.
