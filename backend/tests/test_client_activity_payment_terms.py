@@ -8,8 +8,8 @@ import uuid
 from decimal import Decimal
 from unittest.mock import AsyncMock
 
-from repositories.client_repository import ClientRepository
-from schemas.clients import ClientActivityOut
+from backend.repositories.client_repository import ClientRepository
+from backend.schemas.clients import ClientActivityOut
 
 
 def _row(**extra):
