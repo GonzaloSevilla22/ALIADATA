@@ -71,7 +71,7 @@ describe("IVA y Factura A", () => {
     expect(screen.getByText(/sólo se emite la Factura A sin leyenda/i)).toBeInTheDocument()
   })
 
-  it("declarar «Sin leyenda» y guardar manda modalidad y alícuota", async () => {
+  it("declarar «Sin leyenda» y guardar manda sólo la modalidad", async () => {
     state.profile = perfil()
     const user = userEvent.setup()
     render(<IvaFacturaASection />)
@@ -79,11 +79,25 @@ describe("IVA y Factura A", () => {
     await user.click(screen.getByRole("option", { name: "Sin leyenda" }))
     await user.click(save())
 
-    await waitFor(() => expect(upsertMock).toHaveBeenCalledWith({
-      cuit: "20-12345678-6", iva_condition: "responsable_inscripto", ambiente: "homologacion",
-      iva_rate_default: "21", factura_a_modalidad: "sin_leyenda",
-    }))
+    await waitFor(() => expect(upsertMock).toHaveBeenCalledTimes(1))
+    expect(upsertMock.mock.calls[0][0]).toStrictEqual({ factura_a_modalidad: "sin_leyenda" })
     expect(await screen.findByText("Guardado.")).toBeInTheDocument()
+  })
+
+  it("cambiar alícuota y modalidad manda las dos y nada más", async () => {
+    state.profile = perfil()
+    const user = userEvent.setup()
+    render(<IvaFacturaASection />)
+    await user.click(screen.getByRole("combobox", { name: "Alícuota por defecto" }))
+    await user.click(screen.getByRole("option", { name: "10,5%" }))
+    await user.click(screen.getByRole("combobox", { name: "Factura A habilitada por ARCA" }))
+    await user.click(screen.getByRole("option", { name: "Sin leyenda" }))
+    await user.click(save())
+
+    await waitFor(() => expect(upsertMock).toHaveBeenCalledTimes(1))
+    expect(upsertMock.mock.calls[0][0]).toStrictEqual({
+      iva_rate_default: "10.5", factura_a_modalidad: "sin_leyenda",
+    })
   })
 
   it("sin elegir modalidad sólo manda la alícuota", async () => {
@@ -95,8 +109,7 @@ describe("IVA y Factura A", () => {
     await user.click(save())
 
     await waitFor(() => expect(upsertMock).toHaveBeenCalled())
-    expect(upsertMock.mock.calls[0][0]).not.toHaveProperty("factura_a_modalidad")
-    expect(upsertMock.mock.calls[0][0].iva_rate_default).toBe("10.5")
+    expect(upsertMock.mock.calls[0][0]).toStrictEqual({ iva_rate_default: "10.5" })
   })
 
   it("con otra modalidad avisa que la app todavía no la emite", () => {
@@ -106,7 +119,7 @@ describe("IVA y Factura A", () => {
     expect(screen.getByRole("alert")).toHaveTextContent("una Factura A que la app todavía no emite.")
   })
 
-  it("sin bloqueo y sin tocar la modalidad sólo manda la alícuota", async () => {
+  it("guardar sin tocar nada no reenvía ni la alícuota ni la modalidad", async () => {
     state.profile = perfil({ facturaAModalidad: "sin_leyenda" })
     const user = userEvent.setup()
     render(<IvaFacturaASection />)
@@ -114,7 +127,7 @@ describe("IVA y Factura A", () => {
     await user.click(save())
 
     await waitFor(() => expect(upsertMock).toHaveBeenCalled())
-    expect(upsertMock.mock.calls[0][0]).not.toHaveProperty("factura_a_modalidad")
+    expect(upsertMock.mock.calls[0][0]).toStrictEqual({})
   })
 
   it("bloqueada por la 10234: lo explica y ofrece una confirmación propia", async () => {
@@ -128,10 +141,8 @@ describe("IVA y Factura A", () => {
     expect(alert).toHaveTextContent("Ya resolví el trámite: volver a emitir Factura A")
     await user.click(within(alert).getByRole("button", { name: RECONFIRM }))
 
-    await waitFor(() => expect(upsertMock).toHaveBeenCalledWith({
-      cuit: "20-12345678-6", iva_condition: "responsable_inscripto", ambiente: "homologacion",
-      factura_a_modalidad: "sin_leyenda",
-    }))
+    await waitFor(() => expect(upsertMock).toHaveBeenCalledTimes(1))
+    expect(upsertMock.mock.calls[0][0]).toStrictEqual({ factura_a_modalidad: "sin_leyenda" })
   })
 
   it("bloqueada: cambiar sólo la alícuota no confirma la modalidad", async () => {

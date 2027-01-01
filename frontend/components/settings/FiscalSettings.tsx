@@ -317,8 +317,8 @@ function FiscalProfileForm({ readOnly }: { readOnly: boolean }) {
 // ── IssuerPrintDataSection (factura-fiscal-imprimible) ─────────────────────────
 // Datos del emisor que exige la factura impresa (RG 1415). Formulario propio
 // para mandar SÓLO lo que el usuario tocó: el backend es tri-estado (ausente =
-// conservar, null = borrar), así que un campo que no se tocó nunca pisa lo
-// guardado. cuit/iva/ambiente viajan del perfil porque el endpoint los exige.
+// conservar, null = borrar), así que un campo que no se tocó —y el CUIT o el
+// ambiente, que acá no se editan— nunca pisa lo guardado.
 
 function toIssuerFormValues(profile: FiscalProfile | null): IssuerPrintFormValues {
   return {
@@ -350,11 +350,7 @@ export function IssuerPrintDataSection({ readOnly = false }: { readOnly?: boolea
     setSaveError(null)
     setSaveOk(false)
     const dirty = form.formState.dirtyFields
-    const payload: FiscalProfileInput = {
-      cuit:          profile.cuit,
-      iva_condition: profile.ivaCondition,
-      ambiente:      profile.ambiente,
-    }
+    const payload: FiscalProfileInput = {}
     for (const key of ISSUER_PRINT_KEYS) {
       if (dirty[key]) payload[key] = values[key].trim() || null
     }
@@ -500,13 +496,7 @@ function DelegationSection({ readOnly }: { readOnly: boolean }) {
     setSaving(true)
     setLocalError(null)
     try {
-      await upsert.mutateAsync({
-        cuit: profile.cuit,
-        iva_condition: profile.ivaCondition,
-        ambiente: profile.ambiente,
-        iibb_condition: profile.iibbCondition ?? undefined,
-        delegacion_autorizada: value,
-      })
+      await upsert.mutateAsync({ delegacion_autorizada: value })
     } catch (err: unknown) {
       setLocalError(err instanceof Error ? err.message : "Error al guardar la autorización.")
     } finally {
@@ -869,8 +859,10 @@ export function IvaFacturaASection({ readOnly = false }: { readOnly?: boolean })
   const selectedModalidad = modalidad ?? profile.facturaAModalidad
   const block = facturaABlock(profile, readOnly)
 
-  // Sólo la modalidad que el usuario cambió: mandarla renueva la confirmación en
-  // el servidor, y guardar la alícuota no puede levantar el bloqueo por la 10234.
+  // Sólo lo que el usuario cambió: una copia vieja del perfil no pisa lo guardado,
+  // y mandar la modalidad renueva la confirmación en el servidor (guardar la
+  // alícuota no puede levantar el bloqueo por la 10234).
+  const changedRate = rate && rate !== normalizeIvaRate(profile.ivaRateDefault) ? rate : null
   const changedModalidad = modalidad && modalidad !== profile.facturaAModalidad ? modalidad : null
   const habilitationPending =
     profile.facturaAModalidad === "sin_leyenda" && profile.facturaAHabilitacionPendiente
@@ -879,17 +871,11 @@ export function IvaFacturaASection({ readOnly = false }: { readOnly?: boolean })
     action: "save" | "reconfirm",
     changes: { iva_rate_default?: string; factura_a_modalidad?: FacturaAModalidad },
   ) {
-    if (!profile) return
     setSaveError(null)
     setSaveOk(false)
     setSending(action)
     try {
-      await upsert.mutateAsync({
-        cuit: profile.cuit,
-        iva_condition: profile.ivaCondition,
-        ambiente: profile.ambiente,
-        ...changes,
-      })
+      await upsert.mutateAsync(changes)
       setSaveOk(true)
     } catch (err: unknown) {
       setSaveError(err instanceof Error ? err.message : "Error al guardar.")
@@ -972,7 +958,7 @@ export function IvaFacturaASection({ readOnly = false }: { readOnly?: boolean })
           disabled={busy}
           onClick={() =>
             void submit("save", {
-              iva_rate_default: selectedRate,
+              ...(changedRate ? { iva_rate_default: changedRate } : {}),
               ...(changedModalidad ? { factura_a_modalidad: changedModalidad } : {}),
             })
           }
