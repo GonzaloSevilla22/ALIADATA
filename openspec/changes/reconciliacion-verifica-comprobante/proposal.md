@@ -1,8 +1,8 @@
 # La reconciliación verifica el comprobante antes de adoptar su CAE
 
-**Governance: CRÍTICO** (emisión fiscal real ante ARCA). Este PR contiene sólo artefactos. No se escribe código hasta que el PO apruebe este proposal.
+**Governance: CRÍTICO** (emisión fiscal real ante ARCA). El PR del propose contiene sólo artefactos: no se escribió código hasta la aprobación del PO.
 
-**Visto bueno del PO:** _pendiente._
+**Visto bueno del PO:** aprobado el 2027-01-01 («aprobado con lo recomendado»). Las cinco preguntas quedan por la opción recomendada. Habilita las Entregas A y B. La Entrega C y la corrida de la auditoría siguen esperando su propio visto bueno.
 
 ## Why
 
@@ -106,12 +106,14 @@ _(ninguna)_
 
 ## Qué necesito del PO
 
-1. Tu aprobación y la respuesta a las cinco preguntas. Con un «dale» quedan todas por la recomendada y se habilitan las Entregas A y B. La Entrega C y la auditoría esperan su propio visto bueno.
+1. Tu aprobación y la respuesta a las cinco preguntas. **Recibida el 2027-01-01:** las cinco por la recomendada, y quedan habilitadas las Entregas A y B. La Entrega C y la auditoría esperan su propio visto bueno.
 2. Entre A1 y A2, y salvo que aparezca una Factura C en homologación: tu OK para consultar **una** de producción, sin modificar nada. Lo esperable es que haga falta.
 3. Saber si algún cliente sigue facturando con otro sistema en el mismo punto de venta que cargó en la app.
 4. Confirmar que alguien lee `soporte@alia-data.com`: es el correo al que la venta congelada le pide escribir al dueño.
 
 ## Open Questions
+
+**Decididas el 2027-01-01** («aprobado con lo recomendado»): las cinco por la recomendada, que en todas es la opción (a). La tabla queda como registro de lo que se eligió y de lo que se descartó.
 
 | # | Pregunta | Opciones | Recomendación |
 |---|---|---|---|

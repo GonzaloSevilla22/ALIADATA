@@ -391,7 +391,7 @@ La última fila exige que coincidan un proceso muerto en segundos precisos, un p
 
 ## Open Questions
 
-Las cinco están en `proposal.md`. Qué cambia si el PO elige otra opción:
+Las cinco están en `proposal.md`. **Decididas el 2027-01-01, todas por la recomendada: no se aplica ningún cambio de esta tabla.** Queda como registro de qué habría cambiado con otra opción:
 
 | OQ | Cambio |
 |---|---|

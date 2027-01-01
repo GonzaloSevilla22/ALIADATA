@@ -7,7 +7,7 @@
 
 ## 0. Antes de escribir código
 
-- [ ] 0.1 [PO] Aprobar el proposal y responder OQ-1 a OQ-5. Anotar la respuesta y la fecha en `proposal.md`. Si alguna va por otra opción, ajustar design, specs y tasks con la tabla «Open Questions» del design
+- [x] 0.1 [PO] Aprobar el proposal y responder OQ-1 a OQ-5. Anotar la respuesta y la fecha en `proposal.md`. Si alguna va por otra opción, ajustar design, specs y tasks con la tabla «Open Questions» del design. **Aprobado el 2027-01-01** («aprobado con lo recomendado»): las cinco por la recomendada, sin ajustes
 - [ ] 0.2 [PO] Decir si algún cliente sigue facturando con otro sistema en un punto de venta cargado en la app
 - [ ] 0.3 Re-medir en producción, sólo conteos: `pending_cae`, marcas vivas y congelados. Si hay alguno, parar y avisar: A2 cambia cómo se resuelve
 - [ ] 0.4 Partir de `origin/main` actualizado. Ver el estado de `v31-wsaa-ticket-cache` (Entrega B) y del PR de apertura de producción de `factura-a-b-responsable-inscripto`, que toca el processor y el repository, y avisar a esas sesiones (design, D15). Ubicar el código por nombre de función: las líneas citadas son de `5681486e`
