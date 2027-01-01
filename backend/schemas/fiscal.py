@@ -12,10 +12,18 @@ import uuid
 from decimal import Decimal
 from typing import Literal
 
-from pydantic import BaseModel, ConfigDict, Field, field_validator, model_validator
+from pydantic import (
+    BaseModel,
+    ConfigDict,
+    Field,
+    ValidationInfo,
+    field_validator,
+    model_validator,
+)
 
 from backend.core.timezone import today_in_argentina
 from backend.schemas.common import IvaRate
+from backend.services.fiscal.comprobante import is_valid_cuit
 
 # Modalidades de Factura A (RG 5762/2025). None = el usuario no la declaró.
 FacturaAModalidad = Literal["sin_leyenda", "pago_cbu_informada", "sujeta_a_retencion"]
@@ -51,22 +59,26 @@ def _check_receptor_coherente(tipo: int | None, nro: str | None) -> None:
 # ── FiscalProfile schemas ────────────────────────────────────────────────────
 
 class FiscalProfileCreate(BaseModel):
-    """Schema de creación/update del perfil fiscal.
+    """Schema de guardado (alta o cambio parcial) del perfil fiscal.
 
-    Valida iva_condition y ambiente con Literal (rechazo 422 antes de tocar la DB).
+    fiscal-config-rol-guard (D11): ningún campo es obligatorio y sólo viaja a la
+    base lo que llegó en el pedido (`model_fields_set`): un campo ausente conserva
+    lo guardado. El alta exige `cuit` e `iva_condition`, y lo decide la base.
+    Un `null` explícito borra donde la columna lo admite; donde no, es 422.
 
     v22: agrega delegacion_autorizada (atestación del usuario sobre la relación ARCA).
     """
 
-    cuit: str
+    cuit: str | None = None
     iva_condition: Literal[
         "responsable_inscripto",
         "monotributista",
         "exento",
         "consumidor_final",
-    ]
+    ] | None = None
     iibb_condition: str | None = None
-    ambiente: Literal["homologacion", "produccion"] = "homologacion"
+    # Sin default: un cuerpo sin ambiente no puede devolver la cuenta a homologación.
+    ambiente: Literal["homologacion", "produccion"] | None = None
     # v22: flag de atestación de delegación (OQ-4 — solo owner/admin, guard en el service)
     delegacion_autorizada: bool = False
     # factura-fiscal-imprimible (D7, OQ-1): datos del emisor que exige la factura
@@ -84,11 +96,22 @@ class FiscalProfileCreate(BaseModel):
     iva_rate_default: IvaRate | None = None
     factura_a_modalidad: FacturaAModalidad | None = None
 
-    @field_validator("iva_rate_default", mode="before")
+    @field_validator(
+        "cuit", "iva_condition", "ambiente", "delegacion_autorizada", "iva_rate_default",
+        mode="before",
+    )
     @classmethod
-    def _alicuota_no_se_borra(cls, value: object) -> object:
+    def _no_se_borra(cls, value: object, info: ValidationInfo) -> object:
         if value is None:
-            raise ValueError("iva_rate_default no se puede borrar: omitilo para conservarlo.")
+            raise ValueError(f"{info.field_name} no se puede borrar: omitilo para conservarlo.")
+        return value
+
+    @field_validator("cuit")
+    @classmethod
+    def _cuit_valido(cls, value: str) -> str:
+        value = value.strip()
+        if not is_valid_cuit(value):
+            raise ValueError("El CUIT no es válido: revisá el número y el dígito verificador.")
         return value
 
     @field_validator(

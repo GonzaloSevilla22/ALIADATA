@@ -14,15 +14,13 @@ from __future__ import annotations
 
 import logging
 
+import asyncpg
 from fastapi import HTTPException
 
-from backend.core.errors import pg_errors_as_problems
+from backend.core.errors import ProblemHTTPException, pg_errors_as_problems, pg_stable_code
 from backend.core.guards import require_account_capability, require_role, require_platform_admin
 from backend.core.rbac import CAN_CONFIGURE, CAN_INVOICE
-from backend.repositories.fiscal_profile_repository import (
-    PROFILE_TRI_STATE_FIELDS,
-    FiscalProfileRepository,
-)
+from backend.repositories.fiscal_profile_repository import FiscalProfileRepository
 from backend.repositories.fiscal_document_repository import FiscalDocumentRepository
 from backend.repositories.point_of_sale_repository import PointOfSaleRepository
 from backend.schemas.fiscal import (
@@ -78,28 +76,21 @@ async def upsert_fiscal_profile(
 ) -> dict:
     """Crea o actualiza el perfil fiscal. Solo owner/admin de la cuenta (`CAN_CONFIGURE`).
 
-    v22: usa model_dump(exclude_unset=True) para que campos no enviados (como
-    delegacion_autorizada cuando el frontend solo actualiza el perfil base) NO
-    sobreescriban el valor existente en la DB. Solo los campos explícitamente
-    enviados en el payload se actualizan.
+    A la base va sólo lo que llegó en el pedido (`exclude_unset`): lo ausente se
+    conserva y un `null` que el schema admite borra.
     """
     require_role(auth, ["user", "admin"])
     await require_account_capability(conn, auth, CAN_CONFIGURE)
-    # exclude_unset=True: no sobreescribir campos que el frontend no envió.
-    # exclude_none=True además: no enviar nulls explícitos (COALESCE del repo lo maneja).
-    data = {k: v for k, v in payload.model_dump(exclude_unset=True).items() if v is not None}
-    # Caso especial: delegacion_autorizada=False es un valor válido (no None), incluirlo.
-    if "delegacion_autorizada" in payload.model_fields_set:
-        data["delegacion_autorizada"] = payload.delegacion_autorizada
-    # factura-fiscal-imprimible (D7): tri-estado por model_fields_set — un
-    # `null` explícito SÍ viaja (borra); un campo ausente no viaja (conserva).
-    for field in PROFILE_TRI_STATE_FIELDS:
-        if field in payload.model_fields_set:
-            data[field] = getattr(payload, field)
-    result = await repo.upsert(account_id, data)
-    if result is None:
-        raise HTTPException(status_code=500, detail="Error al guardar el perfil fiscal")
-    return result
+    try:
+        return await repo.upsert(account_id, payload.model_dump(exclude_unset=True))
+    except asyncpg.PostgresError as exc:
+        # `P0400` es 400 en el mapa global; acá es un dato que falta o no vale (422).
+        # `P0403` lleva su literal como `code`; el resto sigue por el handler global.
+        if exc.sqlstate == "P0400":
+            raise ProblemHTTPException(status_code=422, detail=str(exc), code=pg_stable_code(exc)) from exc
+        if exc.sqlstate == "P0403":
+            raise ProblemHTTPException(status_code=403, detail=str(exc), code=pg_stable_code(exc)) from exc
+        raise
 
 
 # ── PointOfSale ────────────────────────────────────────────────────────────────

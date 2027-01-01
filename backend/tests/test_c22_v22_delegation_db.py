@@ -192,7 +192,7 @@ class TestFiscalProfileSchemaIncludesFlag:
         """FiscalProfileCreate debe aceptar delegacion_autorizada."""
         from backend.schemas.fiscal import FiscalProfileCreate
         obj = FiscalProfileCreate(
-            cuit="20-12345678-0",
+            cuit="20-12345678-6",
             iva_condition="responsable_inscripto",
             delegacion_autorizada=True,
         )
@@ -202,7 +202,7 @@ class TestFiscalProfileSchemaIncludesFlag:
         """FiscalProfileCreate default de delegacion_autorizada = False."""
         from backend.schemas.fiscal import FiscalProfileCreate
         obj = FiscalProfileCreate(
-            cuit="20-12345678-0",
+            cuit="20-12345678-6",
             iva_condition="responsable_inscripto",
         )
         assert obj.delegacion_autorizada is False
