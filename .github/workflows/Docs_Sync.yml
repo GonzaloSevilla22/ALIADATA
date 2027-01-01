@@ -23,3 +23,15 @@ jobs:
 
       - name: AGENTS.md debe ser copia exacta de CLAUDE.md
         run: python3 scripts/ci/check_docs_sync.py
+
+  # Vive acá porque la misma guardia dentro de `Backend Tests` no corre en un PR
+  # que sólo toca documentación o frontend (filtra por `paths`).
+  sin-correos-reales:
+    name: Sin correos reales en tests ni documentación
+    runs-on: ubuntu-latest
+    timeout-minutes: 5
+    steps:
+      - uses: actions/checkout@v4
+
+      - name: Ningún correo de proveedor público en tests ni documentación
+        run: python3 backend/tests/test_fixtures_sin_correo_real.py

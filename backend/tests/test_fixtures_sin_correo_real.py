@@ -19,6 +19,9 @@ para siempre. Una migración nueva con un correo se ataja en la revisión.
 
 El mensaje de fallo nombra archivo y línea, nunca el valor: la salida de CI de
 un repositorio público también es pública.
+
+Sólo usa la biblioteca estándar: además de correr con pytest, ``Docs_Sync.yml``
+la ejecuta como script en TODOS los PR sin instalar nada.
 """
 from __future__ import annotations
 
@@ -117,13 +120,24 @@ def _scan(paths) -> list[str]:
     return offenders
 
 
-def test_ningun_test_ni_documento_tiene_un_correo_de_proveedor_publico():
-    offenders = _scan(path for rel in TEST_DIRS + DOC_PATHS for path in _files_under(rel))
-    assert not offenders, (
+def main(paths=None) -> int:
+    """Barre ``paths`` (por defecto tests y documentación): 0 limpio, 1 si hay
+    correos. Imprime sólo archivo y línea."""
+    if paths is None:
+        paths = (path for rel in TEST_DIRS + DOC_PATHS for path in _files_under(rel))
+    offenders = _scan(paths)
+    if not offenders:
+        return 0
+    print(
         "Correo de un proveedor público en tests o documentación (repositorio "
-        "público): reemplazarlo por una dirección de example.com. Ubicaciones: "
-        + ", ".join(offenders)
+        "público): reemplazarlo por una dirección de example.com. Ubicaciones:"
     )
+    print("\n".join(offenders))
+    return 1
+
+
+def test_ningun_test_ni_documento_tiene_un_correo_de_proveedor_publico():
+    assert main() == 0, "Ver las ubicaciones (archivo:línea) en la salida capturada."
 
 
 def test_el_barrido_encuentra_archivos_en_cada_raiz():
@@ -158,3 +172,24 @@ def test_la_guardia_deja_pasar_example_com_y_los_ilustrativos():
 def test_la_guardia_ignora_un_dominio_que_solo_empieza_como_un_proveedor():
     lookalike = "persona" + "@" + "gmail.com.ejemplo.test"
     assert _find_email_offenders(lookalike) == []
+
+
+def test_main_devuelve_1_y_no_imprime_la_direccion(tmp_path, capsys):
+    address = "persona.nueva" + "@" + "gmail.com"
+    offending = tmp_path / "fixture.ts"
+    offending.write_text(f'const b = "{address}"\n', encoding="utf-8")
+    assert main([offending]) == 1
+    output = "".join(capsys.readouterr())
+    assert f"{offending.as_posix()}:1" in output
+    assert address not in output
+    assert "persona.nueva" not in output
+
+
+def test_main_devuelve_0_con_un_archivo_limpio(tmp_path):
+    clean = tmp_path / "fixture.ts"
+    clean.write_text('const b = "usuario1@example.com"\n', encoding="utf-8")
+    assert main([clean]) == 0
+
+
+if __name__ == "__main__":
+    raise SystemExit(main())
