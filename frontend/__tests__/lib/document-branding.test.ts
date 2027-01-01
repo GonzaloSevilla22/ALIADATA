@@ -141,8 +141,8 @@ describe("documentBrandingFormSchema", () => {
 
   it("una marca completa es válida", () => {
     const form = valid({
-      display_name: "Sumar", legal_name: "Ropa Deportiva SRL", tax_id: "20-12345678-6", address: "Av. San Martín 1234",
-      phone: "2615550999", email: "ventas@sumar.com.ar", website: "sumar.com.ar", footer_note: "Alias: sumar.ropa",
+      display_name: "Sumar", legal_name: "Ejemplo Textil SRL", tax_id: "20-12345678-6", address: "Av. San Martín 1234",
+      phone: "2615550999", email: "contacto@example.com", website: "example.com", footer_note: "Alias: comercio.ejemplo",
       palette_preset: "personalizado", accent_color: "#7c2d12",
     })
     expect(documentBrandingFormSchema.safeParse(form).success).toBe(true)
@@ -302,8 +302,8 @@ const AZUL = {
 const branding = (over: Partial<DocumentBranding> = {}): DocumentBranding => ({
   ...DEFAULT_DOCUMENT_BRANDING,
   issuer: { name: "Sumar", legal_name: "Ropa SRL", cuit: "20-12345678-6", iva_legend: "IVA RESPONSABLE MONOTRIBUTO",
-            address: "Calle 1", phone: "2615550999", email: "ventas@sumar.com.ar", website: "sumar.com.ar" },
-  footer_note: "Alias: sumar.ropa",
+            address: "Calle 1", phone: "2615550999", email: "contacto@example.com", website: "example.com" },
+  footer_note: "Alias: comercio.ejemplo",
   palette: AZUL,
   ...over,
 })
@@ -315,9 +315,9 @@ describe("toReceiptBranding", () => {
     const receipt = toReceiptBranding(branding(), png)
     expect(receipt.issuer).toEqual({
       name: "Sumar", legalName: "Ropa SRL", cuit: "20-12345678-6", ivaLegend: "IVA RESPONSABLE MONOTRIBUTO",
-      address: "Calle 1", phone: "2615550999", email: "ventas@sumar.com.ar", website: "sumar.com.ar",
+      address: "Calle 1", phone: "2615550999", email: "contacto@example.com", website: "example.com",
     })
-    expect(receipt.footerNote).toBe("Alias: sumar.ropa")
+    expect(receipt.footerNote).toBe("Alias: comercio.ejemplo")
     expect(receipt.palette.heading).toBe("#1d4ed8")
     expect(receipt.palette.tableHeadText).toBe("#ffffff")
     expect(receipt.logoDataUri).toBe(png)

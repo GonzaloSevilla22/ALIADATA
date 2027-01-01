@@ -35,7 +35,7 @@ from pathlib import Path
 from types import SimpleNamespace
 
 sys.dont_write_bytecode = True
-REPO = Path(__file__).resolve().parents[4]
+REPO = Path(__file__).resolve().parents[2]
 sys.path.insert(0, str(REPO))
 
 from zeep import xsd  # noqa: E402
@@ -56,8 +56,9 @@ from backend.services.fiscal.invoice_type_resolver import resolve_invoice_type  
 
 # Literal vigente en producción de la asignación alícuota → id (medido el 2026-12-31).
 PROD_CASE = "CASE g.rate WHEN 2.5 THEN 9 WHEN 5 THEN 8 WHEN 10.5 THEN 4 WHEN 21 THEN 5 WHEN 27 THEN 6 END"
-# md5 de `prosrc` (sin CR) de public._fiscal_sale_invoice_plan en producción.
-PROD_PLAN_MD5 = "ea8cc580f72a005d7f595a181e073b42"
+# md5 de `prosrc` (sin CR) de public._fiscal_sale_invoice_plan que deja la última
+# migración que la redefine (20261106000001): es el de producción una vez desplegada.
+PROD_PLAN_MD5 = "bb0f693b29fb5dcbb72939701edf7f11"
 
 EXIT_OK, EXIT_DIFF, EXIT_USAGE, EXIT_TICKET, EXIT_ARCA = 0, 1, 2, 3, 4
 
@@ -306,7 +307,10 @@ def _condition_matches(condition: str, description: object) -> bool:
     if condition == "monotributista":
         return "responsable monotribut" in text
     words = {"responsable_inscripto": "responsable inscripto", "exento": "exento",
-             "consumidor_final": "consumidor final"}
+             "consumidor_final": "consumidor final",
+             "monotributista_social": "monotributista social",
+             "trabajador_independiente_promovido": "trabajador independiente promovido",
+             "no_alcanzado": "no alcanzado"}
     return condition in words and words[condition] in text
 
 
@@ -734,7 +738,8 @@ def _iva_types() -> list:
 def _conditions() -> list:
     rows = [(1, "IVA Responsable Inscripto", "A"), (4, "IVA Sujeto Exento", "B"),
             (5, "Consumidor Final", "B"), (6, "Responsable Monotributo", "A"),
-            (13, "Monotributista Social", "A")]
+            (13, "Monotributista Social", "A"), (15, "IVA No Alcanzado", "B"),
+            (16, "Monotributo Trabajador Independiente Promovido", "A")]
     return [_obj(Id=i, Desc=d, Cmp_Clase=c) for i, d, c in rows]
 
 
@@ -1059,6 +1064,9 @@ SELF_TESTS = [
     ("control negativo: clase no admitida", _negative("CondicionIvaReceptor monotributista", conditions=[
         c if c.Id != 6 else _obj(Id=6, Desc="Responsable Monotributo", Cmp_Clase="C")
         for c in _conditions()])),
+    ("control negativo: condición nueva mal descripta", _negative("CondicionIvaReceptor monotributista_social",
+        conditions=[c if c.Id != 13 else _obj(Id=13, Desc="Responsable Monotributo", Cmp_Clase="A")
+                    for c in _conditions()])),
     ("campo ausente", test_sin_campo_no_es_coincidencia),
     ("comprobante que ARCA no tiene", test_comprobante_inexistente),
     ("salida sin datos sensibles", test_salida_sin_datos_sensibles),

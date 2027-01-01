@@ -49,7 +49,7 @@ class CAERequest:
 
     Campos nuevos (v21-wsfe-production-hardening):
       - receptor_iva_condition: condicion IVA del receptor (RG 5616, Hueco 1).
-          Valores: "consumidor_final" | "responsable_inscripto" | "monotributista" | "exento"
+          Valores: las claves de receptor_condition.RECEPTOR_CONDITIONS.
       - neto: importe neto gravado (Hueco 2, array Iva para tipo A/B).
       - iva_amount: importe de IVA (Hueco 2).
       - iva_alicuota_id: id de la alicuota AFIP (5 = 21%, Hueco 2).
@@ -67,7 +67,7 @@ class CAERequest:
     cuit_receptor: str | None = None
     fecha_comprobante: datetime.date | None = None
     # v21-wsfe-production-hardening (D1, D2, D3)
-    receptor_iva_condition: str | None = None   # "consumidor_final" | "responsable_inscripto" | "monotributista" | "exento"
+    receptor_iva_condition: str | None = None   # clave de receptor_condition.RECEPTOR_CONDITIONS
     neto: Decimal | None = None                 # importe neto gravado (para array Iva tipo A/B)
     iva_amount: Decimal | None = None           # importe de IVA
     iva_alicuota_id: int | None = None          # id de la alicuota AFIP (5 = 21%)

@@ -2223,6 +2223,76 @@ jobs:
             exit 1
           fi
           echo "20261103000001 idempotente: rollback ensayado, introspección OK, schema IDÉNTICO y los dos cuerpos con producción abierta."
+          # receptor-cuit-padron-arca, Entrega A (2026-12-31, governance CRÍTICO): 20261104000001 suma el freno por CUIT a
+          # _fiscal_sale_invoice_plan y rpc_emit_pending_cae. Va AL FINAL: el bloque de arriba acaba de dejar los dos cuerpos de la
+          # apertura, sin el freno. Se aplica, se ensaya su rollback (tiene que dejar los dos cuerpos de partida, md5) y se
+          # reaplica dos veces: introspección en las dos, schema IDÉNTICO al de la historia completa y los dos cuerpos nuevos (md5).
+          # ⚠️ Toda migración POSTERIOR que redefina alguna de estas funciones tiene que rebasar este paso en el mismo PR.
+          RCF_MIG=supabase/migrations/20261104000001_receptor_cuit_freno.sql
+          psql -v ON_ERROR_STOP=1 "$DSN" -f "$RCF_MIG" > /dev/null
+          psql -v ON_ERROR_STOP=1 "$DSN" -f supabase/migrations_bak/rollback_20261104000001_receptor_cuit_freno.sql > /dev/null
+          RCF_ROLLED=$(psql -tA "$DSN" -c "$RIP_BODIES_SQL")
+          if [ "$RCF_ROLLED" != "491319cdca250c0c88ef9caa0eaad9ff/16bb191c76ec1f4b740880a486752acb" ]; then
+            echo "ERROR: el rollback de 20261104000001 no dejó los dos cuerpos de partida: $RCF_ROLLED"
+            exit 1
+          fi
+          RCF_OUT1=$(psql -v ON_ERROR_STOP=1 "$DSN" -f "$RCF_MIG" 2>&1) || { echo "$RCF_OUT1"; echo "ERROR: el reapply de 20261104000001 falló (sin tolerancia)."; exit 1; }
+          RCF_OUT2=$(psql -v ON_ERROR_STOP=1 "$DSN" -f "$RCF_MIG" 2>&1) || { echo "$RCF_OUT2"; echo "ERROR: la segunda pasada de 20261104000001 falló (sin tolerancia)."; exit 1; }
+          for RCF_PASS in "$RCF_OUT1" "$RCF_OUT2"; do
+            if ! echo "$RCF_PASS" | grep -qF 'receptor-cuit-freno (introspecci'; then
+              echo "ERROR: una pasada de 20261104000001 no imprimió el OK de su bloque de introspección."
+              exit 1
+            fi
+          done
+          schema_snapshot > /tmp/schema_after_rcf_reapply.txt
+          if ! diff -u /tmp/schema_full_history.txt /tmp/schema_after_rcf_reapply.txt > /tmp/schema_diff_rcf.txt; then
+            echo "NOT IDEMPOTENT: reaplicar 20261104000001 no dejó el schema de la historia completa (constraints + firmas de función + ACLs):"
+            cat /tmp/schema_diff_rcf.txt
+            exit 1
+          fi
+          RCF_BODIES=$(psql -tA "$DSN" -c "$RIP_BODIES_SQL")
+          if [ "$RCF_BODIES" != "ae0fb64bdac6cf790939ceba1dbdfd48/5af0dd1d48ac048b42814dd66c293a2a" ]; then
+            echo "ERROR: después de reaplicar 20261104000001 los cuerpos no son los del freno: $RCF_BODIES"
+            exit 1
+          fi
+          echo "20261104000001 idempotente: rollback ensayado, introspección OK, schema IDÉNTICO y los dos cuerpos con el freno."
+          # receptor-condiciones-iva-restantes, Entrega A (2026-12-31, governance CRÍTICO): 20261106000001 reescribe
+          # _fiscal_sale_invoice_plan, rpc_emit_pending_cae y rpc_emit_sale_invoice, suma _fiscal_receptor_letter y amplía los CHECK
+          # de clients y suppliers (la cadena reaplica 20261009000001, que recrea el de suppliers con cuatro valores). Va AL FINAL:
+          # el bloque de arriba dejó los cuerpos del freno. Se aplica, se ensaya su rollback (tiene que dejar los tres cuerpos de
+          # partida y los CHECK de cuatro valores) y se reaplica dos veces: introspección en las dos, schema IDÉNTICO al de la
+          # historia completa y los cuerpos nuevos (md5).
+          # ⚠️ Toda migración POSTERIOR que redefina alguna de estas funciones o alguno de los dos CHECK tiene que rebasar este paso.
+          RCI_MIG=supabase/migrations/20261106000001_receptor_condiciones_iva.sql
+          RCI_BODIES_SQL="SELECT string_agg(md5(replace(prosrc, E'\r', '')), '/' ORDER BY proname) FROM pg_proc WHERE pronamespace = 'public'::regnamespace AND proname IN ('_fiscal_sale_invoice_plan', 'rpc_emit_pending_cae', 'rpc_emit_sale_invoice')"
+          RCI_CHECKS_SQL="SELECT string_agg(conname || ':' || (SELECT count(*) FROM regexp_matches(pg_get_constraintdef(oid), '::text', 'g'))::text, '/' ORDER BY conname) FROM pg_constraint WHERE conname IN ('clients_iva_condition_check', 'suppliers_iva_condition_check')"
+          psql -v ON_ERROR_STOP=1 "$DSN" -f "$RCI_MIG" > /dev/null
+          psql -v ON_ERROR_STOP=1 "$DSN" -f supabase/migrations_bak/rollback_20261106000001_receptor_condiciones_iva.sql > /dev/null
+          RCI_ROLLED="$(psql -tA "$DSN" -c "$RCI_BODIES_SQL") $(psql -tA "$DSN" -c "$RCI_CHECKS_SQL")"
+          if [ "$RCI_ROLLED" != "ae0fb64bdac6cf790939ceba1dbdfd48/5af0dd1d48ac048b42814dd66c293a2a/0d5d2562df4ca99a2284218ba8e49820 clients_iva_condition_check:4/suppliers_iva_condition_check:4" ]; then
+            echo "ERROR: el rollback de 20261106000001 no dejó el estado de partida: $RCI_ROLLED"
+            exit 1
+          fi
+          RCI_OUT1=$(psql -v ON_ERROR_STOP=1 "$DSN" -f "$RCI_MIG" 2>&1) || { echo "$RCI_OUT1"; echo "ERROR: el reapply de 20261106000001 falló (sin tolerancia)."; exit 1; }
+          RCI_OUT2=$(psql -v ON_ERROR_STOP=1 "$DSN" -f "$RCI_MIG" 2>&1) || { echo "$RCI_OUT2"; echo "ERROR: la segunda pasada de 20261106000001 falló (sin tolerancia)."; exit 1; }
+          for RCI_PASS in "$RCI_OUT1" "$RCI_OUT2"; do
+            if ! echo "$RCI_PASS" | grep -qF 'receptor-condiciones-iva (introspecci'; then
+              echo "ERROR: una pasada de 20261106000001 no imprimió el OK de su bloque de introspección."
+              exit 1
+            fi
+          done
+          schema_snapshot > /tmp/schema_after_rci_reapply.txt
+          if ! diff -u /tmp/schema_full_history.txt /tmp/schema_after_rci_reapply.txt > /tmp/schema_diff_rci.txt; then
+            echo "NOT IDEMPOTENT: reaplicar 20261106000001 no dejó el schema de la historia completa (constraints + firmas de función + ACLs):"
+            cat /tmp/schema_diff_rci.txt
+            exit 1
+          fi
+          RCI_BODIES="$(psql -tA "$DSN" -c "$RCI_BODIES_SQL") $(psql -tA "$DSN" -c "$RCI_CHECKS_SQL")"
+          if [ "$RCI_BODIES" != "bb0f693b29fb5dcbb72939701edf7f11/a742e2c24e04cc1f6b2a18d51579501e/0771e01463bce8ac5c71b0e6f437d8c7 clients_iva_condition_check:7/suppliers_iva_condition_check:7" ]; then
+            echo "ERROR: después de reaplicar 20261106000001 el estado no es el de las siete condiciones: $RCI_BODIES"
+            exit 1
+          fi
+          echo "20261106000001 idempotente: rollback ensayado, introspección OK, schema IDÉNTICO, siete condiciones y los tres cuerpos nuevos."
 
       # -v ON_ERROR_STOP=1 is required: without it psql prints RAISE EXCEPTION
       # errors but still exits 0, so failing assertions show green in CI.
@@ -3748,6 +3818,18 @@ jobs:
       # violación sembrada; clave por ambiente, servicio y representante; sin token ni sign; wsaa_access_tickets no existe.
       - name: Run platform WSAA tickets closed gate (strict)
         run: python3 scripts/ci/run_gate_strict.py supabase/tests/test_platform_wsaa_tickets_cerrada.sql
+
+      # receptor-cuit-padron-arca, Entrega A (2026-12-31, governance CRÍTICO): un CUIT que ARCA observó como inexistente (10238)
+      # frena las Facturas A, B y C a ese CUIT en la misma cuenta y ambiente, antes de reservar número; lo levantan el CUIT
+      # corregido o la confirmación de dueño o administrador. EJECUTA emisión, autorización y confirmación; BEGIN..ROLLBACK.
+      - name: Run receptor CUIT block gate (strict)
+        run: python3 scripts/ci/run_gate_strict.py supabase/tests/test_receptor_cuit_freno.sql
+
+      # receptor-condiciones-iva-restantes, Entrega A (20261106000001) — CRÍTICO: Monotributista Social, Promovido e IVA No
+      # Alcanzado. Letra, bloqueos, documento en la Factura C, condición desconocida frenada y la Factura C de hoy idéntica.
+      # EJECUTA vista previa y emisión; BEGIN..ROLLBACK.
+      - name: Run receptor IVA conditions gate (strict)
+        run: python3 scripts/ci/run_gate_strict.py supabase/tests/test_receptor_condiciones_iva.sql
 
       # unidades-decisiones-8-9 (2026-09-27, OK del PO): migración de DATOS
       # 20261065000001 (decisiones 8 y 9 del sign-off de

@@ -81,9 +81,12 @@ export function ClientForm({ onSuccess, initialData }: ClientFormProps) {
       email:    email.trim()    || null,
       phone:    phone.trim()    || null,
       category: category.trim() || undefined,
-      taxId:        taxId.trim()     || undefined,
-      ivaCondition: ivaCondition     || undefined,
-      legalName:    legalName.trim() || undefined,
+      // receptor-cuit-padron-arca: vaciar un dato que había manda null (borra);
+      // un campo vacío que nunca se cargó no se nombra, así una lectura que no
+      // lo trae nunca lo borra.
+      ...(taxId.trim() || initialData?.taxId ? { taxId: taxId.trim() || null } : {}),
+      ...(ivaCondition || initialData?.ivaCondition ? { ivaCondition: ivaCondition || null } : {}),
+      ...(legalName.trim() || initialData?.legalName ? { legalName: legalName.trim() || null } : {}),
       // cobranzas-vencimientos (D14): el form SIEMPRE lo informa (conoce el
       // valor vigente) — vacio = null = "usa el plazo de la cuenta".
       paymentTermsDays: parsedTerms,

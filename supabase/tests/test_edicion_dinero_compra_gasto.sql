@@ -46,6 +46,30 @@ EXCEPTION WHEN OTHERS THEN
   o_res := NULL;
 END $f$;
 
+-- El evento que emitio un paso: el unico de ese tipo y agregado que no existia al llamar a ev_mark().
+-- NO se elige "el ultimo" por ctid ni por occurred_at. occurred_at es igual para todos los eventos de la
+-- transaccion del gate, y ctid es la posicion fisica de la fila, no el orden de insercion: si un VACUUM
+-- (o el autovacuum) de public.events corre entre dos pasos, la fila nueva cae en una pagina anterior y
+-- ORDER BY ctid DESC devuelve el evento de la edicion previa.
+CREATE TEMP TABLE _ev_seen (id uuid PRIMARY KEY);
+
+CREATE FUNCTION pg_temp.ev_mark() RETURNS void LANGUAGE sql AS $$
+  INSERT INTO _ev_seen SELECT id FROM public.events ON CONFLICT DO NOTHING
+$$;
+
+CREATE FUNCTION pg_temp.ev_new(p_type text, p_agg uuid) RETURNS jsonb LANGUAGE plpgsql AS $f$
+DECLARE v_n int; v_payload jsonb;
+BEGIN
+  SELECT count(*), (array_agg(e.payload))[1] INTO v_n, v_payload
+  FROM public.events e
+  WHERE e.event_type = p_type AND e.aggregate_id = p_agg
+    AND NOT EXISTS (SELECT 1 FROM _ev_seen s WHERE s.id = e.id);
+  IF v_n <> 1 THEN
+    RAISE EXCEPTION 'GATE EDICION-DINERO-COMPRA-GASTO FAILED [% del paso]: esperaba <1> evento nuevo y hay <%>', p_type, v_n;
+  END IF;
+  RETURN v_payload;
+END $f$;
+
 -- Huella neta: suma por libro (y cantidad de filas).
 CREATE FUNCTION pg_temp.fp(p_kind text, p_refs uuid[], p_book text) RETURNS text LANGUAGE sql AS $$
   SELECT COALESCE(SUM(net), 0)::text || '/' || count(*)::text
@@ -202,13 +226,14 @@ DO $$
 DECLARE r record; v_x uuid := pg_temp.id('x_cash_old'); v_x2 uuid; v_ev jsonb; v_a record; r2 record;
 BEGIN
   -- X1-b: la sesion es CERRADA -> compensa y registra en la abierta de la misma caja
+  PERFORM pg_temp.ev_mark();
   SELECT * INTO r FROM pg_temp.edit_x(v_x, ', p_amount => 300, p_reason => ''corregi el importe''');
   PERFORM pg_temp.eq('X1-b estado', r.o_state, '00000');
   PERFORM pg_temp.eq('X1-b huella', pg_temp.fp('expense', ARRAY[v_x], 'cash'), '-300.00/1');
   PERFORM pg_temp.eq('X1-b movimientos', (SELECT string_agg(movement_type || ':' || amount::text, ',' ORDER BY movement_type)
         FROM public.cash_movements WHERE session_id = pg_temp.id('s_open') AND reference_id = v_x), 'expense:-300.00,expense_reversal:500.00');
   -- ExpenseAdjusted con la contrapartida de la huella posterior: no hay banco -> kind NULL (caja)
-  SELECT payload INTO v_ev FROM public.events WHERE event_type = 'ExpenseAdjusted' AND aggregate_id = v_x ORDER BY ctid DESC LIMIT 1;   -- (ctid: el orden de insercion; occurred_at es igual dentro de la transaccion del gate)
+  v_ev := pg_temp.ev_new('ExpenseAdjusted', v_x);
   PERFORM pg_temp.eq('X1-b ExpenseAdjusted kind', COALESCE(v_ev->>'kind', 'null'), 'null');
   PERFORM pg_temp.eq('X1-b ExpenseAdjusted amount', v_ev->>'amount', '300');
   -- auditoria
@@ -220,21 +245,23 @@ BEGIN
 
   -- X2: efectivo -> transferencia (cuenta bancaria explicita): la caja se compensa, el banco recibe el egreso;
   -- el asiento acredita BANCO (kind transfer) porque la huella posterior es bancaria.
+  PERFORM pg_temp.ev_mark();
   SELECT * INTO r FROM pg_temp.edit_x(v_x, ', p_payment_method_id => ' || quote_literal(pg_temp.id('pm_tr')) || ', p_payment_method_provided => true, p_bank_account_id => '
                                       || quote_literal(pg_temp.id('ba')) || ', p_bank_account_provided => true');
   PERFORM pg_temp.eq('X2 estado', r.o_state, '00000');
   PERFORM pg_temp.eq('X2 caja', pg_temp.fp('expense', ARRAY[v_x], 'cash'), '0/0');
   PERFORM pg_temp.eq('X2 banco', pg_temp.fp('expense', ARRAY[v_x], 'bank'), '-300.00/1');
-  SELECT payload INTO v_ev FROM public.events WHERE event_type = 'ExpenseAdjusted' AND aggregate_id = v_x ORDER BY ctid DESC LIMIT 1;   -- (ctid: el orden de insercion; occurred_at es igual dentro de la transaccion del gate)
+  v_ev := pg_temp.ev_new('ExpenseAdjusted', v_x);
   PERFORM pg_temp.eq('X2 ExpenseAdjusted kind', v_ev->>'kind', 'transfer');
 
   -- X3: transferencia -> efectivo: el banco queda en cero (espejo) y el asiento acredita CAJA (kind NULL)
+  PERFORM pg_temp.ev_mark();
   SELECT * INTO r FROM pg_temp.edit_x(v_x, ', p_payment_method_id => ' || quote_literal(pg_temp.id('pm_cash')) || ', p_payment_method_provided => true, p_cash_session_id => '
                                       || quote_literal(pg_temp.id('s_open')) || ', p_cash_provided => true');
   PERFORM pg_temp.eq('X3 estado', r.o_state, '00000');
   PERFORM pg_temp.eq('X3 banco', pg_temp.fp('expense', ARRAY[v_x], 'bank'), '0/0');
   PERFORM pg_temp.eq('X3 caja', pg_temp.fp('expense', ARRAY[v_x], 'cash'), '-300.00/1');
-  SELECT payload INTO v_ev FROM public.events WHERE event_type = 'ExpenseAdjusted' AND aggregate_id = v_x ORDER BY ctid DESC LIMIT 1;   -- (ctid: el orden de insercion; occurred_at es igual dentro de la transaccion del gate)
+  v_ev := pg_temp.ev_new('ExpenseAdjusted', v_x);
   PERFORM pg_temp.eq('X3 ExpenseAdjusted kind', COALESCE(v_ev->>'kind', 'null'), 'null');
 
   -- X5: credit sigue rechazado
@@ -259,6 +286,7 @@ DO $$
 DECLARE r record; v_p uuid := pg_temp.id('p_cash_old'); v_ev jsonb; v_a record;
 BEGIN
   -- P2-b: efectivo de sesion cerrada -> la correccion va a la abierta de la misma caja
+  PERFORM pg_temp.ev_mark();
   SELECT * INTO r FROM pg_temp.edit_p(v_p, pg_temp.id('sup'), 1200, ', p_reason => ''corregi el costo''');
   PERFORM pg_temp.eq('P2-b estado', r.o_state, '00000');
   PERFORM pg_temp.eq('P2-b operation_id estable', r.o_res->>'operation_id', v_p::text);
@@ -266,7 +294,7 @@ BEGIN
   PERFORM pg_temp.eq('P2-b movimientos en la abierta', (SELECT string_agg(movement_type || ':' || amount::text, ',' ORDER BY movement_type)
         FROM public.cash_movements WHERE session_id = pg_temp.id('s_open') AND reference_id = v_p), 'purchase_payment:-1200.00,purchase_payment_reversal:1000.00');
   -- PurchaseAdjusted con el id ESTABLE (old = new)
-  SELECT payload INTO v_ev FROM public.events WHERE event_type = 'PurchaseAdjusted' AND aggregate_id = v_p ORDER BY ctid DESC LIMIT 1;   -- (ctid: el orden de insercion; occurred_at es igual dentro de la transaccion del gate)
+  v_ev := pg_temp.ev_new('PurchaseAdjusted', v_p);
   PERFORM pg_temp.eq('P6 PurchaseAdjusted old', v_ev->>'old_operation_id', v_p::text);
   PERFORM pg_temp.eq('P6 PurchaseAdjusted new', v_ev->>'new_operation_id', v_p::text);
   PERFORM pg_temp.eq('P6 PurchaseAdjusted total', v_ev->>'total', '1200');

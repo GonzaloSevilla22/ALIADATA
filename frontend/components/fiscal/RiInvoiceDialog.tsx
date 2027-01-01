@@ -30,6 +30,8 @@ import { ClientFixDialog } from "@/components/fiscal/ClientFixDialog"
 import { FiscalSetupAction } from "@/components/fiscal/FiscalSetupAction"
 import { DelegationNotice } from "@/components/fiscal/EmitirComprobanteDialog"
 import { PointOfSaleSelect } from "@/components/fiscal/PointOfSaleSelect"
+import { ReceptorBlockActions } from "@/components/fiscal/ReceptorBlockActions"
+import { isReceptorBlockCode } from "@/lib/fiscal-receptor-block"
 import { useInvoicePreview, type InvoicePreview } from "@/hooks/data/use-invoice-preview"
 import { translateEmitInvoiceError, type EmitInvoiceInput } from "@/hooks/data/use-sales-orders"
 import type { FiscalProfile } from "@/hooks/data/use-fiscal-profile"
@@ -50,6 +52,8 @@ const CLIENT_BLOCKERS = new Set([
   "client_legal_name_missing",
   "client_address_missing",
   "receptor_required",
+  "client_cuit_observed",
+  "client_cuit_not_in_padron",
 ])
 
 /** Bloqueos que se resuelven en `/configuracion/fiscal`. */
@@ -113,6 +117,8 @@ function Blockers({
 }) {
   const needsClient = preview.blockers.some((b) => CLIENT_BLOCKERS.has(b.code))
   const needsSettings = preview.blockers.some((b) => SETTINGS_BLOCKERS.has(b.code))
+  // El freno por CUIT trae sus propias salidas (corregir o confirmar).
+  const cuitBlocked = preview.blockers.some((b) => isReceptorBlockCode(b.code))
   return (
     <div
       role="group"
@@ -128,12 +134,15 @@ function Blockers({
           <li key={blocker.code}>{blocker.message}</li>
         ))}
       </ul>
-      {needsClient && preview.receptor.client_id && (
+      {cuitBlocked && (
+        <ReceptorBlockActions clientId={preview.receptor.client_id} onNavigate={onNavigate} />
+      )}
+      {needsClient && !cuitBlocked && preview.receptor.client_id && (
         <Button type="button" size="sm" variant="outline" className="self-start" onClick={onEditClient}>
           Completar datos del cliente
         </Button>
       )}
-      {needsClient && !preview.receptor.client_id && (
+      {needsClient && !cuitBlocked && !preview.receptor.client_id && (
         <p className="text-xs text-muted-foreground">
           Esta venta no tiene cliente: asignalo editando la venta y volvé a facturar.{" "}
           <Link href="/ventas" className={LINK_CLASS} onClick={onNavigate}>Ir a Ventas</Link>

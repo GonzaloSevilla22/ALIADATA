@@ -145,7 +145,7 @@ describe("/planes — cuenta exenta (grupo 6, cableado desde la página)", () =>
 })
 
 describe("/planes — línea de contexto D5 (cableado desde la página)", () => {
-  it("plan pago con vencimiento futuro (caso danielsevilla64): muestra la línea en la tarjeta del plan vigente", async () => {
+  it("plan pago con vencimiento futuro (caso usuario1): muestra la línea en la tarjeta del plan vigente", async () => {
     accountRow = {
       ...BASE_ACCOUNT_ROW,
       billing_plan: "pro",

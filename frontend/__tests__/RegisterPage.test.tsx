@@ -204,13 +204,13 @@ describe("RegisterPage — nombre/apellido, consentimiento y captcha", () => {
 
   it("muestra el aviso inline cuando el teléfono es inválido (mientras se escribe)", () => {
     render(<RegisterPage />)
-    fireEvent.change(screen.getByLabelText("Teléfono"), { target: { value: "22369223654757657" } })
+    fireEvent.change(screen.getByLabelText("Teléfono"), { target: { value: "26155501012615550" } })
     expect(screen.getByText(/tel[ée]fono válido/i)).toBeInTheDocument()
   })
 
   it("no muestra el aviso inline si el teléfono es válido", () => {
     render(<RegisterPage />)
-    fireEvent.change(screen.getByLabelText("Teléfono"), { target: { value: "2236922365" } })
+    fireEvent.change(screen.getByLabelText("Teléfono"), { target: { value: "2615550101" } })
     expect(screen.queryByText(/tel[ée]fono válido/i)).not.toBeInTheDocument()
   })
 

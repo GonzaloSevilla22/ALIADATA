@@ -215,6 +215,9 @@ DECLARE
     'public._fiscal_line_iva_rate(uuid, uuid, numeric)',
     'public._fiscal_invoice_a_block(uuid)',
     'public._fiscal_iva_breakdown_error(jsonb, numeric, numeric, numeric, integer)',
+    -- receptor-condiciones-iva-restantes (20261106000001): la regla de la letra. Sólo la usan las funciones de
+    -- emisión; no se expone por PostgREST.
+    'public._fiscal_receptor_letter(text)',
     -- venta-editable-sin-cae (20261060000001): el helper que ANULA (voided) el
     -- comprobante pendiente de una sales_order cuando el pedido no salió hacia
     -- ARCA. SECURITY DEFINER, recibe el account_id POR PARÁMETRO y no valida

@@ -12,8 +12,12 @@ from pydantic import BaseModel, BeforeValidator, ConfigDict, Field
 from backend.core.client_activity import ClientActivityStatus
 from backend.schemas.common import PageOut
 
+# Condiciones de IVA de un cliente o proveedor. Espeja el catálogo fiscal
+# (services/fiscal/receptor_condition.py) y los CHECK de la base; no es la
+# condición del emisor. La paridad la fija un test.
 IvaCondition = Literal[
-    "responsable_inscripto", "monotributista", "exento", "consumidor_final"
+    "responsable_inscripto", "monotributista", "monotributista_social",
+    "trabajador_independiente_promovido", "exento", "no_alcanzado", "consumidor_final",
 ]
 
 # clientes-frecuentes-historial — client-activity §"Umbrales canónicos":
@@ -32,6 +36,8 @@ def _blank_is_null(value: object) -> object:
 FiscalAddress = Annotated[
     Annotated[str, Field(max_length=200)] | None, BeforeValidator(_blank_is_null)
 ]
+# receptor-cuit-padron-arca (D14): en la edición, vaciar CUIT o razón social los borra.
+ClearableText = Annotated[str | None, BeforeValidator(_blank_is_null)]
 
 
 class ClientCreate(BaseModel):
@@ -52,9 +58,10 @@ class ClientUpdate(BaseModel):
     name: str | None = None
     email: str | None = None
     phone: str | None = None
-    tax_id: str | None = None
+    # receptor-cuit-padron-arca: tri-estado — ausente preserva, null o vacío borra.
+    tax_id: ClearableText = None
     iva_condition: IvaCondition | None = None
-    legal_name: str | None = None
+    legal_name: ClearableText = None
     # cobranzas-vencimientos (D14): tri-estado — ausente preserva, null
     # explicito limpia (vuelve a heredar), valor setea. La distincion la
     # resuelve el service via model_fields_set.

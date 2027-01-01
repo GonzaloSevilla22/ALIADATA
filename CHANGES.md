@@ -5007,3 +5007,43 @@ No toca `rpc_emit_sale_invoice`, `_c29_confirm_order_core` ni la emisión de sus
 **Coordinación.** Otras dos sesiones reescriben `rpc_emit_pending_cae` después de ésta (apertura de producción de Factura A y B, y `receptor-cuit-padron-arca`): parten de este cuerpo (md5 de `prosrc` `34dc10e07ee59ee6c3225876df28d7d9`) y rebasan el bloque de `KPI_Validation`.
 
 **Sigue.** Verificación en producción, humo del PO (§16) y Entrega C.
+
+---
+
+## Change `receptor-cuit-padron-arca` — APPLY Entrega A 2026-12-31 (governance **CRÍTICO**, aprobado por el PO sólo para la Entrega A)
+
+**Qué entra.** Un CUIT que ARCA observó como inexistente (10238) frena las Facturas A, B y C siguientes a ese CUIT, en la misma cuenta y ambiente.
+- **Base** (migración `20261104000001_receptor_cuit_freno`): tabla `fiscal_receptor_checks` (lectura por cuenta activa, sin escritura de la aplicación), `_fiscal_receptor_block` (deriva el freno de `fiscal_documents`; el camino del CAE no cambia), `rpc_confirm_receptor_cuit` (dueño y administrador) y el bloque del freno en `_fiscal_sale_invoice_plan` y `rpc_emit_pending_cae`.
+- **Backend**: `CAN_CONFIRM_RECEPTOR`, `POST /fiscal/receptor-checks/confirm`, el código del freno en la emisión, y `PUT /clients/{id}` que ahora borra el CUIT, la condición y la razón social cuando llegan vacíos.
+- **Frontend**: bloqueo en la vista previa con «Corregir el CUIT del cliente» y «El CUIT es correcto», diálogo en la Factura C y formulario de cliente.
+
+**Verificación.** Gate `test_receptor_cuit_freno.sql` (rojo antes, verde después), reaplicación y rollback ensayados, integración por HTTP contra Postgres real. Detalle en `openspec/changes/receptor-cuit-padron-arca/evidence/`.
+
+**Hallazgo del apply.** `_c29_confirm_order_core` llama a `rpc_emit_pending_cae` sin el documento del receptor: el POS con comprobante no manda CUIT a ARCA.
+
+**Orden de migraciones.** `20261105000001` ya está en producción; `deploy.yml` aplica `20261104000001` con `--include-all`.
+
+**Sigue.** PR y merge, verificación en producción, humo del PO en homologación (tarea 6.3). Entregas B y C sin aprobar.
+
+---
+
+## Higiene ad-hoc `repo-publico-datos-reales` — 2026-12-31 (PRs **#734**, **#737**, **#738**; sin change OPSX, sin migración ni código de aplicación)
+
+**Pedido.** El repositorio es público y la documentación, las reglas de los agentes y los tests habían copiado datos reales de cuentas de producción. El PO pidió quitarlos.
+**Qué se hizo.** (1) #734: documentación (`CHANGES.md`, `docs/`, `openspec/`), 63 archivos. Correos, ids de cuenta y de usuario, CUIT, nombres de usuario y los datos de contacto de un comercio pasan a marcadores neutros (`id-redactado`, `correo-redactado@example.com`, «el cliente»). (2) #737: un id de cuenta y un nombre de pila en `CLAUDE.md` y `AGENTS.md`. (3) #738: 24 archivos de tests pasan a fixtures sintéticos (`example.com`, `Comercio de Ejemplo`).
+**Guardia nueva.** `backend/tests/test_fixtures_sin_correo_real.py`, hermana de `test_fixtures_sin_cuit_real.py`: falla ante cualquier dirección de un proveedor público de correo en tests o documentación, y nombra archivo y línea, nunca el valor. Corre dentro de `Backend Tests` y como job propio de `Docs_Sync.yml` (`Sin correos reales en tests ni documentación`), que no filtra por rutas: se ejecuta en todos los PR. No barre migraciones. Un fixture nuevo usa `example.com`.
+**Verificación.** Cruce del repo contra huellas truncadas de los datos de producción, obtenidas con `SELECT`; ni los valores ni las huellas están en el repo. Después de los tres PR, en documentación, reglas y tests no queda ningún correo, teléfono ni nombre de comercio de un cliente. Quedan a propósito el CUIT de la plataforma, los datos públicos del asesor de seguros, el WhatsApp de la empresa y nombres de relleno genéricos.
+**Lo que un PR no limpia.** Las migraciones ya aplicadas (no se editan) y el historial de git.
+**Pendiente del PO.** §18 de `docs/pendientes-manuales-po.md`: las capturas de evidencia de `documentos-marca-empresa` y volver obligatorio el check nuevo.
+**Candidato que deja.** `gate-edicion-dinero-orden-eventos`: `supabase/tests/test_edicion_dinero_compra_gasto.sql` falló una vez en `validate-kpis` y pasó al repetirlo sin cambios (PR #737, sólo documentación). La aserción «X1-b ExpenseAdjusted amount» esperaba 300 y recibió 500, que es el importe del evento que deja la edición anterior del mismo gasto (X4, sólo cambia la categoría). El gate elige «el último evento» con `ORDER BY ctid DESC` (4 usos), y `ctid` es la posición física de la fila, no el orden de inserción. Causa probable, sin reproducir. `validate-kpis` es el único check obligatorio de `main`: un rojo intermitente frena cualquier merge.
+
+---
+
+## Fix ad-hoc `gate-edicion-dinero-orden-eventos` — 2027-01-01 (PR **#741**; sin change OPSX, sin migración ni código de aplicación)
+
+**Qué pasaba.** El gate `supabase/tests/test_edicion_dinero_compra_gasto.sql` leía «el evento de este paso» con `ORDER BY ctid DESC LIMIT 1`. `ctid` es la posición física de la fila, no el orden de inserción. Si un `VACUUM` de `public.events` (o el autovacuum) corre entre dos pasos, la fila nueva cae en una página anterior y la lectura devuelve el evento de la edición previa del mismo gasto. Así falló `validate-kpis` en #737 con «X1-b ExpenseAdjusted amount: esperaba <300> y dio <500>». Cierra el candidato que dejó `repo-publico-datos-reales`.
+**Reproducción.** El gate sin tocar ninguna aserción, con un `VACUUM public.events` desde otra sesión entre el bloque X4 y el de gastos: falla 6 de 6 con ese mismo mensaje (stack local, Postgres 17.6). Sin el `VACUUM` pasa.
+**Arreglo.** Dos helpers en el gate. `pg_temp.ev_mark()` deja vistos los eventos que existen; `pg_temp.ev_new(tipo, agregado)` devuelve el único evento nuevo de ese tipo y falla si no es exactamente uno. Las cuatro lecturas (tres `ExpenseAdjusted` y una `PurchaseAdjusted`) los usan. Ordenar por `occurred_at` no alcanzaba: es `now()`, igual para todos los eventos de la transacción del gate.
+**Verificación.** Gate corregido: 5 de 5 tal cual y 6 de 6 bajo la misma reproducción. Controles negativos: esperar otro importe falla leyendo el evento nuevo, y sin la marca `ev_new` falla con «hay <2>».
+**Barrido.** Ningún otro gate usa `ctid`. Hay 43 lecturas de «el último» por una marca de tiempo en 17 gates, y todas esas columnas son `now()`: dentro de una transacción empatan. Sonda: cada gate corrido resolviendo el empate hacia la primera fila física y hacia la última. 15 gates (40 lecturas) pasan en los dos sentidos; el control positivo, este gate con `ORDER BY occurred_at`, falla en uno. Las otras tres lecturas tienen un solo candidato: la sesión abierta de una caja (índice único) y la fila de auditoría de un ajuste de precios que el propio gate cuenta.
+**Regla que deja para un gate nuevo.** En un gate de una sola transacción, «el último» no se lee por `ctid` ni por una marca de tiempo: se marca lo que existe antes del paso y se lee lo nuevo.

@@ -363,14 +363,14 @@ test.describe('Documentos con la marca de la cuenta (stack local)', () => {
         await snapTall(page, combo, `${tag}-1-documentos-sin-marca`)
 
         // ── 2. Completar la marca, subir el logo y elegir Bordó ───────────────
-        await page.getByLabel('Nombre comercial').fill('Sumar Ropa Deportiva')
-        await page.getByLabel('Razón social').fill('Ropa Deportiva SRL')
+        await page.getByLabel('Nombre comercial').fill('Comercio de Ejemplo')
+        await page.getByLabel('Razón social').fill('Ejemplo Textil SRL')
         await page.getByLabel('CUIT').fill('20123456786')
         await page.getByLabel('Domicilio').fill('Av. San Martín 1234, Mendoza')
-        await page.getByLabel('Teléfono').fill('2617175072')
-        await page.getByLabel('Email del negocio').fill('ventas@sumar.com.ar')
-        await page.getByLabel('Sitio web').fill('sumar.com.ar')
-        await page.getByLabel('Leyenda al pie de los papeles').fill('Alias para transferencias: sumar.ropa')
+        await page.getByLabel('Teléfono').fill('2615550101')
+        await page.getByLabel('Email del negocio').fill('contacto@example.com')
+        await page.getByLabel('Sitio web').fill('example.com')
+        await page.getByLabel('Leyenda al pie de los papeles').fill('Alias para transferencias: comercio.ejemplo')
 
         await page.locator('input[type="file"]').setInputFiles({ name: 'logo.png', mimeType: 'image/png', buffer: makeLogoPng() })
         await expect(page.getByText(/Logo actualizado/)).toBeVisible({ timeout: 60_000 })
@@ -379,9 +379,9 @@ test.describe('Documentos con la marca de la cuenta (stack local)', () => {
 
         await page.getByRole('radio', { name: 'Bordó' }).click()
         await expect(preview.getByText('PRESUPUESTO')).toHaveCSS('color', 'rgb(159, 18, 57)')
-        await expect(preview).toContainText('Sumar Ropa Deportiva')
+        await expect(preview).toContainText('Comercio de Ejemplo')
         await expect(preview).toContainText('CUIT: 20-12345678-6')
-        await expect(preview).toContainText('Alias para transferencias: sumar.ropa')
+        await expect(preview).toContainText('Alias para transferencias: comercio.ejemplo')
         await expectNoHorizontalOverflow(page)
         await snapTall(page, combo, `${tag}-2-documentos-completando`)
 
@@ -392,7 +392,7 @@ test.describe('Documentos con la marca de la cuenta (stack local)', () => {
         const [saved] = await db.get(
           `account_branding?account_id=eq.${account.accountId}&select=display_name,tax_id,palette_preset,accent_color,logo_sha256,logo_width,logo_height,updated_by`,
         )
-        expect(saved.display_name).toBe('Sumar Ropa Deportiva')
+        expect(saved.display_name).toBe('Comercio de Ejemplo')
         expect(saved.tax_id).toBe('20-12345678-6')
         expect(saved.palette_preset).toBe('bordo')
         expect(saved.accent_color).toBeNull()
@@ -401,7 +401,7 @@ test.describe('Documentos con la marca de la cuenta (stack local)', () => {
 
         // Persistencia: al recargar vuelve todo, el logo incluido.
         await page.reload()
-        await expect(page.getByLabel('Nombre comercial')).toHaveValue('Sumar Ropa Deportiva', { timeout: 60_000 })
+        await expect(page.getByLabel('Nombre comercial')).toHaveValue('Comercio de Ejemplo', { timeout: 60_000 })
         await expect(page.getByRole('radio', { name: 'Bordó' })).toBeChecked()
         await expect(preview.getByAltText('Logo de la empresa')).toBeVisible({ timeout: 30_000 })
         await expect(preview.getByText('PRESUPUESTO')).toHaveCSS('color', 'rgb(159, 18, 57)')
@@ -454,7 +454,7 @@ test.describe('Documentos con la marca de la cuenta (stack local)', () => {
         await expect(block.getByRole('link', { name: /Datos fiscales/ })).toHaveAttribute('href', '/configuracion?tab=fiscal')
         await expect(page.getByLabel('Razón social')).toHaveCount(0)
         await expect(preview).toContainText(FISCAL_CUIT)        // el CUIT fiscal gana sobre el de la marca
-        await expect(preview).toContainText('Sumar Ropa Deportiva') // el nombre comercial de la marca gana
+        await expect(preview).toContainText('Comercio de Ejemplo') // el nombre comercial de la marca gana
         await expectNoHorizontalOverflow(page)
         await expectAccessibleText(page, `${tag} con perfil fiscal (bloque de sólo lectura)`)
         await expectPreviewLogoClearOfTitle(page, `${tag} con perfil fiscal (más líneas de emisor)`)
@@ -517,9 +517,9 @@ test.describe('Documentos con la marca de la cuenta (stack local)', () => {
         await page.getByRole('menuitem', { name: 'Descargar / Imprimir' }).click()
         const printable = await popupOpened
         await printable.waitForLoadState('domcontentloaded')
-        await expect(printable.getByText('Sumar Ropa Deportiva').first()).toBeVisible({ timeout: 30_000 })
+        await expect(printable.getByText('Comercio de Ejemplo').first()).toBeVisible({ timeout: 30_000 })
         const html = await printable.content()
-        expect(html).toContain('Sumar Ropa Deportiva')
+        expect(html).toContain('Comercio de Ejemplo')
         expect(html).toContain('#9f1239')                       // Bordó
         expect(html).toMatch(/src="data:image\/(png|jpeg);base64,/) // logo embebido (el servidor lo normaliza: sin alfa queda JPEG)
         expect(html).not.toContain(OWNER_EMAIL)                 // jamás el email de Auth
@@ -538,7 +538,7 @@ test.describe('Documentos con la marca de la cuenta (stack local)', () => {
         await seller.page.goto('/configuracion?tab=documentos')
         const preview = seller.page.getByRole('img', { name: /vista previa del encabezado/i })
         await expect(preview).toBeVisible({ timeout: 90_000 })
-        await expect(preview).toContainText('Sumar Ropa Deportiva')
+        await expect(preview).toContainText('Comercio de Ejemplo')
         await expect(seller.page.getByLabel('Nombre comercial')).toBeDisabled()
         await expect(seller.page.getByLabel('Email del negocio')).toBeDisabled()
         await expect(seller.page.getByRole('radio', { name: 'Bordó' })).toBeDisabled()
@@ -558,7 +558,7 @@ test.describe('Documentos con la marca de la cuenta (stack local)', () => {
         })
         expect(forbidden.status()).toBe(403)
         const [after] = await db.get(`account_branding?account_id=eq.${account.accountId}&select=display_name,palette_preset`)
-        expect(after.display_name).toBe('Sumar Ropa Deportiva')
+        expect(after.display_name).toBe('Comercio de Ejemplo')
         expect(after.palette_preset).toBe('bordo')
       } finally {
         await seller.close()

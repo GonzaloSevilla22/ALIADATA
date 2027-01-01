@@ -431,7 +431,7 @@ class TestProcessSubscriptionPreapproval:
     # external_reference viaja en el checkout (create_subscription_intent) y
     # debe resolver la atribución ANTES que el camino por email — el email
     # que MercadoPago reporta puede no coincidir con el de la cuenta que iba
-    # a suscribirse (caso real: Daniel).
+    # a suscribirse (caso real: usuario1).
 
     @pytest.mark.asyncio
     async def test_external_reference_matches_deterministically_before_email(self):

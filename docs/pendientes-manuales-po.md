@@ -4,7 +4,7 @@
 >
 > Convención: una sección por change o tema, con los pasos concretos y qué esperar en cada uno. Cuando lo hagas, marcá `[x]` o decime «pasó» / «falló en el paso N» y lo cierro.
 >
-> Última actualización: 2026-12-31.
+> Última actualización: 2027-01-01.
 
 ---
 
@@ -238,7 +238,7 @@ Si algo de esto falla, avisame con la pantalla y el rol del usuario.
 
 ARCA admite once condiciones de IVA para un cliente y la app ofrece cuatro. La propuesta suma tres: **Monotributista social**, **Monotributo trabajador independiente promovido** e **IVA no alcanzado**. No cambia ningún cliente cargado ni ninguna factura emitida, y tus Facturas C a los clientes de hoy salen igual. Detalle: `openspec/changes/receptor-condiciones-iva-restantes/proposal.md`. No se escribe código hasta tu respuesta.
 
-- [ ] Aprobar la propuesta y responder. Con un «dale» quedan todas por la recomendada:
+- [x] Aprobar la propuesta y responder. **Aprobada el 2026-12-31 con las seis por la recomendada** («sí lo apruebo, dale con las recomendadas»):
   1. **Qué condiciones se suman.** Recomendada: esas tres. Quedan afuera los clientes del exterior, los no categorizados y los de Tierra del Fuego, porque tienen reglas que la app no cumple.
   2. **Si la Factura A a los dos tipos nuevos de monotributista lleva la leyenda del crédito fiscal.** Recomendada: sí, la misma de hoy.
   3. **Cómo se informa su CUIT en la Factura C.** Recomendada: como CUIT.
@@ -252,6 +252,15 @@ ARCA admite once condiciones de IVA para un cliente y la app ofrece cuatro. La p
   4. ¿Hay que hacer algo con facturas ya emitidas a clientes informados con otra condición?
 
 Mientras tanto, a un Monotributista Social cargalo como «Monotributista»: la letra y la leyenda salen bien.
+
+## 18. Datos reales en el repositorio público — lo que queda por decidir (PRs #734, #737, #738)
+
+El repositorio es público. Se quitaron los datos de clientes de la documentación, de las reglas de los agentes y de los tests, y una guardia de CI frena que vuelva a entrar un correo real. Quedan dos cosas que sólo vos podés decidir o hacer:
+
+- [ ] **Capturas de evidencia de `documentos-marca-empresa`** (113 archivos entre imágenes, PDF y páginas de prueba, en la carpeta `evidence/screenshots/` del change archivado). No se pueden redactar como un texto. Opciones: (a) borrar la carpeta y dejar una nota de qué mostraba (recomendada); (b) dejarla como está. Decime cuál y lo hago.
+- [ ] **Volver obligatorio el check nuevo.** En GitHub → *Settings → Rules → Rulesets* → la regla `validate kpi rule`, que hoy exige `validate-kpis`: sumá **`Sin correos reales en tests ni documentación`**. Sin eso la guardia queda en rojo pero no impide el merge.
+
+Lo que ningún PR limpia: las migraciones ya aplicadas, que no se editan, y el historial de git, que conserva las versiones anteriores de todos los archivos (también las capturas, si se borran). Cerrarlo del todo es volver privado el repositorio (*Settings → General → Danger Zone → Change repository visibility*) o reescribir el historial; las dos son decisiones tuyas. Con el repositorio privado, los minutos de GitHub Actions dejan de ser ilimitados.
 
 ## Registro de la corrida autónoma del 2026-11-04 (lo que hizo el agente)
 

@@ -201,6 +201,15 @@ class PointOfSaleOut(BaseModel):
 
 # ── FiscalDocument schemas ───────────────────────────────────────────────────
 
+class ReceptorConfirmIn(BaseModel):
+    """receptor-cuit-padron-arca: el cliente es el ÚNICO dato. El CUIT, el
+    ambiente y la fecha los resuelve la base; mandarlos es un 422."""
+
+    model_config = ConfigDict(extra="forbid")
+
+    client_id: uuid.UUID
+
+
 class EmitPendingCAERequest(BaseModel):
     """Schema de emisión directa de un comprobante pending_cae (OQ-3: maquinaria).
 

@@ -1,0 +1,21 @@
+FAILED backend/tests/test_receptor_cuit_freno.py::test_can_confirm_receptor_is_owner_and_admin
+FAILED backend/tests/test_receptor_cuit_freno.py::TestConfirmReceptorCuit::test_confirms_passing_only_the_client_id[owner]
+FAILED backend/tests/test_receptor_cuit_freno.py::TestConfirmReceptorCuit::test_confirms_passing_only_the_client_id[admin]
+FAILED backend/tests/test_receptor_cuit_freno.py::TestConfirmReceptorCuit::test_other_roles_get_403_without_reaching_the_rpc[seller]
+FAILED backend/tests/test_receptor_cuit_freno.py::TestConfirmReceptorCuit::test_other_roles_get_403_without_reaching_the_rpc[cashier]
+FAILED backend/tests/test_receptor_cuit_freno.py::TestConfirmReceptorCuit::test_other_roles_get_403_without_reaching_the_rpc[accountant]
+FAILED backend/tests/test_receptor_cuit_freno.py::TestConfirmReceptorCuit::test_client_of_another_account_is_404_without_reaching_the_rpc
+FAILED backend/tests/test_receptor_cuit_freno.py::TestConfirmReceptorCuit::test_rpc_rejections_are_problem_json[P0409-receptor_block_not_active: no hay un freno que confirmar-409-receptor_block_not_active]
+FAILED backend/tests/test_receptor_cuit_freno.py::TestConfirmReceptorCuit::test_rpc_rejections_are_problem_json[P0404-client_not_found: el cliente no existe-404-client_not_found]
+FAILED backend/tests/test_receptor_cuit_freno.py::TestConfirmReceptorCuit::test_rpc_rejections_are_problem_json[P0403-insufficient_role: s/xf3lo due/xf1o o administrador-403-insufficient_role]
+FAILED backend/tests/test_receptor_cuit_freno.py::TestConfirmReceptorCuit::test_cuit_ambiente_and_date_are_not_accepted[extra0]
+FAILED backend/tests/test_receptor_cuit_freno.py::TestConfirmReceptorCuit::test_cuit_ambiente_and_date_are_not_accepted[extra1]
+FAILED backend/tests/test_receptor_cuit_freno.py::TestConfirmReceptorCuit::test_cuit_ambiente_and_date_are_not_accepted[extra2]
+FAILED backend/tests/test_receptor_cuit_freno.py::TestEmissionReturnsTheBlockCode::test_factura_c_rejection_carries_the_code[client_cuit_observed]
+FAILED backend/tests/test_receptor_cuit_freno.py::TestEmissionReturnsTheBlockCode::test_factura_c_rejection_carries_the_code[client_cuit_not_in_padron]
+FAILED backend/tests/test_receptor_cuit_freno.py::TestClearingFiscalData::test_explicit_null_clears_the_column[tax_id]
+FAILED backend/tests/test_receptor_cuit_freno.py::TestClearingFiscalData::test_explicit_null_clears_the_column[iva_condition]
+FAILED backend/tests/test_receptor_cuit_freno.py::TestClearingFiscalData::test_explicit_null_clears_the_column[legal_name]
+FAILED backend/tests/test_receptor_cuit_freno.py::TestClearingFiscalData::test_blank_string_clears_too[tax_id]
+FAILED backend/tests/test_receptor_cuit_freno.py::TestClearingFiscalData::test_blank_string_clears_too[legal_name]
+20 failed, 4 passed in 24.22s
