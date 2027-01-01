@@ -1,0 +1,18 @@
+Corrida: 2026-12-31T22:26:06Z sobre el código de main en 5681486e
+Comando: PYTHONPATH=. AUTH_ALLOW_HS256_FALLBACK=true python openspec/changes/reconciliacion-verifica-comprobante/evidence/reproduccion-10016-adaptador-real.py
+
+Reproducción con WSFEAdapter y CAERelayProcessor reales (SOAP enlatado, repositorio en memoria)
+
+== Forma A: 10016 en FECAEDetResponse.Observaciones, Resultado = R ==
+  Tick 1: estado pending_cae, marca puesta: sí, congelado: no
+          detalle: [10016] no coincide con el proximo a autorizar
+  Tick 2: estado authorized, CAE 70000000000001, envíos de FECAESolicitar: 1
+          total local 1500.00 (receptor sin identificar) — total en ARCA 9999.00 (DocTipo 80)
+  RESULTADO: ADOPTÓ EL CAE DE UN COMPROBANTE AJENO
+
+== Forma B: 10016 sólo en Errors, sin FeDetResp ==
+  Tick 1: estado pending_cae, marca puesta: sí, congelado: sí
+          detalle: [CAE_SUBMIT_UNCONFIRMED] El FECAESolicitar del comprobante 3-7 salió y
+  Tick 2: no hay — un congelado no se vuelve a reclamar
+
+Código de salida: 0

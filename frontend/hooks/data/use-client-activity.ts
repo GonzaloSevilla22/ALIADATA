@@ -35,6 +35,7 @@ interface ClientActivityApiRow {
   iva_condition?: string | null
   legal_name?: string | null
   fiscal_address?: string | null
+  payment_terms_days?: number | null
   created_at: string
   purchase_count: number | string
   purchase_count_90d: number | string
@@ -63,6 +64,8 @@ export interface ClientActivity {
   ivaCondition?: string
   legalName?: string
   fiscalAddress?: string
+  /** undefined = la API no lo informó (una edición lo preserva); null = sin plazo propio. */
+  paymentTermsDays?: number | null
   purchaseCount: number
   purchaseCount90d: number
   totalSpent: number
@@ -120,7 +123,7 @@ const toNumber = (v: number | string | null | undefined): number => {
 const toNullableNumber = (v: number | string | null | undefined): number | null =>
   v == null ? null : toNumber(v)
 
-function mapClientActivity(r: ClientActivityApiRow): ClientActivity {
+export function mapClientActivity(r: ClientActivityApiRow): ClientActivity {
   return {
     id:                     r.id,
     name:                   r.name,
@@ -130,6 +133,7 @@ function mapClientActivity(r: ClientActivityApiRow): ClientActivity {
     ivaCondition:           r.iva_condition || undefined,
     legalName:              r.legal_name    || undefined,
     fiscalAddress:          r.fiscal_address || undefined,
+    paymentTermsDays:       r.payment_terms_days,
     purchaseCount:          toNumber(r.purchase_count),
     purchaseCount90d:       toNumber(r.purchase_count_90d),
     totalSpent:             toNumber(r.total_spent),
