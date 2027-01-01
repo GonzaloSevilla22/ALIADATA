@@ -2223,6 +2223,39 @@ jobs:
             exit 1
           fi
           echo "20261103000001 idempotente: rollback ensayado, introspección OK, schema IDÉNTICO y los dos cuerpos con producción abierta."
+          # receptor-cuit-padron-arca, Entrega A (2026-12-31, governance CRÍTICO): 20261104000001 suma el freno por CUIT a
+          # _fiscal_sale_invoice_plan y rpc_emit_pending_cae. Va AL FINAL: el bloque de arriba acaba de dejar los dos cuerpos de la
+          # apertura, sin el freno. Se aplica, se ensaya su rollback (tiene que dejar los dos cuerpos de partida, md5) y se
+          # reaplica dos veces: introspección en las dos, schema IDÉNTICO al de la historia completa y los dos cuerpos nuevos (md5).
+          # ⚠️ Toda migración POSTERIOR que redefina alguna de estas funciones tiene que rebasar este paso en el mismo PR.
+          RCF_MIG=supabase/migrations/20261104000001_receptor_cuit_freno.sql
+          psql -v ON_ERROR_STOP=1 "$DSN" -f "$RCF_MIG" > /dev/null
+          psql -v ON_ERROR_STOP=1 "$DSN" -f supabase/migrations_bak/rollback_20261104000001_receptor_cuit_freno.sql > /dev/null
+          RCF_ROLLED=$(psql -tA "$DSN" -c "$RIP_BODIES_SQL")
+          if [ "$RCF_ROLLED" != "491319cdca250c0c88ef9caa0eaad9ff/16bb191c76ec1f4b740880a486752acb" ]; then
+            echo "ERROR: el rollback de 20261104000001 no dejó los dos cuerpos de partida: $RCF_ROLLED"
+            exit 1
+          fi
+          RCF_OUT1=$(psql -v ON_ERROR_STOP=1 "$DSN" -f "$RCF_MIG" 2>&1) || { echo "$RCF_OUT1"; echo "ERROR: el reapply de 20261104000001 falló (sin tolerancia)."; exit 1; }
+          RCF_OUT2=$(psql -v ON_ERROR_STOP=1 "$DSN" -f "$RCF_MIG" 2>&1) || { echo "$RCF_OUT2"; echo "ERROR: la segunda pasada de 20261104000001 falló (sin tolerancia)."; exit 1; }
+          for RCF_PASS in "$RCF_OUT1" "$RCF_OUT2"; do
+            if ! echo "$RCF_PASS" | grep -qF 'receptor-cuit-freno (introspecci'; then
+              echo "ERROR: una pasada de 20261104000001 no imprimió el OK de su bloque de introspección."
+              exit 1
+            fi
+          done
+          schema_snapshot > /tmp/schema_after_rcf_reapply.txt
+          if ! diff -u /tmp/schema_full_history.txt /tmp/schema_after_rcf_reapply.txt > /tmp/schema_diff_rcf.txt; then
+            echo "NOT IDEMPOTENT: reaplicar 20261104000001 no dejó el schema de la historia completa (constraints + firmas de función + ACLs):"
+            cat /tmp/schema_diff_rcf.txt
+            exit 1
+          fi
+          RCF_BODIES=$(psql -tA "$DSN" -c "$RIP_BODIES_SQL")
+          if [ "$RCF_BODIES" != "ae0fb64bdac6cf790939ceba1dbdfd48/5af0dd1d48ac048b42814dd66c293a2a" ]; then
+            echo "ERROR: después de reaplicar 20261104000001 los cuerpos no son los del freno: $RCF_BODIES"
+            exit 1
+          fi
+          echo "20261104000001 idempotente: rollback ensayado, introspección OK, schema IDÉNTICO y los dos cuerpos con el freno."
 
       # -v ON_ERROR_STOP=1 is required: without it psql prints RAISE EXCEPTION
       # errors but still exits 0, so failing assertions show green in CI.
@@ -3748,6 +3781,12 @@ jobs:
       # violación sembrada; clave por ambiente, servicio y representante; sin token ni sign; wsaa_access_tickets no existe.
       - name: Run platform WSAA tickets closed gate (strict)
         run: python3 scripts/ci/run_gate_strict.py supabase/tests/test_platform_wsaa_tickets_cerrada.sql
+
+      # receptor-cuit-padron-arca, Entrega A (2026-12-31, governance CRÍTICO): un CUIT que ARCA observó como inexistente (10238)
+      # frena las Facturas A, B y C a ese CUIT en la misma cuenta y ambiente, antes de reservar número; lo levantan el CUIT
+      # corregido o la confirmación de dueño o administrador. EJECUTA emisión, autorización y confirmación; BEGIN..ROLLBACK.
+      - name: Run receptor CUIT block gate (strict)
+        run: python3 scripts/ci/run_gate_strict.py supabase/tests/test_receptor_cuit_freno.sql
 
       # unidades-decisiones-8-9 (2026-09-27, OK del PO): migración de DATOS
       # 20261065000001 (decisiones 8 y 9 del sign-off de

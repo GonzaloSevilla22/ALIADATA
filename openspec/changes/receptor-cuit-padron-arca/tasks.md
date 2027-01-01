@@ -5,55 +5,55 @@
 
 ## 0. Aprobación y preparación
 
-- [ ] 0.1 [PO] Aprobar el proposal y responder OQ-1 a OQ-9
+- [x] 0.1 [PO] Aprobar el proposal y responder OQ-1 a OQ-9 (2026-12-31; la aprobación alcanza **sólo a la Entrega A**; B y C siguen sin aprobar)
 - [ ] 0.2 [PO] Consultar al contador o a ARCA los dos puntos del proposal («Qué necesito del PO», 4). La primera respuesta condiciona prender B en producción; la segunda, el texto de ayuda
-- [ ] 0.3 Volcar las respuestas en `proposal.md` y ajustar design y specs si alguna difiere de la recomendada
+- [x] 0.3 Volcar las respuestas en `proposal.md` y ajustar design y specs si alguna difiere de la recomendada
 
 ## 1. Entrega A — línea base
 
-- [ ] 1.1 Precondiciones: fix de pantalla de la 10238 en `main`; `20261099000001` en producción. Ver si `fiscal-config-rol-guard` (Entrega B) o el PR C de `factura-a-b-responsable-inscripto` ya reescribieron `rpc_emit_pending_cae`, y avisar a esas sesiones
-- [ ] 1.2 Tomar el `pg_get_functiondef` **vivo** de `rpc_emit_pending_cae` y `_fiscal_sale_invoice_plan`, con md5 sin CR, y guardarlo en `evidence/` como partida y rollback
+- [x] 1.1 Precondiciones: fix de pantalla de la 10238 en `main`; `20261099000001` en producción. Ver si `fiscal-config-rol-guard` (Entrega B) o el PR C de `factura-a-b-responsable-inscripto` ya reescribieron `rpc_emit_pending_cae`, y avisar a esas sesiones
+- [x] 1.2 Tomar el `pg_get_functiondef` **vivo** de `rpc_emit_pending_cae` y `_fiscal_sale_invoice_plan`, con md5 sin CR, y guardarlo en `evidence/` como partida y rollback (md5 de partida iguales a producción; los cuerpos quedan en `supabase/migrations_bak/rollback_20261104000001_receptor_cuit_freno.sql`)
 - [ ] 1.3 Safety net: correr los gates fiscales y los tests de `sales_orders`, `clients`, `RiInvoiceDialog` y `EmitInvoiceButton`. Anotar el resultado. Si algo falla antes de tocar, detenerse e informarlo
-- [ ] 1.4 Asignar el número de migración libre
+- [x] 1.4 Asignar el número de migración libre
 
 ## 2. Entrega A — RED
 
-- [ ] 2.1 Gate `test_receptor_cuit_freno.sql`, que **ejecuta** las funciones: freno en A, B y C; por la vista previa, por `rpc_emit_sale_invoice` y por la llamada directa; la secuencia no avanza
-- [ ] 2.2 Mismo gate, bordes: CUIT con y sin guiones; dos fichas con el mismo CUIT; otra cuenta; otro ambiente; comprobante sin CAE; DocTipo 96 y 99; autorizado congelado por colisión de número
-- [ ] 2.3 Mismo gate, salida: confirma cada rol; sin freno activo da `P0409`; una 10238 posterior vuelve a frenar en la misma transacción (`clock_timestamp`); queda la fila en `audit_logs` sin el CUIT
-- [ ] 2.4 Mismo gate, no regresión: una Factura C sin observación es idéntica campo por campo a la del cuerpo anterior
-- [ ] 2.5 Mismo gate, permisos: `anon` y `authenticated` sin escritura sobre `fiscal_receptor_checks`; función interna sin `EXECUTE`; lectura sólo de la cuenta activa
-- [ ] 2.6 Correrlo y guardar la salida en rojo
+- [x] 2.1 Gate `test_receptor_cuit_freno.sql`, que **ejecuta** las funciones: freno en A, B y C; por la vista previa, por `rpc_emit_sale_invoice` y por la llamada directa; la secuencia no avanza
+- [x] 2.2 Mismo gate, bordes: CUIT con y sin guiones; dos fichas con el mismo CUIT; otra cuenta; otro ambiente; comprobante sin CAE; DocTipo 96 y 99; autorizado congelado por colisión de número
+- [x] 2.3 Mismo gate, salida: confirma cada rol; sin freno activo da `P0409`; una 10238 posterior vuelve a frenar en la misma transacción (`clock_timestamp`); queda la fila en `audit_logs` sin el CUIT
+- [x] 2.4 Mismo gate, no regresión: una Factura C sin observación es idéntica campo por campo a la del cuerpo anterior
+- [x] 2.5 Mismo gate, permisos: `anon` y `authenticated` sin escritura sobre `fiscal_receptor_checks`; función interna sin `EXECUTE`; lectura sólo de la cuenta activa
+- [x] 2.6 Correrlo y guardar la salida en rojo
 
 ## 3. Entrega A — GREEN en la base
 
-- [ ] 3.1 Migración con control de md5 previo: `fiscal_receptor_checks`, RLS y privilegios; `_fiscal_receptor_block`; `rpc_confirm_receptor_cuit`
-- [ ] 3.2 `_fiscal_sale_invoice_plan` y `rpc_emit_pending_cae` desde el cuerpo vivo. En la segunda, sólo el bloque nuevo, antes de resolver el punto de venta. Conservar `COMMENT` y repetir `REVOKE` y `GRANT`
-- [ ] 3.3 Comprobar que la consulta usa el índice parcial `fiscal_documents_observed_idx`; ajustar el filtro si no lo hace
-- [ ] 3.4 Sumar el gate a `KPI_Validation.yml`, actualizar el paso de idempotencia y `test_function_acl_gate.sql`. Todo en verde
+- [x] 3.1 Migración con control de md5 previo: `fiscal_receptor_checks`, RLS y privilegios; `_fiscal_receptor_block`; `rpc_confirm_receptor_cuit`
+- [x] 3.2 `_fiscal_sale_invoice_plan` y `rpc_emit_pending_cae` desde el cuerpo vivo. En la segunda, sólo el bloque nuevo, antes de resolver el punto de venta. Conservar `COMMENT` y repetir `REVOKE` y `GRANT`
+- [x] 3.3 Comprobar que la consulta usa el índice parcial `fiscal_documents_observed_idx`; ajustar el filtro si no lo hace
+- [x] 3.4 Sumar el gate a `KPI_Validation.yml`, actualizar el paso de idempotencia y `test_function_acl_gate.sql`. Todo en verde (en local; el gate de ACL no necesitó cambios y CI corre en el PR)
 
 ## 4. Entrega A — backend
 
-- [ ] 4.1 RED y GREEN: `CAN_CONFIRM_RECEPTOR` en `core/rbac.py`, con su espejo en el frontend y el test que compara base, backend y frontend
-- [ ] 4.2 RED y GREEN: `POST /fiscal/receptor-checks/confirm`, con `client_id` como único dato. 403, 404 y 409 en formato RFC 7807
-- [ ] 4.3 RED y GREEN: la emisión devuelve el código del freno también en la Factura C
-- [ ] 4.4 RED y GREEN: `PUT /clients/{id}` borra `tax_id`, `iva_condition` y `legal_name` cuando llegan en NULL explícito y los conserva si no se nombran. Revisar **todos** los que llaman a ese endpoint
-- [ ] 4.5 Integración contra Postgres real: vista previa frenada, confirmación y emisión
+- [x] 4.1 RED y GREEN: `CAN_CONFIRM_RECEPTOR` en `core/rbac.py`, con su espejo en el frontend y el test que compara base, backend y frontend (atado a la base en `test_receptor_cuit_freno.py`)
+- [x] 4.2 RED y GREEN: `POST /fiscal/receptor-checks/confirm`, con `client_id` como único dato. 403, 404 y 409 en formato RFC 7807
+- [x] 4.3 RED y GREEN: la emisión devuelve el código del freno también en la Factura C (con la base simulada; el `RAISE` llega con la migración)
+- [x] 4.4 RED y GREEN: `PUT /clients/{id}` borra `tax_id`, `iva_condition` y `legal_name` cuando llegan en NULL explícito y los conserva si no se nombran. Revisar **todos** los que llaman a ese endpoint
+- [x] 4.5 Integración contra Postgres real: vista previa frenada, confirmación y emisión
 
 ## 5. Entrega A — frontend
 
-- [ ] 5.1 RED y GREEN: contenido compartido del freno, con corregir y confirmar según el rol
-- [ ] 5.2 RED y GREEN: los dos códigos en `CLIENT_BLOCKERS` y sus textos en `use-sales-orders`; la vista previa se recalcula al corregir y al confirmar
-- [ ] 5.3 RED y GREEN: diálogo de la Factura C desde `EmitInvoiceButton`, sin llamar a `onEmitFailed`. Probarlo en `/ventas`, `/ventas/ordenes` y las conversiones
-- [ ] 5.4 RED y GREEN: el formulario de cliente manda NULL al vaciar un dato fiscal
-- [ ] 5.5 Verificación visual en desktop y mobile, claro y oscuro; foco, teclado y contraste
+- [x] 5.1 RED y GREEN: contenido compartido del freno, con corregir y confirmar según el rol
+- [x] 5.2 RED y GREEN: los dos códigos en `CLIENT_BLOCKERS` y sus textos en `use-sales-orders`; la vista previa se recalcula al corregir y al confirmar
+- [x] 5.3 RED y GREEN: diálogo de la Factura C desde `EmitInvoiceButton`, sin llamar a `onEmitFailed`. Probarlo en `/ventas`, `/ventas/ordenes` y las conversiones
+- [x] 5.4 RED y GREEN: el formulario de cliente manda NULL al vaciar un dato fiscal
+- [x] 5.5 Verificación visual en desktop y mobile, claro y oscuro; foco, teclado y contraste
 
 ## 6. Entrega A — cierre
 
 - [ ] 6.1 Suites completas, gates y PR. Revisar el diff de las dos funciones contra el cuerpo de partida
 - [ ] 6.2 Después del merge: md5 vivos, privilegios y una sola definición de cada función, con `SELECT` de sólo lectura
 - [ ] 6.3 [PO] Homologación con la cuenta de pruebas: volver a facturar al CUIT observado (tiene que frenarse), confirmarlo, emitir, ver que ARCA lo observe y que se frene otra vez; corregir el CUIT y emitir
-- [ ] 6.4 Actualizar KB 05 (regla nueva) y `CHANGES.md`
+- [x] 6.4 Actualizar KB 05 (regla nueva) y `CHANGES.md`
 
 ## 7. Entrega B0 — prueba en homologación, sin código de producto
 
