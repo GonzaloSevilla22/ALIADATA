@@ -5025,3 +5025,14 @@ No toca `rpc_emit_sale_invoice`, `_c29_confirm_order_core` ni la emisión de sus
 
 **Sigue.** PR y merge, verificación en producción, humo del PO en homologación (tarea 6.3). Entregas B y C sin aprobar.
 
+---
+
+## Higiene ad-hoc `repo-publico-datos-reales` — 2026-12-31 (PRs **#734**, **#737**, **#738**; sin change OPSX, sin migración ni código de aplicación)
+
+**Pedido.** El repositorio es público y la documentación, las reglas de los agentes y los tests habían copiado datos reales de cuentas de producción. El PO pidió quitarlos.
+**Qué se hizo.** (1) #734: documentación (`CHANGES.md`, `docs/`, `openspec/`), 63 archivos. Correos, ids de cuenta y de usuario, CUIT, nombres de usuario y los datos de contacto de un comercio pasan a marcadores neutros (`id-redactado`, `correo-redactado@example.com`, «el cliente»). (2) #737: un id de cuenta y un nombre de pila en `CLAUDE.md` y `AGENTS.md`. (3) #738: 24 archivos de tests pasan a fixtures sintéticos (`example.com`, `Comercio de Ejemplo`).
+**Guardia nueva.** `backend/tests/test_fixtures_sin_correo_real.py`, hermana de `test_fixtures_sin_cuit_real.py`: falla ante cualquier dirección de un proveedor público de correo en tests o documentación, y nombra archivo y línea, nunca el valor. Corre dentro de `Backend Tests` y como job propio de `Docs_Sync.yml` (`Sin correos reales en tests ni documentación`), que no filtra por rutas: se ejecuta en todos los PR. No barre migraciones. Un fixture nuevo usa `example.com`.
+**Verificación.** Cruce del repo contra huellas truncadas de los datos de producción, obtenidas con `SELECT`; ni los valores ni las huellas están en el repo. Después de los tres PR, en documentación, reglas y tests no queda ningún correo, teléfono ni nombre de comercio de un cliente. Quedan a propósito el CUIT de la plataforma, los datos públicos del asesor de seguros, el WhatsApp de la empresa y nombres de relleno genéricos.
+**Lo que un PR no limpia.** Las migraciones ya aplicadas (no se editan) y el historial de git.
+**Pendiente del PO.** §18 de `docs/pendientes-manuales-po.md`: las capturas de evidencia de `documentos-marca-empresa` y volver obligatorio el check nuevo.
+**Candidato que deja.** `gate-edicion-dinero-orden-eventos`: `supabase/tests/test_edicion_dinero_compra_gasto.sql` falló una vez en `validate-kpis` y pasó al repetirlo sin cambios (PR #737, sólo documentación). La aserción «X1-b ExpenseAdjusted amount» esperaba 300 y recibió 500, que es el importe del evento que deja la edición anterior del mismo gasto (X4, sólo cambia la categoría). El gate elige «el último evento» con `ORDER BY ctid DESC` (4 usos), y `ctid` es la posición física de la fila, no el orden de inserción. Causa probable, sin reproducir. `validate-kpis` es el único check obligatorio de `main`: un rojo intermitente frena cualquier merge.
