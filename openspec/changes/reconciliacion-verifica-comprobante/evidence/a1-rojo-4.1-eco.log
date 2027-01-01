@@ -1,0 +1,14 @@
+...........................F                                             [100%]
+================================== FAILURES ===================================
+__________ test_una_respuesta_sobre_otro_numero_no_es_una_diferencia __________
+backend\tests\test_reconciliation_audit.py:331: in test_una_respuesta_sobre_otro_numero_no_es_una_diferencia
+    assert (row.result, row.differing, row.unverifiable) == (dv.SIN_VEREDICTO, (), ("CbteDesde",))
+E   AssertionError: assert ('es_otro', (...'CbteDesde',)) == ('sin_veredic...'CbteDesde',))
+E     
+E     At index 0 diff: 'es_otro' != 'sin_veredicto'
+E     Use -v to get more diff
+------------------------------ Captured log call ------------------------------
+WARNING  backend.services.fiscal.reconciliation_audit:reconciliation_audit.py:194 auditoría: 0003-00000501 -> es_otro (difieren: CodAutorizacion; sin comprobar: CbteDesde)
+=========================== short test summary info ===========================
+FAILED backend\tests\test_reconciliation_audit.py::test_una_respuesta_sobre_otro_numero_no_es_una_diferencia
+1 failed, 27 passed in 3.37s

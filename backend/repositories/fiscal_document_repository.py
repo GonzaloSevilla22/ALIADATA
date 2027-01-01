@@ -185,6 +185,43 @@ class FiscalDocumentRepository(BaseRepository):
             """
         )
 
+    async def list_authorized_for_audit(
+        self,
+        *,
+        limit: int | None = None,
+        comprobante_type: str | None = None,
+        ambiente: str | None = None,
+    ) -> list[dict]:
+        """Autorizados a comparar contra ARCA (reconciliacion-verifica-comprobante, D13).
+
+        De todas las cuentas, como el backfill: corre con una conexión de
+        servicio y a pedido de soporte. El CUIT es el congelado en el
+        comprobante (`emisor_cuit`) y el ambiente el de `fd.*`, sin respaldo en
+        el perfil. `authorized_at` sale del historial y acota la fecha.
+        """
+        return await self.fetch(
+            """
+            SELECT
+              fd.*,
+              fd.emisor_snapshot->>'cuit' AS emisor_cuit,
+              (SELECT min(h.occurred_at)
+                 FROM public.document_status_history h
+                WHERE h.account_id = fd.account_id
+                  AND h.document_type = 'fiscal_document'
+                  AND h.document_id = fd.id
+                  AND h.to_status = 'authorized') AS authorized_at
+            FROM public.fiscal_documents fd
+            WHERE fd.status = 'authorized'
+              AND ($1::text IS NULL OR fd.comprobante_type = $1)
+              AND ($2::text IS NULL OR fd.ambiente = $2)
+            ORDER BY fd.created_at DESC
+            LIMIT $3
+            """,
+            comprobante_type,
+            ambiente,
+            limit,
+        )
+
     async def set_fecha_comprobante(self, doc_id: str, fecha: datetime.date) -> bool:
         """Completa la fecha confirmada por ARCA (RPC interna, sólo sobre NULL).
 

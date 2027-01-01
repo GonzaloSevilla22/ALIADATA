@@ -9,39 +9,39 @@
 
 - [x] 0.1 [PO] Aprobar el proposal y responder OQ-1 a OQ-5. Anotar la respuesta y la fecha en `proposal.md`. Si alguna va por otra opción, ajustar design, specs y tasks con la tabla «Open Questions» del design. **Aprobado el 2027-01-01** («aprobado con lo recomendado»): las cinco por la recomendada, sin ajustes
 - [ ] 0.2 [PO] Decir si algún cliente sigue facturando con otro sistema en un punto de venta cargado en la app
-- [ ] 0.3 Re-medir en producción, sólo conteos: `pending_cae`, marcas vivas y congelados. Si hay alguno, parar y avisar: A2 cambia cómo se resuelve
-- [ ] 0.4 Partir de `origin/main` actualizado. Ver el estado de `v31-wsaa-ticket-cache` (Entrega B) y del PR de apertura de producción de `factura-a-b-responsable-inscripto`, que toca el processor y el repository, y avisar a esas sesiones (design, D15). Ubicar el código por nombre de función: las líneas citadas son de `5681486e`
+- [x] 0.3 Re-medir en producción, sólo conteos: `pending_cae`, marcas vivas y congelados. Si hay alguno, parar y avisar: A2 cambia cómo se resuelve. **Medido el 2027-01-01 13:42 ART, sólo conteos: 0 en `pending_cae`, 0 marcas vivas, 0 congelados en la historia**
+- [x] 0.4 Partir de `origin/main` actualizado. Ver el estado de `v31-wsaa-ticket-cache` (Entrega B) y del PR de apertura de producción de `factura-a-b-responsable-inscripto`, que toca el processor y el repository, y avisar a esas sesiones (design, D15). Ubicar el código por nombre de función: las líneas citadas son de `5681486e`
 
 ## 1. A1 — línea base
 
-- [ ] 1.1 Red de seguridad: correr la suite fiscal completa y anotar el resultado. Si algo falla antes de tocar, detenerse e informarlo
-- [ ] 1.2 Caracterización del envío, en verde **antes** de extraer nada: el `FECAEDetRequest` completo de una A con dos alícuotas, una B, una C sin identificar y una C con CUIT. También los errores previos al envío (desglose, condición de IVA, umbral, tipo desconocido): su texto y qué llamadas a ARCA y qué marca hubo antes de cada uno
+- [x] 1.1 Red de seguridad: correr la suite fiscal completa y anotar el resultado. Si algo falla antes de tocar, detenerse e informarlo. **Resultado: 53 archivos, 1431 pasan y 7 fallan; los 7 son los preexistentes de `test_invoice_pdf` (layout del PDF en local). Arneses iguales a sus `.log`; autoprueba de la sonda 33/0**
+- [x] 1.2 Caracterización del envío, en verde **antes** de extraer nada: el `FECAEDetRequest` completo de una A con dos alícuotas, una B, una C sin identificar y una C con CUIT. También los errores previos al envío (desglose, condición de IVA, umbral, tipo desconocido): su texto y qué llamadas a ARCA y qué marca hubo antes de cada uno
 
 ## 2. A1 — dominio puro
 
-- [ ] 2.1 (RED) `declared_voucher.py`: lo declarado para A, B y C, con los casos de 1.2. Con desglose ilegible o documento no numérico, el comparador obtiene «no se puede derivar» y el envío conserva el error de hoy
-- [ ] 2.2 (GREEN) Módulo puro, con `_iva_discriminado`, `_cbte_tipo` y `_CBTE_CON_IVA` mudados desde el adaptador. La tabla de condiciones de IVA no se muda: se importa de `receptor_condition.py`. Alias en `wsfe_adapter.py` para quien los importa de ahí (la sonda)
-- [ ] 2.3 (REFACTOR) `_call_wsfe` arma `det_request` desde esa función, en el mismo punto que hoy. 1.2 sigue en verde sin editarse. El umbral `RECEPTOR_REQUIRED` queda en el envío. Commit propio
-- [ ] 2.4 (RED) Ventana de fecha: 15:00; 00:01 y 00:04 admiten el día anterior; 00:06 no; 23:59:30 admite el siguiente; marca en UTC de otro día calendario; marca sin huso
-- [ ] 2.5 (RED) `compare_voucher`: una fila por campo de D2 en igual, distinto, ausente e ilegible. Un centavo; `1500.0` y `1500.00`; `Iva` desordenado; alícuotas en una C; `DocTipo` 99 sin `DocNro`; eco de otro número; una diferencia junto con un campo ausente
-- [ ] 2.6 (GREEN) Comparador con los tres veredictos y los nombres de campo. Un test impone que el resultado no contenga valores
-- [ ] 2.7 Mutación: quitar cada comparación pone en rojo algún test. Guardar la salida
+- [x] 2.1 (RED) `declared_voucher.py`: lo declarado para A, B y C, con los casos de 1.2. Con desglose ilegible o documento no numérico, el comparador obtiene «no se puede derivar» y el envío conserva el error de hoy
+- [x] 2.2 (GREEN) Módulo puro, con `_iva_discriminado`, `_cbte_tipo` y `_CBTE_CON_IVA` mudados desde el adaptador. La tabla de condiciones de IVA no se muda: se importa de `receptor_condition.py`. Alias en `wsfe_adapter.py` para quien los importa de ahí (la sonda)
+- [x] 2.3 (REFACTOR) `_call_wsfe` arma `det_request` desde esa función, en el mismo punto que hoy. 1.2 sigue en verde sin editarse. El umbral `RECEPTOR_REQUIRED` queda en el envío. Commit propio
+- [x] 2.4 (RED) Ventana de fecha: 15:00; 00:01 y 00:04 admiten el día anterior; 00:06 no; 23:59:30 admite el siguiente; marca en UTC de otro día calendario; marca sin huso
+- [x] 2.5 (RED) `compare_voucher`: una fila por campo de D2 en igual, distinto, ausente e ilegible. Un centavo; `1500.0` y `1500.00`; `Iva` desordenado; alícuotas en una C; `DocTipo` 99 sin `DocNro`; eco de otro número; una diferencia junto con un campo ausente
+- [x] 2.6 (GREEN) Comparador con los tres veredictos y los nombres de campo. Un test impone que el resultado no contenga valores
+- [x] 2.7 Mutación: quitar cada comparación pone en rojo algún test. Guardar la salida
 
 ## 3. A1 — adaptador, puerto y stub
 
-- [ ] 3.1 (RED) `ReconcileResponse.comprobante`: `None` por omisión; traducción de `ResultGet` con cada campo ausente e ilegible, sin levantar nunca. `FchProceso` viaja sin interpretar. Fakes con `SimpleNamespace`
-- [ ] 3.2 (GREEN) Traducción en `_consultar_fecompconsultar`. `outcome` y los demás campos conservan su significado. El `CRITICAL` de `reconcile_submitted` **no se toca** en A1
-- [ ] 3.3 (RED y GREEN) Stub: devuelve lo que «autorizó»; con un registro inyectado sólo con números, lo arma desde el pedido; admite un comprobante ajeno. Sigue negándose en producción
-- [ ] 3.4 Todos los tests que ya existían pasan **sin editarse**, incluidos los del processor. Si alguno hay que tocarlo, lo que lo rompe no es de A1: moverlo a A2
+- [x] 3.1 (RED) `ReconcileResponse.comprobante`: `None` por omisión; traducción de `ResultGet` con cada campo ausente e ilegible, sin levantar nunca. `FchProceso` viaja sin interpretar. Fakes con `SimpleNamespace`
+- [x] 3.2 (GREEN) Traducción en `_consultar_fecompconsultar`. `outcome` y los demás campos conservan su significado. El `CRITICAL` de `reconcile_submitted` **no se toca** en A1
+- [x] 3.3 (RED y GREEN) Stub: devuelve lo que «autorizó»; con un registro inyectado sólo con números, lo arma desde el pedido; admite un comprobante ajeno. Sigue negándose en producción
+- [x] 3.4 Todos los tests que ya existían pasan **sin editarse**, incluidos los del processor. Si alguno hay que tocarlo, lo que lo rompe no es de A1: moverlo a A2
 
 ## 4. A1 — servicio y script de auditoría
 
-- [ ] 4.1 (RED y GREEN) Servicio y script de sólo lectura según D13, con el molde de `fecha_backfill.py` y de `list_authorized_without_fecha` (leída de `main` al momento: pasa a usar el ambiente del comprobante): veredictos, no auditables, sin consultar, fecha contra el lapso del historial, límite de cantidad y filtro por tipo y ambiente. Un test impone que el repositorio que recibe no tenga métodos de escritura
-- [ ] 4.2 (RED y GREEN) La salida para `evidence/` lleva sólo conteos, nombres de campo, qué campos vinieron y la **forma** de `FchProceso` (cantidad de posiciones), nunca valores
+- [x] 4.1 (RED y GREEN) Servicio y script de sólo lectura según D13, con el molde de `fecha_backfill.py` y de `list_authorized_without_fecha` (leída de `main` al momento: pasa a usar el ambiente del comprobante): veredictos, no auditables, sin consultar, fecha contra el lapso del historial, límite de cantidad y filtro por tipo y ambiente. Un test impone que el repositorio que recibe no tenga métodos de escritura
+- [x] 4.2 (RED y GREEN) La salida para `evidence/` lleva sólo conteos, nombres de campo, qué campos vinieron y la **forma** de `FchProceso` (cantidad de posiciones), nunca valores
 
 ## 5. A1 — cierre
 
-- [ ] 5.1 Suite completa del backend con la cobertura sobre el umbral. Revisión adversarial del diff con una sola pregunta: ¿cambia algo de lo que se envía o de lo que hace el relay?
+- [x] 5.1 Suite completa del backend con la cobertura sobre el umbral. Revisión adversarial del diff con una sola pregunta: ¿cambia algo de lo que se envía o de lo que hace el relay?
 - [ ] 5.2 PR sólo de backend. El diff no toca `cae_relay_processor.py`. CI en verde, merge, deploy de Render verificado
 - [ ] 5.3 Producción, sólo lectura: las siguientes facturas se autorizan con `attempts = 0`. Es la condición para seguir: A1 toca el armado del envío
 

@@ -40,12 +40,23 @@ from typing import TYPE_CHECKING
 
 from backend.core.timezone import today_in_argentina
 from backend.services.fiscal.comprobante import COMPROBANTE_AFIP_CODE, resolve_receptor_doc
+from backend.services.fiscal.declared_voucher import (
+    CBTE_CON_IVA,
+    alic_iva,
+    cbte_tipo_arca,
+    declared_voucher,
+    iva_discriminado,
+    receptor_condition_id,
+)
 from backend.services.fiscal.receptor_condition import RECEPTOR_CONDITIONS
 from backend.services.fiscal.fiscal_document_port import (
+    ARCA_FIELDS,
+    ArcaComprobante,
     ArcaObservacion,
     CAERequest,
     CAEResponse,
     FiscalDocumentPort,
+    IvaRateAmount,
     ReconcileResponse,
 )
 from backend.services.fiscal.platform_credential_provider import PlatformCredentialMissingError
@@ -195,57 +206,115 @@ def _parse_observaciones(det: object) -> list[ArcaObservacion] | None:
     return parsed or None
 
 
-def _cbte_tipo(comprobante_type: str) -> int:
-    """CbteTipo de ARCA. Un tipo desconocido falla: nunca se sustituye por otro."""
-    if comprobante_type not in _COMPROBANTE_AFIP_CODE:
-        raise ValueError(f"Tipo de comprobante sin código de ARCA: {comprobante_type!r}")
-    return _COMPROBANTE_AFIP_CODE[comprobante_type]
+# ── reconciliacion-verifica-comprobante: ResultGet → ArcaComprobante ──────────
+# Sólo traducción, sin decidir. Cada parser levanta ante lo que no entiende; el
+# traductor lo convierte en "ilegible". Nada de esto escribe en el log: son los
+# importes y el documento de un comprobante que puede ser de un tercero.
+
+def _arca_decimal(raw: object) -> Decimal:
+    value = Decimal(str(raw).strip())
+    if not value.is_finite():
+        raise ValueError("no finito")
+    return value
 
 
-def _money(value: object) -> Decimal:
-    return Decimal(str(value))
+def _arca_entero(raw: object) -> int:
+    value = _arca_decimal(raw)
+    if value != value.to_integral_value():
+        raise ValueError("no entero")
+    return int(value)
 
 
-def _iva_discriminado(invoice_data: CAERequest) -> tuple[Decimal, Decimal, list[dict]]:
-    """(neto, IVA, AlicIva) de un comprobante A o B, verificados antes de enviar.
+def _arca_texto(raw: object) -> str:
+    if not isinstance(raw, str):
+        raise TypeError("no es texto")
+    return raw.strip()
 
-    Desde el desglose persistido; sin él, desde neto + iva_amount +
-    iva_alicuota_id (comprobante de una sola alícuota). Sin desglose no hay
-    default: ni IVA en cero ni alícuota supuesta.
+
+def _arca_crudo(raw: object) -> str:
+    """Sin interpretar (D9): texto o número tal como vino."""
+    if not isinstance(raw, (str, int)):
+        raise TypeError("forma desconocida")
+    return str(raw).strip()
+
+
+def _arca_iva(node: object) -> tuple[IvaRateAmount, ...] | None:
+    """El desglose completo o nada: nunca a medias. Sin alícuotas = ausente."""
+    items = node.AlicIva
+    if items is None:
+        return None
+    return tuple(
+        IvaRateAmount(_arca_entero(item.Id), _arca_decimal(item.BaseImp), _arca_decimal(item.Importe))
+        for item in items
+    ) or None
+
+
+# Cómo se lee cada atributo de `ArcaComprobante`; el nombre de ARCA sale de
+# `ARCA_FIELDS`. `cbte_fch` no está: la interpreta `_parse_cbte_fch`.
+_ARCA_PARSERS = {
+    "cbte_tipo": _arca_entero,
+    "punto_de_venta": _arca_entero,
+    "cbte_desde": _arca_entero,
+    "concepto": _arca_entero,
+    "doc_tipo": _arca_entero,
+    "doc_nro": _arca_entero,
+    "imp_total": _arca_decimal,
+    "imp_tot_conc": _arca_decimal,
+    "imp_neto": _arca_decimal,
+    "imp_op_ex": _arca_decimal,
+    "imp_iva": _arca_decimal,
+    "imp_trib": _arca_decimal,
+    "mon_id": _arca_texto,
+    "mon_cotiz": _arca_decimal,
+    "condicion_iva_receptor_id": _arca_entero,
+    "emision_tipo": _arca_texto,
+    "fch_proceso": _arca_crudo,
+    "iva": _arca_iva,
+}
+
+
+def _parse_comprobante(det: object, *, cbte_fch: datetime.date | None) -> ArcaComprobante | None:
+    """El contenido de un `ResultGet` en tipos de dominio, sin levantar NUNCA.
+
+    `cbte_fch` es la fecha que ya interpretó `_parse_cbte_fch` (una sola regla
+    de fecha). Vive dentro del parseo de un autorizado: una excepción acá
+    costaría un CAE real.
     """
-    if invoice_data.neto is None or invoice_data.iva_amount is None:
-        raise ValueError(
-            "IVA_BREAKDOWN_REQUIRED: Factura A/B requiere el desglose de IVA "
-            "(neto + iva_amount). La venta debe proveerlo antes de emitir."
+    try:
+        valores: dict = {}
+        ilegibles: set[str] = set()
+
+        def leer(nombre: str) -> object:
+            """El valor crudo, o None si no vino."""
+            try:
+                raw = getattr(det, nombre, None)
+                if isinstance(raw, str) and not raw.strip():
+                    return None
+                return raw
+            except Exception:
+                ilegibles.add(nombre)
+                return None
+
+        for atributo, parser in _ARCA_PARSERS.items():
+            nombre = ARCA_FIELDS[atributo]
+            raw = leer(nombre)
+            if raw is None:
+                continue
+            try:
+                valores[atributo] = parser(raw)
+            except Exception:
+                ilegibles.add(nombre)
+
+        if leer("CbteFch") is not None and cbte_fch is None:
+            ilegibles.add("CbteFch")
+
+        return ArcaComprobante(cbte_fch=cbte_fch, unreadable=frozenset(ilegibles), **valores)
+    except Exception as exc:
+        logger.warning(
+            "WSFEAdapter: el comprobante de la consulta no se pudo traducir (%s); "
+            "queda sin informar.", type(exc).__name__,
         )
-    neto = _money(invoice_data.neto)
-    iva = _money(invoice_data.iva_amount)
-
-    if invoice_data.iva_breakdown is not None:
-        rates = [(r.id, r.base, r.amount) for r in invoice_data.iva_breakdown]
-    elif invoice_data.iva_alicuota_id is not None:
-        rates = [(invoice_data.iva_alicuota_id, neto, iva)]
-    else:
-        raise ValueError(
-            "IVA_BREAKDOWN_REQUIRED: Factura A/B sin desglose por alícuota ni "
-            "iva_alicuota_id."
-        )
-
-    ids = [rate_id for rate_id, _, _ in rates]
-    if len(set(ids)) != len(ids):
-        raise ValueError(f"IVA_BREAKDOWN_INVALID: alícuota repetida (ids {ids})")
-    if sum((base for _, base, _ in rates), Decimal(0)) != neto:
-        raise ValueError("IVA_BREAKDOWN_INVALID: las bases no suman ImpNeto")
-    if sum((amount for _, _, amount in rates), Decimal(0)) != iva:
-        raise ValueError("IVA_BREAKDOWN_INVALID: los importes no suman ImpIVA")
-    if neto + iva != _money(invoice_data.total):
-        raise ValueError("IVA_BREAKDOWN_INVALID: ImpNeto + ImpIVA no da ImpTotal")
-
-    # A float recién acá, en el borde SOAP.
-    return neto, iva, [
-        {"Id": rate_id, "BaseImp": float(base), "Importe": float(amount)}
-        for rate_id, base, amount in rates
-    ]
+        return None
 
 
 class WSFEUltimoAutorizadoIlegibleError(Exception):
@@ -495,9 +564,12 @@ _CONDICION_IVA_RECEPTOR_ID: dict[str, int] = {
     code: condition.afip_id for code, condition in RECEPTOR_CONDITIONS.items()
 }
 
-# Tipos de comprobante que discriminan IVA (tipo A y B).
-# Tipo C (monotributista emisor) no lleva array Iva.
-_CBTE_CON_IVA = {1, 2, 3, 6, 7, 8}   # factura/nota A y B
+# reconciliacion-verifica-comprobante (D6): lo que se declara a ARCA se define en
+# `declared_voucher.py`, compartido con la comparación. Estos alias conservan los
+# nombres que usan el adapter y la sonda de homologación.
+_CBTE_CON_IVA = CBTE_CON_IVA
+_cbte_tipo = cbte_tipo_arca
+_iva_discriminado = iva_discriminado
 
 
 class WSFEAdapter(FiscalDocumentPort):
@@ -1213,6 +1285,7 @@ class WSFEAdapter(FiscalDocumentPort):
             number=number,
             fecha_comprobante=fecha_comprobante,
             observaciones=_parse_observaciones(det),
+            comprobante=_parse_comprobante(det, cbte_fch=fecha_comprobante),
         )
 
     async def _call_wsfe(
@@ -1246,23 +1319,14 @@ class WSFEAdapter(FiscalDocumentPort):
         }
 
         # ── (1) CondicionIVAReceptorId — RG 5616/2024 ──────────────────────────
-        # La ausencia de este campo provoca Code 10246 en ARCA.
-        # Fallamos explicitamente ante una condicion sin mapeo (no omitimos el campo).
-        receptor_condition = invoice_data.receptor_iva_condition
-        if receptor_condition is None:
-            # Default seguro para flujos que aun no envian la condicion
-            receptor_condition = "consumidor_final"
-        if receptor_condition not in _CONDICION_IVA_RECEPTOR_ID:
-            raise ValueError(
-                f"CondicionIVAReceptorId: condicion IVA del receptor desconocida: "
-                f"'{receptor_condition}'. Valores validos: {list(_CONDICION_IVA_RECEPTOR_ID)}"
-            )
-        condicion_iva_receptor_id = _CONDICION_IVA_RECEPTOR_ID[receptor_condition]
+        # La ausencia de este campo provoca Code 10246 en ARCA. Fallamos
+        # explicitamente ante una condicion sin mapeo, ANTES de consultar nada.
+        receptor_condition_id(invoice_data)
 
         # ── Identificación del receptor (DocTipo/DocNro) — fiscal-receptor-iva-relay (D2) ──
         # 80=CUIT, 96=DNI, 99=sin identificar (DocNro=0). Reemplaza el DocTipo=99 hardcodeado.
         total = float(invoice_data.total)
-        doc_tipo, doc_nro = self._resolve_receptor_doc(invoice_data)
+        doc_tipo, _ = self._resolve_receptor_doc(invoice_data)
 
         # ── Umbral de identificación obligatoria del receptor — RG 5824/2026 (D3) ──
         # A partir del umbral, ARCA exige identificar al consumidor final. Por debajo,
@@ -1300,43 +1364,34 @@ class WSFEAdapter(FiscalDocumentPort):
                 cbte_tipo,
             )
 
-        # ── (2) Array Iva / totales consistentes (D3) ───────────────────────────
-        total_conceptos_no_gravados = 0
-        total_op_exentas = 0
-        total_tributos = 0
-
-        if cbte_tipo in _CBTE_CON_IVA:
-            # Tipo A/B: IVA discriminado, una entrada por alícuota (D6).
-            neto, iva, iva_array = _iva_discriminado(invoice_data)
-            imp_neto, imp_iva = float(neto), float(iva)
-        else:
-            # Tipo C (monotributista emisor): sin IVA discriminado.
-            imp_neto = total
-            imp_iva = 0.0
-            iva_array = None  # NO incluir el campo Iva
-
         # ── Armar FECAEDetRequest ────────────────────────────────────────────────
-        # DocTipo/DocNro derivados del receptor (D2) — ya resueltos arriba.
+        # Lo que se declara se define en un solo lugar, compartido con la
+        # comparación de la reconciliación (reconciliacion-verifica-comprobante,
+        # D1). Acá pasa el desglose de IVA, que puede levantar: después de la
+        # consulta del último autorizado y antes de la marca. Los `float` y los
+        # `int` de este borde son los que ARCA recibe.
+        declarado = declared_voucher(invoice_data)
         det_request: dict = {
-            "Concepto": 1,   # Productos
-            "DocTipo": doc_tipo,   # 80=CUIT, 96=DNI, 99=sin identificar (D2)
-            "DocNro": doc_nro,
+            "Concepto": declarado.concepto,
+            "DocTipo": declarado.doc_tipo,   # 80=CUIT, 96=DNI, 99=sin identificar (D2)
+            "DocNro": declarado.doc_nro,
             "CbteDesde": cbte_numero,
             "CbteHasta": cbte_numero,
             "CbteFch": fecha,
-            "ImpTotal": total,
-            "ImpTotConc": total_conceptos_no_gravados,
-            "ImpNeto": imp_neto,
-            "ImpOpEx": total_op_exentas,
-            "ImpIVA": imp_iva,
-            "ImpTrib": total_tributos,
-            "MonId": "PES",
-            "MonCotiz": 1,
-            "CondicionIVAReceptorId": condicion_iva_receptor_id,
+            "ImpTotal": float(declarado.imp_total),
+            "ImpTotConc": int(declarado.imp_tot_conc),
+            "ImpNeto": float(declarado.imp_neto),
+            "ImpOpEx": int(declarado.imp_op_ex),
+            "ImpIVA": float(declarado.imp_iva),
+            "ImpTrib": int(declarado.imp_trib),
+            "MonId": declarado.mon_id,
+            "MonCotiz": int(declarado.mon_cotiz),
+            "CondicionIVAReceptorId": declarado.condicion_iva_receptor_id,
         }
 
-        if iva_array is not None:
-            det_request["Iva"] = {"AlicIva": iva_array}
+        # Tipo C: NO incluir el campo Iva.
+        if declarado.iva is not None:
+            det_request["Iva"] = {"AlicIva": [alic_iva(rate) for rate in declarado.iva]}
 
         request_body = {
             "Auth": auth,

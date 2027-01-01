@@ -1,0 +1,58 @@
+FFFFF.FFF.                                                               [100%]
+================================== FAILURES ===================================
+______________________ test_devuelve_lo_que_autorizo[c] _______________________
+backend\tests\test_wsfe_stub_comprobante.py:51: in test_devuelve_lo_que_autorizo
+    assert _comparar(request_, rec).verdict == dv.COINCIDE
+E   AssertionError: assert 'sin_veredicto' == 'coincide'
+E     
+E     - coincide
+E     + sin_veredicto
+______________________ test_devuelve_lo_que_autorizo[a] _______________________
+backend\tests\test_wsfe_stub_comprobante.py:51: in test_devuelve_lo_que_autorizo
+    assert _comparar(request_, rec).verdict == dv.COINCIDE
+E   AssertionError: assert 'sin_veredicto' == 'coincide'
+E     
+E     - coincide
+E     + sin_veredicto
+_____________ test_lo_que_autorizo_no_cambia_si_cambia_el_pedido ______________
+backend\tests\test_wsfe_stub_comprobante.py:63: in test_lo_que_autorizo_no_cambia_si_cambia_el_pedido
+    assert (rec.comprobante.imp_total, rec.comprobante.cbte_fch) == (D("1500.00"), FECHA)
+            ^^^^^^^^^^^^^^^^^^^^^^^^^
+E   AttributeError: 'NoneType' object has no attribute 'imp_total'
+______ test_registro_inyectado_solo_con_numeros_lo_arma_desde_el_pedido _______
+backend\tests\test_wsfe_stub_comprobante.py:72: in test_registro_inyectado_solo_con_numeros_lo_arma_desde_el_pedido
+    assert _comparar(_request(), rec).verdict == dv.COINCIDE
+E   AssertionError: assert 'sin_veredicto' == 'coincide'
+E     
+E     - coincide
+E     + sin_veredicto
+_______________ test_el_numero_del_comprobante_es_el_registrado _______________
+backend\tests\test_wsfe_stub_comprobante.py:81: in test_el_numero_del_comprobante_es_el_registrado
+    assert rec.comprobante.cbte_desde == 7
+           ^^^^^^^^^^^^^^^^^^^^^^^^^^
+E   AttributeError: 'NoneType' object has no attribute 'cbte_desde'
+________________ test_admite_un_comprobante_ajeno[nunca_llego] ________________
+backend\tests\test_wsfe_stub_comprobante.py:102: in test_admite_un_comprobante_ajeno
+    stub = WSFEStubAdapter(comprobante_ajeno=ajeno)
+           ^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^
+E   TypeError: WSFEStubAdapter.__init__() got an unexpected keyword argument 'comprobante_ajeno'
+__________________ test_admite_un_comprobante_ajeno[enviado] __________________
+backend\tests\test_wsfe_stub_comprobante.py:102: in test_admite_un_comprobante_ajeno
+    stub = WSFEStubAdapter(comprobante_ajeno=ajeno)
+           ^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^
+E   TypeError: WSFEStubAdapter.__init__() got an unexpected keyword argument 'comprobante_ajeno'
+_____________________ test_sigue_negandose_en_produccion ______________________
+backend\tests\test_wsfe_stub_comprobante.py:115: in test_sigue_negandose_en_produccion
+    stub = WSFEStubAdapter(submitted_registry={DOC: 42}, comprobante_ajeno=ajeno)
+           ^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^
+E   TypeError: WSFEStubAdapter.__init__() got an unexpected keyword argument 'comprobante_ajeno'
+=========================== short test summary info ===========================
+FAILED backend\tests\test_wsfe_stub_comprobante.py::test_devuelve_lo_que_autorizo[c]
+FAILED backend\tests\test_wsfe_stub_comprobante.py::test_devuelve_lo_que_autorizo[a]
+FAILED backend\tests\test_wsfe_stub_comprobante.py::test_lo_que_autorizo_no_cambia_si_cambia_el_pedido
+FAILED backend\tests\test_wsfe_stub_comprobante.py::test_registro_inyectado_solo_con_numeros_lo_arma_desde_el_pedido
+FAILED backend\tests\test_wsfe_stub_comprobante.py::test_el_numero_del_comprobante_es_el_registrado
+FAILED backend\tests\test_wsfe_stub_comprobante.py::test_admite_un_comprobante_ajeno[nunca_llego]
+FAILED backend\tests\test_wsfe_stub_comprobante.py::test_admite_un_comprobante_ajeno[enviado]
+FAILED backend\tests\test_wsfe_stub_comprobante.py::test_sigue_negandose_en_produccion
+8 failed, 2 passed in 0.56s
