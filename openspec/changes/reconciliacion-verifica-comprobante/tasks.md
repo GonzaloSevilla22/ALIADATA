@@ -42,8 +42,8 @@
 ## 5. A1 — cierre
 
 - [x] 5.1 Suite completa del backend con la cobertura sobre el umbral. Revisión adversarial del diff con una sola pregunta: ¿cambia algo de lo que se envía o de lo que hace el relay?
-- [ ] 5.2 PR sólo de backend. El diff no toca `cae_relay_processor.py`. CI en verde, merge, deploy de Render verificado
-- [ ] 5.3 Producción, sólo lectura: las siguientes facturas se autorizan con `attempts = 0`. Es la condición para seguir: A1 toca el armado del envío
+- [x] 5.2 **Hecho el 2027-01-01** (PR #749, `0ad74af3`; deploy de Render `live` y `/health` en ok). PR sólo de backend. El diff no toca `cae_relay_processor.py`. CI en verde, merge, deploy de Render verificado
+- [ ] 5.3 **Medido el 2027-01-01 tras el deploy: todavía no se emitió ninguna factura (feriado); 0 congelados y la base sigue en 2 autorizados con reintentos. Se cierra con la primera factura real.** Producción, sólo lectura: las siguientes facturas se autorizan con `attempts = 0`. Es la condición para seguir: A1 toca el armado del envío
 
 ## 6. Cómo responde ARCA por una Factura C (condición para mergear A2)
 
