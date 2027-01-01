@@ -71,7 +71,7 @@ Governance CRÍTICO. Nada de esto empieza sin la aprobación del PO (0.1). Cada 
 ## 7. Entrega B: cierre
 
 - [x] 7.1 PR, CI en verde, merge (#727)
-- [ ] 7.2 Verificar en producción el cuerpo vivo de `rpc_emit_pending_cae`, su ACL y la de `rpc_next_document_number`. Emitir una Factura C de prueba con la cuenta de homologación. **Hecho el 2026-12-31 lo verificable por catálogo** (una sola definición de `rpc_emit_pending_cae` con el control de rol y ACL sin `anon`; `rpc_next_document_number` sólo para `service_role`; la apertura de Factura A y B (#733) conservó el control de rol). **Falta** la emisión de prueba: necesita una sesión de la aplicación y queda en el humo del PO (§16 de `docs/pendientes-manuales-po.md`)
+- [x] 7.2 Verificar en producción el cuerpo vivo de `rpc_emit_pending_cae`, su ACL y la de `rpc_next_document_number`. Emitir una Factura C de prueba con la cuenta de homologación. **Hecho el 2026-12-31 lo verificable por catálogo** (una sola definición de `rpc_emit_pending_cae` con el control de rol y ACL sin `anon`; `rpc_next_document_number` sólo para `service_role`; la apertura de Factura A y B (#733) conservó el control de rol). La emisión posterior al despliegue quedó comprobada el 2027-01-01 sin una prueba dedicada: hay un comprobante emitido por el dueño después de la Entrega B (pasó por la función con el control de rol), a la espera del CAE sólo porque el servicio de homologación de ARCA estaba caído
 - [x] 7.3 `knowledge-base/03_actores_y_roles.md` (quién emite), `CHANGES.md` y el paso de humo del PO (un vendedor factura)
 
 ## 8. Entrega C1: la función

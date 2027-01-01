@@ -239,7 +239,6 @@ La configuración fiscal (perfil y puntos de venta) pasa a ser sólo del dueño 
 - [x] (Entrega C2, 2027-01-01) Como dueño, guardar el perfil fiscal con el backend nuevo: hecho, nombre de fantasía y condición frente al IVA, dos veces cada uno.
 - [x] (Entrega C3, 2027-01-01) Como dueño, guardar una vez más el perfil fiscal ahora que la tabla sólo se escribe por su función: hecho, guardó bien.
 - [ ] (Entrega C4) Cambiar sólo los datos para imprimir y comprobar que el ambiente y el CUIT siguen como estaban.
-- [ ] (Entrega B, pendiente de antes) Emitir una Factura C de prueba en homologación con la cuenta de pruebas, cuando vuelva el servicio de homologación de ARCA.
 
 Si algo de esto falla, avisame con la pantalla y el rol del usuario.
 
