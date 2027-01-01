@@ -1,44 +1,41 @@
 # Estado de la Entrega A (2026-12-31)
 
-**Parcial.** Hecho lo que no depende de la base. Falta la base, la integración y el cierre.
+**Código completo en la rama** (base, backend y frontend). Falta PR, merge y verificación en producción.
 
-## Decisión de orden
+## Base
 
-La Entrega B de `fiscal-config-rol-guard` va primero. La parte de base de esta entrega espera a que
-esté en `main`, usa la migración `20261104000001` o posterior (acordado el 2026-12-31: `20261101000001` es la Entrega B de `fiscal-config-rol-guard`; `20261102000001` y `20261103000001` son de la apertura de Factura A y B) y parte del cuerpo vivo que deje la apertura.
+- Migración `20261104000001_receptor_cuit_freno`; rollback en `supabase/migrations_bak/`.
+- md5 de `prosrc` sin CR: `_fiscal_sale_invoice_plan` `491319cdca250c0c88ef9caa0eaad9ff` → `ae0fb64bdac6cf790939ceba1dbdfd48`;
+  `rpc_emit_pending_cae` `16bb191c76ec1f4b740880a486752acb` → `5af0dd1d48ac048b42814dd66c293a2a`.
+- `20261105000001` ya está en producción: `deploy.yml` aplica ésta con `--include-all`. En local se aplicó así, fuera de orden.
+- Evidencia: `red-gate-sql.txt`, `green-gate-sql.txt`, `migration-reapply-rollback.txt`.
 
-**Esta rama no se mergea sin la migración:** `POST /fiscal/receptor-checks/confirm` llama a una
-función que todavía no existe.
+## No verificado
 
-## Otro change que toca lo mismo
+- La cadena completa de idempotencia de `KPI_Validation.yml` (incluye `supabase db reset`, no permitido en el stack
+  compartido). El bloque nuevo se ensayó suelto: reaplicar dos veces, rollback y reaplicar.
+- Producción (tarea 6.2) y homologación (6.3).
 
-`receptor-condiciones-iva-restantes` (propose #728) reescribe `_fiscal_sale_invoice_plan`,
-`rpc_emit_pending_cae` y `RiInvoiceDialog`. La base de esta entrega parte del cuerpo que esté vivo
-ese día, con control de md5.
-
-## Falta
-
-- 1.2 a 1.4 y la línea base SQL de 1.3.
-- 2.1 a 2.6 y 3.1 a 3.4 (gate, migración, `KPI_Validation`).
-- 4.1: el test contra la base. 4.5: integración contra Postgres real.
-- 6.1 a 6.4 (KB 05 y `CHANGES.md` incluidos).
-
-## Contrato que la base tiene que respetar
+## Contrato entre base y backend
 
 | Pieza | Contrato |
 |---|---|
-| `rpc_confirm_receptor_cuit(p_client_id uuid)` | El backend ignora lo que devuelva y responde 204. `P0403` rol, `P0404` cliente, `P0409` sin freno. Mensajes con literal al principio (`insufficient_role:`, `client_not_found:`, `receptor_block_not_active:`): es el `code` del 7807 |
-| Rechazo de la emisión | `P0422` con el mensaje empezando en `client_cuit_observed` o `client_cuit_not_in_padron` |
-| Vista previa | Bloqueos con esos mismos dos códigos |
+| `rpc_confirm_receptor_cuit(p_client_id uuid)` | Devuelve `void`; el backend responde 204. `P0403` rol, `P0401` sin rol de escritura, `P0404` cliente (ajeno o dado de baja), `P0409` sin freno |
+| Rechazo de la emisión | `P0422` con el mensaje empezando en `client_cuit_observed` |
+| Vista previa | Bloqueo con ese código |
 | Capacidad | `ARRAY['owner','admin']`, espejo de `CAN_CONFIRM_RECEPTOR` |
 | Cliente sin CUIT | `tax_id` puede quedar en `NULL` desde la edición |
 
-## Para la base
+## Corrección sobre la nota anterior
 
-- `rpc_emit_pending_cae` la llaman `rpc_emit_sale_invoice` y `_c29_confirm_order_core`. Un confirm o
-  un quick-sale por API con `comprobante_type` a un CUIT frenado rechaza la venta entera. La app no
-  manda `comprobante_type`.
-- El stack local tiene aplicada la migración de la otra entrega sin registrar en `schema_migrations`.
+El POS con comprobante **no** rechaza la venta a un CUIT frenado: `_c29_confirm_order_core` llama a
+`rpc_emit_pending_cae` sin documento del receptor, así que a ARCA no viaja ningún CUIT. El gate lo fija: si
+alguna vez lo manda, falla.
+
+## Otro change que toca lo mismo
+
+`receptor-condiciones-iva-restantes` (propose #728) reescribe las dos funciones: tiene que partir de los md5 nuevos
+y rebasar el bloque `RCF_*` de `KPI_Validation.yml`.
 
 ## Hallazgo fuera de alcance, sin corregir
 
