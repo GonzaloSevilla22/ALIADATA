@@ -1,6 +1,6 @@
 -- =============================================================================
 -- GATE: test_fiscal_profile_upsert_rpc.sql
--- CHANGE: fiscal-config-rol-guard, Entrega C1 (20261106000001) — CRÍTICO
+-- CHANGE: fiscal-config-rol-guard, Entrega C1 (20261107000001) — CRÍTICO
 --
 -- `rpc_upsert_fiscal_profile(p_patch jsonb)` es la única función por la que se
 -- va a escribir el perfil fiscal (design D11). El gate la EJECUTA con cada rol
@@ -538,16 +538,31 @@ END $$;
 ROLLBACK TO SAVEPOINT b7;
 
 -- ═══════════════════════════════════════════════════════════════════════════
--- Los mismos casos que backend/tests/test_cuit_validacion_tres_capas.py.
+-- Los mismos casos que frontend/__tests__/fixtures/cuit-cases.json (campo `base`);
+-- backend/tests/test_cuit_validacion_tres_capas.py comprueba que la lista coincida.
 SAVEPOINT b8;
 DO $$
 DECLARE r record;
 BEGIN
   FOR r IN SELECT * FROM (VALUES
-    ('20123456786', true), ('20-12345678-6', true), (' 20123456786 ', true), ('30712345671', true),
-    ('20111111112', true), ('20000000001', true), ('30-00000000-7', true),
-    ('20123456780', false), ('2012345678', false), ('201234567860', false), ('20-1234567-86', false),
-    ('20 12345678 6', false), ('2012345678a', false), ('', false), ('   ', false), ('20--123456786', false)
+    ('20-12345678-6', true),
+    ('30-71234567-1', true),
+    ('30-00000000-7', true),
+    (' 20-12345678-6 ', true),
+    ('20123456786', true),
+    ('30712345671', true),
+    ('20111111112', true),
+    ('20000000001', true),
+    ('20-12345678-0', false),
+    ('20123456780', false),
+    ('2012345678', false),
+    ('201234567860', false),
+    ('20-1234567-86', false),
+    ('20 12345678 6', false),
+    ('2012345678a', false),
+    ('20--123456786', false),
+    ('', false),
+    ('   ', false)
   ) AS t(value, want) LOOP
     PERFORM pg_temp.eq('(8) CUIT [' || r.value || ']', public._fiscal_is_valid_cuit(r.value)::text, r.want::text);
   END LOOP;

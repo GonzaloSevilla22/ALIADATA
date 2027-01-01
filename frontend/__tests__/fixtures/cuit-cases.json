@@ -1,0 +1,23 @@
+{
+  "_comment": "Casos compartidos por las tres validaciones de CUIT: isValidCuit (frontend), is_valid_cuit (backend) y _fiscal_is_valid_cuit (base). `base` es lo que responden el backend y la base; `interfaz`, lo que responde el frontend, que además exige los dos guiones. Los leen frontend/__tests__/cuit-tres-capas.test.ts y backend/tests/test_cuit_validacion_tres_capas.py; el bloque (8) de supabase/tests/test_fiscal_profile_upsert_rpc.sql tiene que listar los mismos.",
+  "cases": [
+    { "value": "20-12345678-6", "base": true, "interfaz": true },
+    { "value": "30-71234567-1", "base": true, "interfaz": true },
+    { "value": "30-00000000-7", "base": true, "interfaz": true },
+    { "value": " 20-12345678-6 ", "base": true, "interfaz": true },
+    { "value": "20123456786", "base": true, "interfaz": false },
+    { "value": "30712345671", "base": true, "interfaz": false },
+    { "value": "20111111112", "base": true, "interfaz": false },
+    { "value": "20000000001", "base": true, "interfaz": false },
+    { "value": "20-12345678-0", "base": false, "interfaz": false },
+    { "value": "20123456780", "base": false, "interfaz": false },
+    { "value": "2012345678", "base": false, "interfaz": false },
+    { "value": "201234567860", "base": false, "interfaz": false },
+    { "value": "20-1234567-86", "base": false, "interfaz": false },
+    { "value": "20 12345678 6", "base": false, "interfaz": false },
+    { "value": "2012345678a", "base": false, "interfaz": false },
+    { "value": "20--123456786", "base": false, "interfaz": false },
+    { "value": "", "base": false, "interfaz": false },
+    { "value": "   ", "base": false, "interfaz": false }
+  ]
+}

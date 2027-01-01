@@ -76,10 +76,10 @@ Governance CRÍTICO. Nada de esto empieza sin la aprobación del PO (0.1). Cada 
 
 ## 8. Entrega C1: la función
 
-- [ ] 8.1 Precondición: OQ-4 aceptada y Entrega A verificada en producción
-- [ ] 8.2 (RED) Gate que **ejecuta** `rpc_upsert_fiscal_profile` con cada rol: dueño y administrador guardan; los demás reciben `P0403` o `P0401`. Casos: alta sin CUIT, guardado parcial que conserva el ambiente, `null` en campo obligatorio, clave fuera de la lista, CUIT inválido, fecha de confirmación de la modalidad puesta por el servidor, cuenta activa distinta de la del perfil que se quiere tocar
-- [ ] 8.3 Migración: la función (design D11), con su helper de validación de CUIT, `REVOKE` a `PUBLIC` y `anon`, `GRANT` a `authenticated` y `COMMENT`. Todavía no la llama nadie
-- [ ] 8.4 Test que compara con los mismos casos la validación de CUIT de la interfaz, del backend y de la base
+- [x] 8.1 Precondición: OQ-4 aceptada y Entrega A verificada en producción
+- [x] 8.2 (RED) Gate que **ejecuta** `rpc_upsert_fiscal_profile` con cada rol: dueño y administrador guardan; los demás reciben `P0403` o `P0401`. Casos: alta sin CUIT, guardado parcial que conserva el ambiente, `null` en campo obligatorio, clave fuera de la lista, CUIT inválido, fecha de confirmación de la modalidad puesta por el servidor, cuenta activa distinta de la del perfil que se quiere tocar
+- [x] 8.3 (`20261107000001_fiscal_profile_upsert_rpc.sql`; el `20261106` lo tomó otro change) Migración: la función (design D11), con su helper de validación de CUIT, `REVOKE` a `PUBLIC` y `anon`, `GRANT` a `authenticated` y `COMMENT`. Todavía no la llama nadie
+- [x] 8.4 Test que compara con los mismos casos la validación de CUIT de la interfaz, del backend y de la base
 - [ ] 8.5 Gate cableado en `KPI_Validation.yml`. PR, CI en verde, merge. Verificar en producción la función y su ACL
 
 ## 9. Entrega C2: backend
