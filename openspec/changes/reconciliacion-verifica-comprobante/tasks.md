@@ -41,7 +41,7 @@
 
 ## 5. A1 — cierre
 
-- [ ] 5.1 Suite completa del backend con la cobertura sobre el umbral. Revisión adversarial del diff con una sola pregunta: ¿cambia algo de lo que se envía o de lo que hace el relay?
+- [x] 5.1 Suite completa del backend con la cobertura sobre el umbral. Revisión adversarial del diff con una sola pregunta: ¿cambia algo de lo que se envía o de lo que hace el relay?
 - [ ] 5.2 PR sólo de backend. El diff no toca `cae_relay_processor.py`. CI en verde, merge, deploy de Render verificado
 - [ ] 5.3 Producción, sólo lectura: las siguientes facturas se autorizan con `attempts = 0`. Es la condición para seguir: A1 toca el armado del envío
 
