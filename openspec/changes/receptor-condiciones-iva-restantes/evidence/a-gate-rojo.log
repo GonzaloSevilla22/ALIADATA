@@ -1,0 +1,9 @@
+NOTICE:  PASS (setup): un emisor Responsable Inscripto y uno monotributista.
+ERROR:  GATE CONDICIONES-IVA (0) existe _fiscal_receptor_letter: esperaba [true], obtuve [false]
+ERROR:  new row for relation "clients" violates check constraint "clients_iva_condition_check"
+ERROR:  function public._fiscal_receptor_letter(text) does not exist
+ERROR:  new row for relation "clients" violates check constraint "clients_iva_condition_check"
+ERROR:  new row for relation "clients" violates check constraint "clients_iva_condition_check"
+ERROR:  GATE CONDICIONES-IVA (2c) bloqueo de condición desconocida: esperaba [client_condition_unsupported], obtuve []
+ERROR:  new row for relation "clients" violates check constraint "clients_iva_condition_check"
+NOTICE:  PASS (4): la Factura C de las cuatro condiciones de hoy, sin condición y sin cliente es la de siempre.
