@@ -5,43 +5,43 @@
 
 ## 0. Aprobación y preparación
 
-- [ ] 0.1 [PO] Aprobar el proposal y responder OQ-1 a OQ-6
+- [x] 0.1 [PO] Aprobar el proposal y responder OQ-1 a OQ-6 — 2026-12-31: «sí lo apruebo, dale con las recomendadas»
 - [ ] 0.2 [PO] Hacerle al contador las cuatro preguntas del proposal. La primera (leyenda) condiciona la Entrega B
-- [ ] 0.3 Volcar las respuestas en `proposal.md` y ajustar design y specs si alguna difiere de la recomendada
+- [x] 0.3 Volcar las respuestas en `proposal.md` y ajustar design y specs si alguna difiere de la recomendada
 
 ## 1. Entrega A — línea base
 
-- [ ] 1.1 Precondiciones: en producción la apertura de `factura-a-b-responsable-inscripto`, la Entrega B de `fiscal-config-rol-guard` y la Entrega A de `receptor-cuit-padron-arca`. Si alguna se posterga, acordar el orden con el PO y avisar a esa sesión
-- [ ] 1.2 Tomar los `pg_get_functiondef` **vivos** de `_fiscal_sale_invoice_plan`, `rpc_emit_pending_cae` y `rpc_emit_sale_invoice`, con md5 sin CR, y guardarlos en `evidence/` como partida y rollback
-- [ ] 1.3 Medir en producción, sólo conteos: clientes y proveedores por condición, comprobantes por `receptor_iva_condition` (buscar valores fuera del catálogo) y CHECK vivos de las dos tablas
-- [ ] 1.4 Repetir la búsqueda de copias del catálogo del design: los otros changes pudieron agregar alguna (bloqueos, padrón, reconciliación)
-- [ ] 1.5 Safety net: gates fiscales y tests de clientes, proveedores, órdenes de venta, adaptador y PDF. Si algo falla antes de tocar, detenerse e informarlo
-- [ ] 1.6 Asignar el número de migración libre
+- [x] 1.1 Precondiciones: en producción la apertura de `factura-a-b-responsable-inscripto`, la Entrega B de `fiscal-config-rol-guard` y la Entrega A de `receptor-cuit-padron-arca`. Si alguna se posterga, acordar el orden con el PO y avisar a esa sesión
+- [x] 1.2 Tomar los `pg_get_functiondef` **vivos** de `_fiscal_sale_invoice_plan`, `rpc_emit_pending_cae` y `rpc_emit_sale_invoice`, con md5 sin CR, y guardarlos en `evidence/` como partida y rollback
+- [x] 1.3 Medir en producción, sólo conteos: clientes y proveedores por condición, comprobantes por `receptor_iva_condition` (buscar valores fuera del catálogo) y CHECK vivos de las dos tablas — 2026-12-31: sin ningún valor fuera del catálogo; `suppliers_iva_condition_check` está `NOT VALID` (ver `evidence/ESTADO-A.md`)
+- [x] 1.4 Repetir la búsqueda de copias del catálogo del design: los otros changes pudieron agregar alguna (bloqueos, padrón, reconciliación)
+- [x] 1.5 Safety net: gates fiscales y tests de clientes, proveedores, órdenes de venta, adaptador y PDF. Si algo falla antes de tocar, detenerse e informarlo
+- [x] 1.6 Asignar el número de migración libre — `20261106000001`
 
 ## 2. Entrega A — base
 
-- [ ] 2.1 RED: gate `test_receptor_condiciones_iva.sql`, que **ejecuta** las funciones. Emisor RI por las siete condiciones y NULL: letra, bloqueos y fila en `pending_cae`
-- [ ] 2.2 RED, bordes: llamada directa a `rpc_emit_pending_cae` con la letra equivocada; CUIT faltante; condición desconocida en el plan y en la emisión; la secuencia no avanza en ningún rechazo
-- [ ] 2.3 RED, Factura C: condición nueva con 11, 8 y 0 dígitos, con y sin guiones. No regresión: las cuatro actuales y NULL, idénticas campo por campo al cuerpo anterior
-- [ ] 2.4 RED, permisos y dominio: `_fiscal_receptor_letter` sin `EXECUTE` para `anon` y `authenticated`; los dos CHECK con el mismo conjunto. Correr y guardar la salida
-- [ ] 2.5 GREEN: migración con preflight por md5: `_fiscal_receptor_letter`, los dos CHECK y las tres funciones desde el cuerpo vivo. Conservar `COMMENT`, repetir `REVOKE` y `GRANT`, sin cambiar firmas
-- [ ] 2.6 Sumar el gate a `KPI_Validation.yml`, reconverger el paso de idempotencia (`20261009000001` recrea el CHECK de `suppliers`) y actualizar `test_function_acl_gate.sql`
-- [ ] 2.7 Rollback escrito y ensayado, con el conteo previo de filas con valores nuevos
+- [x] 2.1 RED: gate `test_receptor_condiciones_iva.sql`, que **ejecuta** las funciones. Emisor RI por las siete condiciones y NULL: letra, bloqueos y fila en `pending_cae`
+- [x] 2.2 RED, bordes: llamada directa a `rpc_emit_pending_cae` con la letra equivocada; CUIT faltante; condición desconocida en el plan y en la emisión; la secuencia no avanza en ningún rechazo
+- [x] 2.3 RED, Factura C: condición nueva con 11, 8 y 0 dígitos, con y sin guiones. No regresión: las cuatro actuales y NULL, idénticas campo por campo al cuerpo anterior
+- [x] 2.4 RED, permisos y dominio: `_fiscal_receptor_letter` sin `EXECUTE` para `anon` y `authenticated`; los dos CHECK con el mismo conjunto. Correr y guardar la salida
+- [x] 2.5 GREEN: migración con preflight por md5: `_fiscal_receptor_letter`, los dos CHECK y las tres funciones desde el cuerpo vivo. Conservar `COMMENT`, repetir `REVOKE` y `GRANT`, sin cambiar firmas
+- [x] 2.6 Sumar el gate a `KPI_Validation.yml`, reconverger el paso de idempotencia (`20261009000001` recrea el CHECK de `suppliers`) y actualizar `test_function_acl_gate.sql`
+- [x] 2.7 Rollback escrito y ensayado, con el conteo previo de filas con valores nuevos
 
 ## 3. Entrega A — backend
 
-- [ ] 3.1 RED y GREEN: catálogo `services/fiscal/receptor_condition.py`; el adaptador y el resolvedor derivan de él. Un caso por condición y uno desconocido
-- [ ] 3.2 RED y GREEN: `IvaCondition` de `schemas/clients.py` con siete valores; alta y edición de cliente y de proveedor; 422 con un valor inventado
-- [ ] 3.3 RED y GREEN: PDF. Etiqueta por condición, leyenda en 13 y 16, sin leyenda en el resto, 409 con una condición desconocida. Los PDF de referencia no cambian
-- [ ] 3.4 Test de paridad entre los CHECK, el `Literal`, el catálogo y `_fiscal_receptor_letter`
-- [ ] 3.5 Integración contra Postgres real: cliente por HTTP → vista previa → emisión → relay con SOAP falso, comprobando `CondicionIVAReceptorId`, `DocTipo` y `CbteTipo`. `RECEPTOR_CONDITIONS` sale del catálogo
-- [ ] 3.6 Actualizar los comentarios de `fiscal_document_port.py`
+- [x] 3.1 RED y GREEN: catálogo `services/fiscal/receptor_condition.py`; el adaptador y el resolvedor derivan de él. Un caso por condición y uno desconocido
+- [x] 3.2 RED y GREEN: `IvaCondition` de `schemas/clients.py` con siete valores; alta y edición de cliente y de proveedor; 422 con un valor inventado
+- [x] 3.3 RED y GREEN: PDF. Etiqueta por condición, leyenda en 13 y 16, sin leyenda en el resto, 409 con una condición desconocida. Los PDF de referencia no cambian
+- [x] 3.4 Test de paridad entre los CHECK, el `Literal`, el catálogo y `_fiscal_receptor_letter`
+- [x] 3.5 Integración contra Postgres real: cliente por HTTP → vista previa → emisión → relay con SOAP falso, comprobando `CondicionIVAReceptorId`, `DocTipo` y `CbteTipo`. `RECEPTOR_CONDITIONS` sale del catálogo
+- [x] 3.6 Actualizar los comentarios de `fiscal_document_port.py`
 
 ## 4. Entrega A — cierre y homologación
 
 - [ ] 4.1 Suites completas, gates y PR. Revisar el diff de las tres funciones contra el cuerpo de partida
 - [ ] 4.2 Después del merge: md5 vivos, permisos, una sola definición por función y CHECK, con `SELECT` de sólo lectura. Backend desplegado y `/health` en 200
-- [ ] 4.3 Mover la sonda a `scripts/fiscal/`, corregir su raíz de repo, sumar las tres descripciones y el md5 nuevo. Autoprueba en rojo y en verde. Actualizar las referencias a su ruta
+- [x] 4.3 Mover la sonda a `scripts/fiscal/`, corregir su raíz de repo, sumar las tres descripciones y el md5 nuevo. Autoprueba en rojo y en verde. Actualizar las referencias a su ruta
 - [ ] 4.4 Correr la sonda contra homologación: 0 diferencias. Guardar la salida
 - [ ] 4.5 [PO] Cargar los clientes de prueba (tipea los CUIT). Como ninguna pantalla ofrece todavía las opciones, la condición se fija con `PUT /clients/{id}` desde la sesión del PO, sólo en esos clientes de prueba
 - [ ] 4.6 [PO] Emitir en homologación: A a Monotributista Social, A a Promovido, B a no alcanzado y una C a una condición nueva (con el perfil de pruebas como monotributista, y volverlo después)

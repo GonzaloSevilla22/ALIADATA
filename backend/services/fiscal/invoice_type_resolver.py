@@ -4,13 +4,14 @@ C-27 v21-fiscal-profile — Resolución del tipo de comprobante AFIP (Domain Ser
 Domain Service puro: sin I/O, sin dependencias externas. Testeable directamente.
 
 Reglas AFIP (Argentina):
-  - Emisor RI + Receptor RI o monotributista  → Factura A (ARCA rechaza la B a
-                                               un monotributista: 10243)
-  - Emisor RI + consumidor_final / exento / None → Factura B
+  - Emisor RI + receptor: la letra del catálogo (`receptor_condition.py`):
+    A para RI y las tres variantes de monotributo (ARCA rechaza la B a un
+    monotributista: 10243); B para exento, no alcanzado, consumidor final y None.
+    Una condición desconocida falla: nunca recibe una letra por defecto.
   - Emisor no RI (monotributista, exento, …)  → Factura C
 
-La base aplica la misma regla (`_fiscal_sale_invoice_plan` y
-`rpc_emit_sale_invoice`); `test_factura_ab_integration.py` compara las dos.
+La base aplica la misma regla en `_fiscal_receptor_letter`;
+`test_factura_ab_integration.py` compara las dos.
 
 Spec ref: openspec/changes/v21-fiscal-profile/specs/afip-fiscal-document/spec.md
 Design ref: D8
@@ -18,6 +19,8 @@ Design ref: D8
 from __future__ import annotations
 
 from enum import Enum
+
+from backend.services.fiscal.receptor_condition import receptor_condition
 
 
 class DocumentType(str, Enum):
@@ -43,9 +46,12 @@ def resolve_invoice_type(
 
     Returns:
         DocumentType con el tipo de comprobante correspondiente.
+
+    Raises:
+        UnknownReceptorCondition: emisor RI y condición fuera del catálogo.
     """
     if emisor_iva_condition != "responsable_inscripto":
         return DocumentType.FACTURA_C
-    if receptor_iva_condition in ("responsable_inscripto", "monotributista"):
+    if receptor_condition(receptor_iva_condition).letter == "A":
         return DocumentType.FACTURA_A
     return DocumentType.FACTURA_B
