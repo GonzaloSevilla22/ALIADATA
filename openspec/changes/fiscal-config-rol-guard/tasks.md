@@ -101,8 +101,8 @@ Governance CRÍTICO. Nada de esto empieza sin la aprobación del PO (0.1). Cada 
 ## 11. Entrega C4: guardado parcial en la pantalla
 
 - [ ] 11.1 Precondición: C2 en producción
-- [ ] 11.2 (RED) Tests: cada sección de `FiscalSettings` envía sólo los campos que edita; guardar los datos para imprimir con una copia vieja del perfil no envía ambiente, CUIT ni condición
-- [ ] 11.3 `FiscalProfileForm`, `IssuerPrintDataSection`, `DelegationSection` e `IvaFacturaASection` dejan de reenviar lo que no editan. Tipos de `use-fiscal-profile.ts`
+- [x] 11.2 (RED) Tests: cada sección de `FiscalSettings` envía sólo los campos que edita; guardar los datos para imprimir con una copia vieja del perfil no envía ambiente, CUIT ni condición
+- [x] 11.3 `FiscalProfileForm`, `IssuerPrintDataSection`, `DelegationSection` e `IvaFacturaASection` dejan de reenviar lo que no editan. Tipos de `use-fiscal-profile.ts`
 - [ ] 11.4 Verificación visual y suites. PR, CI en verde, merge
 
 ## 12. Cierre del change
