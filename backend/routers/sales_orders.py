@@ -119,9 +119,10 @@ async def invoice_preview(
     repo: SalesOrderRepository = Depends(get_so_repo),
     # Sin usar el valor: el guard de pestaña desfasada (409 account_switched).
     account_id: uuid.UUID = Depends(get_account_id),
+    conn: asyncpg.Connection = Depends(get_db_conn),
 ):
     """Factura A o B que saldría de esta venta. No escribe ni contacta a ARCA."""
-    return await so_service.get_invoice_preview(repo, auth, str(sales_order_id))
+    return await so_service.get_invoice_preview(repo, auth, str(sales_order_id), conn=conn)
 
 
 @router.post("/sales-orders/{sales_order_id}/emit-invoice", response_model=EmitInvoiceOut)
@@ -132,6 +133,7 @@ async def emit_invoice(
     repo: SalesOrderRepository = Depends(get_so_repo),
     profile_repo: FiscalProfileRepository = Depends(get_issuer_repo),
     account_id: uuid.UUID = Depends(get_account_id),
+    conn: asyncpg.Connection = Depends(get_db_conn),
 ):
     """
     Emite un comprobante AFIP para una SalesOrder confirmada sin comprobante.
@@ -151,5 +153,6 @@ async def emit_invoice(
         point_of_sale_id=str(payload.point_of_sale_id) if payload.point_of_sale_id else None,
         profile_repo=profile_repo,
         account_id=str(account_id),
+        conn=conn,
         expected=payload.expected,
     )

@@ -68,7 +68,7 @@
 - [ ] 8.6 Migrar los fakes de la primera tabla de D16: ganan el comprobante y una fecha coherente con su marca, sin aflojar lo que afirman
 - [ ] 8.7 Cambiar las **dos expectativas** de la segunda tabla de D16, en un commit propio y nombradas en el PR: `test_marcado_y_aprobado_en_arca_se_autoriza_sin_pedir_cae` (hoy afirma que sin fecha se autoriza) y `test_la_reconciliacion_del_relay_sigue_en_critical` (hoy afirma el `CRITICAL` del adaptador). Ningún otro test cambia de expectativa; si aparece uno, parar y revisarlo
 - [ ] 8.8 Integración contra Postgres real (`-m "integration and not arca"`): carrera, envío perdido y control propio, por el repositorio verdadero, con Factura C y Factura B
-- [ ] 8.9 Reglas intactas: marca previa, guard del stub en sus dos capas, ramas `not_found`, `rejected` y `unknown`. El guard D18, sólo si sigue en `main`: lo retira la apertura de producción de `factura-a-b-responsable-inscripto` y este change no lo repone
+- [ ] 8.9 Reglas intactas: marca previa, guard del stub en sus dos capas, ramas `not_found`, `rejected` y `unknown`. El guard D18 ya no existe en `main` (lo retiró #729) y este change no lo repone
 
 ## 9. A2 — pantalla
 
@@ -89,7 +89,7 @@
 ## 11. Entrega B — el rechazo como prueba: base
 
 - [ ] 11.1 Con lo anotado en 6.4, decidir si `FchProceso` sirve (D9) y dejarlo escrito en el design. Si no trae hora o no se puede confirmar el huso, 12.6 no se hace
-- [ ] 11.2 Elegir el próximo número de migración libre mirando `main`, los PR abiertos y las ramas en curso (`20261101000001` y `20261102000001` ya están tomados). Tomar los md5 vivos de las cinco funciones del relay
+- [ ] 11.2 Elegir el próximo número de migración libre mirando `main`, los PR abiertos y las ramas en curso (`20261101000001`, `20261102000001` y `20261105000001` ya están tomados). Tomar los md5 vivos de las cinco funciones del relay
 - [ ] 11.3 Red de seguridad: los gates SQL fiscales existentes, en verde en el stack local
 - [ ] 11.4 (RED) Gate `supabase/tests/test_fiscal_rechazo_explicito.sql`, que **ejecuta** la función: escribe con marca y número correctos; se niega sin marca, con otro número, congelado, autorizado o inexistente; una marca nueva con el mismo número deja el registro sin efecto; permisos por rol
 - [ ] 11.5 (GREEN) Migración: tres columnas NULL y `rpc_fiscal_document_record_submit_rejection`, `SECURITY DEFINER`, `search_path`, `REVOKE` y `GRANT` en el mismo archivo, `COMMENT`. Reaplicable. Rollback en `supabase/migrations_bak/`

@@ -5,8 +5,8 @@ import datetime
 import asyncpg
 from fastapi import HTTPException
 
-from backend.core.guards import require_account_role, require_role
-from backend.core.rbac import CAN_SELL
+from backend.core.guards import require_account_capability, require_account_role, require_role
+from backend.core.rbac import CAN_INVOICE, CAN_SELL
 from backend.repositories.operation_edit_repository import OperationEditRepository
 from backend.repositories.sales_repository import SalesRepository
 from backend.services import operation_edit
@@ -150,16 +150,19 @@ async def promote_to_order(
     repo: SalesRepository,
     auth: dict,
     operation_id: str,
+    *,
+    conn,
 ) -> dict:
     """
     facturar-venta-manual (D6):
     Promueve una venta legacy a SalesOrder confirmada para habilitar emit-invoice.
 
-    Guard: escritor (user/admin).
+    Guard: `CAN_INVOICE` (es el primer paso de «Facturar»; fiscal-config-rol-guard D9).
     Mapeo Postgres→HTTP (espejo de sales_orders._map_postgres_error):
       P0401 → 403, P0400 → 400, P0404 → 404, P0409/P0422 → 409.
     """
     require_role(auth, ["user", "admin"])
+    await require_account_capability(conn, auth, CAN_INVOICE)
 
     try:
         result = await repo.promote_to_order(operation_id)

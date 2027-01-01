@@ -148,7 +148,7 @@ El backend SHALL exponer, con arquitectura de 3 capas y errores RFC 7807:
 Toda lectura y escritura SHALL filtrar explícitamente por la cuenta del usuario además de la RLS. Sin sesión, la respuesta SHALL ser 401.
 
 #### Scenario: Guardar la marca
-- **WHEN** un admin hace `PUT /document-branding` con nombre comercial "Sumar", email "ventas@sumar.com.ar" y paleta "grafito"
+- **WHEN** un admin hace `PUT /document-branding` con nombre comercial "Sumar", email "contacto@example.com" y paleta "grafito"
 - **THEN** la respuesta es 200 con esos datos y el emisor resuelto con nombre "Sumar"
 
 #### Scenario: Un cajero no sube el logo

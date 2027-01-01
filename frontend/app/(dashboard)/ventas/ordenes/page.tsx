@@ -20,6 +20,7 @@ import { useQueryClient } from "@tanstack/react-query"
 import { useSalesOrders } from "@/hooks/data/use-sales-orders"
 import { useFiscalProfile } from "@/hooks/data/use-fiscal-profile"
 import { EmitInvoiceButton } from "@/components/fiscal/EmitInvoiceButton"
+import { useCanInvoice } from "@/hooks/useCanInvoice"
 import { FiscalInvoiceSummary } from "@/components/fiscal/FiscalInvoiceSummary"
 import { Badge } from "@/components/ui/badge"
 import { Button } from "@/components/ui/button"
@@ -49,6 +50,7 @@ const STATUS_CLASS: Record<string, string> = {
 export default function SalesOrdersPage() {
   const { data: orders, isLoading, error } = useSalesOrders()
   const { profile: fiscalProfile } = useFiscalProfile()
+  const canInvoice = useCanInvoice()
   const queryClient = useQueryClient()
   // factura-fiscal-imprimible (red team, minor c): el CAE, su vencimiento y
   // "Verificar en ARCA" salen del read model de /sales-orders, no del payload
@@ -105,7 +107,7 @@ export default function SalesOrdersPage() {
         <div>
           <h1 className="text-2xl font-bold text-foreground tracking-tight">Órdenes de Venta</h1>
           <p className="text-sm text-muted-foreground mt-1">
-            Ventas confirmadas — facturá con un clic
+            {canInvoice ? "Ventas confirmadas — facturá con un clic" : "Ventas confirmadas"}
           </p>
         </div>
         <Button asChild variant="outline" size="sm">
@@ -172,8 +174,9 @@ export default function SalesOrdersPage() {
                 </div>
 
                 {/* Fiscal section: comprobante OR emit button. En móvil ocupa su
-                    propio renglón (basis-full) para que el CAE no desborde. */}
-                <div className="flex min-w-0 basis-full items-center sm:basis-auto sm:shrink-0">
+                    propio renglón (basis-full) para que el CAE no desborde. Vacío
+                    (quien no factura) no ocupa renglón: `empty:hidden`. */}
+                <div className="flex min-w-0 basis-full items-center empty:hidden sm:basis-auto sm:shrink-0">
                   {fiscal ? (
                     <FiscalInvoiceSummary fiscal={fiscal} clientId={order.client_id} onStatusChange={refreshOrders} />
                   ) : (

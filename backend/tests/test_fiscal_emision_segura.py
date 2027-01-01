@@ -49,7 +49,7 @@ except ImportError:
 import requests  # noqa: E402
 import zeep.exceptions  # noqa: E402
 
-from backend.tests.conftest import TEST_ACCOUNT_ID, make_token  # noqa: E402
+from backend.tests.conftest import TEST_ACCOUNT_ID, make_token, tenant_token  # noqa: E402
 
 ACCOUNT_ID = str(TEST_ACCOUNT_ID)
 DOC_ID = "dddddddd-dddd-dddd-dddd-dddddddddddd"
@@ -121,7 +121,7 @@ class TestNoHayDisparoInmediato:
             "number": 1,
         }
         conn.fetchrow = AsyncMock(return_value={"result": json.dumps(emit_result)})
-        owner_token = make_token({"role": "user"})
+        owner_token = tenant_token(["owner"])
 
         with (
             patch("backend.core.database.pool", pool),
@@ -987,10 +987,16 @@ class TestRedTeamZeepTransportPresupuestoTotal:
         assert 0 < load_timeout <= 60, f"timeout de carga del WSDL fuera de rango: {load_timeout}"
 
     def test_presupuesto_total_peor_caso_queda_bajo_el_lease(self):
-        """RED: el peor caso (2 builds de cliente WSAA+WSFEv1, cache miss del
-        TA, con las 3 llamadas SOAP: loginCms + FECompUltimoAutorizado +
-        FECAESolicitar) tiene que quedar bajo el lease de 300s — si no, el
-        cron puede re-reclamar el documento con el pedido anterior en vuelo."""
+        """El peor caso tiene que quedar bajo el lease de 300s — si no, el cron
+        puede re-reclamar el documento con el pedido anterior en vuelo.
+
+        v31-wsaa-ticket-cache (D10): 2 builds de cliente (WSAA + WSFEv1), 4
+        operaciones SOAP (un TA rechazado y renovado: consulta + loginCms +
+        consulta + FECAESolicitar) y 2 consultas de la caché del TA. La cantidad
+        de llamadas de cada rama la cuenta `test_wsfe_ticket_policy.py`."""
+        from backend.repositories.platform_wsaa_ticket_repository import (
+            CACHE_QUERY_TIMEOUT_SECONDS,
+        )
         from backend.services.fiscal import wsfe_adapter as mod
 
         captured: dict = {}
@@ -1007,9 +1013,9 @@ class TestRedTeamZeepTransportPresupuestoTotal:
 
         load_timeout = captured["timeout"]
         op_timeout = captured["operation_timeout"]
-        # 2 builds de cliente (carga de WSDL c/u) + 3 operaciones SOAP.
-        worst_case = 2 * load_timeout + 3 * op_timeout
+        worst_case = 2 * load_timeout + 4 * op_timeout + 2 * CACHE_QUERY_TIMEOUT_SECONDS
         lease_seconds = 5 * 60
+        assert worst_case == 224
         assert worst_case < lease_seconds, (
             f"presupuesto peor caso {worst_case}s >= lease de {lease_seconds}s: "
             "el cron puede re-reclamar el documento con el FECAESolicitar "

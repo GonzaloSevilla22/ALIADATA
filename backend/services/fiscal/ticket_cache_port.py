@@ -1,59 +1,45 @@
 """
 v21-wsfe-production-hardening — TicketCache port (D5).
+v31-wsaa-ticket-cache — el puerto pasa a ser asíncrono (D3).
 
-Interface para la cache del Ticket de Acceso (TA) de WSAA.
+El Ticket de Acceso (TA) de WSAA dura ~12 h, y WSAA rechaza un nuevo loginCms
+dentro de un lapso (10 min en homologación, 2 en producción, modificables sin
+aviso). La caché DEBE sobrevivir entre invocaciones del relay.
 
-El TA dura ~12h; WSAA rechaza un nuevo loginCms dentro de ~10 min
-("el CUIT ya posee un TA valido"). La cache DEBE sobrevivir entre
-invocaciones del relay (pg_cron + background = procesos separados).
+La implementación concreta vive en platform_ticket_cache.py. La política
+(cuándo un ticket sirve y cuándo se renueva) es del adapter, no de la caché.
 
-La implementacion concreta (Postgres) vive en wsaa_ticket_cache.py.
-Los tests usan FakeTicketCache (in-memory) — ver test_wsfe_ta_cache.py.
-
-Cache key: "{cuit_emisor}:wsfe:{ambiente}"  (incluye el servicio 'wsfe')
-
-Design ref: D5 (PO sign-off: Postgres, 2026-06-23)
+Cache key: "{cuit_del_representante}:wsfe:{ambiente}".
 """
 from __future__ import annotations
 
 import datetime
 from abc import ABC, abstractmethod
+from dataclasses import dataclass, field
+
+
+@dataclass(frozen=True)
+class WsaaTicket:
+    """Un TA de WSAA. `token` y `sign` nunca aparecen en repr/str (D12)."""
+
+    token: str = field(repr=False)
+    sign: str = field(repr=False)
+    expires_at: datetime.datetime
 
 
 class TicketCache(ABC):
-    """Puerto de cache del TA de WSAA.
+    """Puerto de la caché del TA.
 
-    El adapter inyecta una implementacion concreta de este puerto para
-    reusar el TA vigente sin llamar a loginCms en cada invocacion.
+    Contrato de las implementaciones: ni `get` ni `set` levantan. Un fallo de la
+    caché es «sin ticket» (D8) y el adapter ingresa a WSAA como sin caché.
     """
 
     @abstractmethod
-    def get(self, key: str) -> tuple[str, str, datetime.datetime] | None:
-        """Retornar (token, sign, expires_at) si el TA esta vigente, None si no.
-
-        Args:
-            key: cache key en formato "{cuit}:wsfe:{ambiente}".
-
-        Returns:
-            (token, sign, expires_at) si existe y no expirado, None en otro caso.
-            La implementacion es responsable de chequear la expiracion.
-        """
+    async def get(self, key: str) -> WsaaTicket | None:
+        """El ticket guardado para la key, vigente o no, o None."""
         ...
 
     @abstractmethod
-    def set(
-        self,
-        key: str,
-        token: str,
-        sign: str,
-        expires_at: datetime.datetime,
-    ) -> None:
-        """Persistir el TA con su expiracion.
-
-        Args:
-            key: cache key en formato "{cuit}:wsfe:{ambiente}".
-            token: token del TA de WSAA.
-            sign: sign del TA de WSAA.
-            expires_at: datetime de expiracion (con timezone UTC).
-        """
+    async def set(self, key: str, ticket: WsaaTicket) -> None:
+        """Guardar el ticket."""
         ...

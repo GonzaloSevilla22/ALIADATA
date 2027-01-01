@@ -62,7 +62,7 @@ Ninguna entrega de este change las reescribe.
 
 ## 2. Traza: por qué se adopta un comprobante ajeno
 
-Líneas de `5681486e`. Las de `cae_relay_processor.py` se corren unas 20 cuando entre la apertura de producción de `factura-a-b-responsable-inscripto`: ahí manda la función (`process_document` hasta la línea 405, `_reconcile_marked_document` desde la 407).
+Líneas de `5681486e`. En `main` ya se corrieron (entraron #729 y #732): hoy `_reconcile_marked_document` empieza en la línea 366 y `_consultar_fecompconsultar` en la 1031. Manda el nombre de la función.
 
 | Afirmación | Dónde |
 |---|---|
@@ -83,7 +83,7 @@ Los tests vigentes fijan ese recorrido: `backend/tests/test_fiscal_emision_segur
 
 ## 3. Comprobado por ejecución
 
-Dos arneses en esta carpeta, reproducibles, sin red, sin base y con datos sintéticos. No son tests del proyecto.
+Dos arneses en esta carpeta, reproducibles, sin red, sin base y con datos sintéticos. No son tests del proyecto. Los registros son de `5681486e`; vueltos a correr sobre `main` después de #729 y #732, dan el mismo resultado.
 
 | Arnés | Registro | Qué es real | Qué cubre |
 |---|---|---|---|

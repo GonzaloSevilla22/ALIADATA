@@ -1,0 +1,8 @@
+# Gate test_fiscal_emision_rol_guard.sql ANTES de la migración 20261101000001 (rojo esperado). Sin ON_ERROR_STOP.
+NOTICE:  PASS (setup): cuenta con un miembro por rol, perfil fiscal, un punto de venta y un producto con stock.
+ERROR:  GATE FISCAL-EMISION (0) el control usa el helper canónico: esperaba [true], obtuve [false]
+NOTICE:  PASS (1): dueño, administrador, vendedor y cajero emiten y reservan número.
+ERROR:  GATE FISCAL-EMISION (2) stock no emite sqlstate (no falló): esperaba [P0403], obtuve [<null>]
+ERROR:  GATE FISCAL-EMISION (3) stock no factura la orden sqlstate (no falló): esperaba [P0403], obtuve [<null>]
+NOTICE:  PASS (4): el POS con comprobante se rechaza completo para quien no emite y funciona para el vendedor.
+ERROR:  GATE FISCAL-EMISION (5) owner no reserva un número suelto sqlstate (no falló): esperaba [42501], obtuve [<null>]

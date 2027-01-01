@@ -34,6 +34,9 @@ const PRODUCT = {
 
 const PM_CASH = { id: "pm-cash", accountId: "a", name: "Efectivo", kind: "cash" as const, isActive: true, sortOrder: 1, createdAt: "2026-01-01" }
 
+// fiscal-config-rol-guard: el enlace «Facturar esta venta» depende del rol de la cuenta.
+const { orgRole } = vi.hoisted(() => ({ orgRole: { roles: ["owner"] as string[] } }))
+
 const { routerPush, quickSaleMutateAsync, toastError } = vi.hoisted(() => ({
   routerPush: vi.fn(),
   quickSaleMutateAsync: vi.fn(),
@@ -43,7 +46,9 @@ const { routerPush, quickSaleMutateAsync, toastError } = vi.hoisted(() => ({
 vi.mock("next/navigation", () => ({ useRouter: () => ({ push: routerPush }) }))
 vi.mock("sonner", () => ({ toast: { success: vi.fn(), error: toastError } }))
 
-vi.mock("@/hooks/useOrgRole", () => ({ useOrgRole: () => ({ isWriter: true }) }))
+vi.mock("@/hooks/useOrgRole", () => ({
+  useOrgRole: () => ({ isWriter: true, roles: orgRole.roles, rolesResolved: true }),
+}))
 vi.mock("@/hooks/data/use-products", () => ({ useProducts: () => ({ products: [PRODUCT] }) }))
 vi.mock("@/hooks/data/use-clients", () => ({ useClients: () => ({ clients: [] }) }))
 vi.mock("@/hooks/data/use-branches", () => ({
@@ -117,6 +122,7 @@ import PosPage from "@/app/(dashboard)/ventas/pos/page"
 
 beforeEach(() => {
   vi.clearAllMocks()
+  orgRole.roles = ["owner"]
 })
 
 /** Selecciona el producto de prueba y lo agrega al carrito. */
@@ -200,5 +206,20 @@ describe("PosPage — error de stock insuficiente muestra el mensaje canónico",
     const [message, options] = toastError.mock.calls[0]
     expect(message).toBe("Stock insuficiente para completar la venta.")
     expect(options).toBeUndefined()
+  })
+})
+
+describe("PosPage — «Facturar esta venta» sólo con CAN_INVOICE (fiscal-config-rol-guard)", () => {
+  it.each([["cashier", true], ["stock", false]] as const)("%s: ¿ofrece facturar? %s", async (role, offered) => {
+    orgRole.roles = [role]
+    quickSaleMutateAsync.mockResolvedValue({ sales_order_id: "0f0f0f0f-0000-0000-0000-000000000000" })
+    render(<PosPage />)
+
+    addProductToCart()
+    fireEvent.click(screen.getByRole("button", { name: /cobrar/i }))
+
+    // La tarjeta de la venta confirmada aparece igual para los dos.
+    expect(await screen.findByText(/venta confirmada —/i)).toBeInTheDocument()
+    expect(screen.queryByRole("link", { name: /facturar esta venta/i }) !== null).toBe(offered)
   })
 })

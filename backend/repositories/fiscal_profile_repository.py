@@ -52,7 +52,7 @@ class FiscalProfileRepository(BaseRepository):
                        AND fd.arca_observaciones IS NOT NULL
                        AND fd.comprobante_type = 'factura_a'
                        AND fd.cae IS NOT NULL
-                       AND COALESCE(fd.emisor_snapshot->>'ambiente', fp.ambiente) = fp.ambiente
+                       AND fd.ambiente = fp.ambiente
                        AND fd.arca_observado_at
                            > COALESCE(fp.factura_a_confirmada_at, '-infinity'::timestamptz)
                        AND EXISTS (SELECT 1 FROM pg_catalog.jsonb_array_elements(fd.arca_observaciones) o

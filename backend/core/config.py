@@ -74,6 +74,13 @@ class Settings(BaseSettings):
     afip_platform_key_homo:  str = Field("", repr=False)   # CRÍTICO, nunca loguear
     afip_platform_cuit_homo: str = ""
 
+    # ── v31-wsaa-ticket-cache (D11): ambientes con la caché del TA de WSAA ──
+    # Lista separada por comas (`homologacion`, `produccion`) o `ninguno`. En
+    # Render NO se define, salvo para cortar de emergencia: `ninguno` apaga la
+    # caché con un reinicio. Un nombre desconocido se ignora con una advertencia.
+    # Producción se abre en la Entrega C, con visto bueno escrito del PO.
+    afip_ta_cache_ambientes: str = "homologacion"
+
     # ── fiscal-receptor-iva-relay: umbral de identificación obligatoria del receptor ──
     # RG 5824/2026 (vigente 12/02/2026): a partir de este importe, ARCA exige identificar
     # al consumidor final (CUIT/DNI). Por debajo, DocTipo=99 (sin identificar) es válido.

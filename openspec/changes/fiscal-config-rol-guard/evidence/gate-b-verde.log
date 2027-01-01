@@ -1,0 +1,7 @@
+NOTICE:  PASS (setup): cuenta con un miembro por rol, perfil fiscal, un punto de venta y un producto con stock.
+NOTICE:  PASS (0): el control vive en rpc_emit_pending_cae, la reserva de número es interna y la emisión de suscripción no cambió.
+NOTICE:  PASS (1): dueño, administrador, vendedor y cajero emiten y reservan número.
+NOTICE:  PASS (2): depósito, compras y contable reciben P0403 sin reservar número; el observador, P0401.
+NOTICE:  PASS (3): por rpc_emit_sale_invoice rige la misma regla: el cajero factura, depósito, compras, contable y observador no.
+NOTICE:  PASS (4): el POS con comprobante se rechaza completo para quien no emite y funciona para el vendedor.
+NOTICE:  PASS (5): rpc_next_document_number no es ejecutable por la aplicación y la emisión sigue reservando.

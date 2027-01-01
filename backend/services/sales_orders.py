@@ -14,7 +14,8 @@ from fastapi import HTTPException
 
 from backend.core import config
 from backend.core.errors import ProblemHTTPException, pg_errors_as_problems, pg_stable_code
-from backend.core.guards import require_role
+from backend.core.guards import require_account_capability, require_role
+from backend.core.rbac import CAN_INVOICE
 from backend.repositories.fiscal_profile_repository import FiscalProfileRepository
 from backend.repositories.sales_order_repository import SalesOrderRepository
 from backend.schemas.sales_orders import ConfirmIn, ExpectedInvoicePlanIn, QuickSaleIn
@@ -130,11 +131,15 @@ async def get_invoice_preview(
     repo: SalesOrderRepository,
     auth: dict,
     sales_order_id: str,
+    *,
+    conn,
 ) -> dict:
     """Vista previa de la Factura A o B (D2): el plan de la base más los
     bloqueos del servicio. Sólo lectura; la tenencia la resuelve la RPC.
-    Mismos roles que la emisión."""
+    Mismos roles que la emisión (`CAN_INVOICE`): no se ofrece lo que después
+    se rechaza."""
     require_role(auth, ["user", "admin"])
+    await require_account_capability(conn, auth, CAN_INVOICE)
     with pg_errors_as_problems():
         preview = await repo.preview_sale_invoice(sales_order_id)
     preview["blockers"] = preview["blockers"] + service_blockers(
@@ -151,6 +156,7 @@ async def emit_invoice(
     *,
     profile_repo: FiscalProfileRepository,
     account_id: str,
+    conn,
     expected: ExpectedInvoicePlanIn | None = None,
 ) -> dict:
     """
@@ -161,12 +167,16 @@ async def emit_invoice(
     antes de la RPC se controlan el dígito verificador del CUIT y el umbral de
     identificación (D8); para los demás no cambia nada.
 
+    Sólo `CAN_INVOICE` (dueño, administrador, vendedor, cajero); el resto, 403
+    `insufficient_role` antes de tocar la base de dominio.
+
     Errores: P0401 → 403, P0400 → 400, P0404 → 404, P0409/P0422 → 409; los
     bloqueos viajan como lista en `blockers` (RFC 7807).
 
     Governance: FISCAL = CRÍTICO.
     """
     require_role(auth, ["user", "admin"])
+    await require_account_capability(conn, auth, CAN_INVOICE)
 
     try:
         profile = await profile_repo.get_by_account_id(account_id)

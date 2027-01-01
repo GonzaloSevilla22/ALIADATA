@@ -37,7 +37,7 @@ Dos defectos que el pedido destapa y este change corrige de paso:
 - `_draw_header` gana el **logo** en la columna del emisor y las líneas de **teléfono / email / web** de la marca; el recuadro deja de tener alto fijo (42 mm) y se mide antes de dibujar, para que ningún logo (horizontal o cuadrado) desborde. **Supera la OQ-1 de `factura-fiscal-imprimible`** ("sin teléfono/email/web") por el pedido nuevo del PO, que nombra explícitamente las facturas.
 - La paleta se aplica **sólo a elementos no fiscales** (banda de la cabecera de la tabla y el título "FACTURA"); el recuadro de la letra, los datos fiscales, el CAE y el **QR (siempre negro sobre blanco)** quedan en tinta. Con **Neutro**, la factura queda igual que hoy salvo logo y contacto.
 - La marca se lee **en vivo**: no entra en `emisor_snapshot`, que sigue congelando sólo la identidad fiscal. La leyenda libre al pie **no** se imprime en la factura.
-- Checkpoint 🛑 de verificación visual con una factura de prueba (stub/homologación) con logo horizontal y cuadrado, y con la factura real de Sumar re-renderizada.
+- Checkpoint 🛑 de verificación visual con una factura de prueba (stub/homologación) con logo horizontal y cuadrado, y con la factura real del cliente re-renderizada.
 
 ### Fuera de alcance, declarado
 

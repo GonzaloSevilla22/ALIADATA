@@ -113,7 +113,7 @@ nuevo.
 - Cold start de Render (~50s en free tier): MercadoPago reintenta las notificaciones
   fallidas, y el endpoint es idempotente, así que un 502 por arranque en frío se recupera
   solo. Se cubre en design.
-- El único cliente pagador vive en la cuenta `danielsevilla64`; su migración de ciclo de
+- El único cliente pagador vive en la cuenta `usuario-redactado`; su migración de ciclo de
   vida es de `mp-real-subscriptions`, no de este change.
 
 **Depende de**: nada. **Desbloquea**: `mp-real-subscriptions`.

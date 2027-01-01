@@ -2,7 +2,7 @@
 
 ## Context
 
-C-27 (`v21-fiscal-profile`, archivado 2026-06-12) entregó el adaptador WSFE real (`WSFEAdapter` — WSAA + WSFEv1) **escrito y testeado con stub**, pero su **task 5.2 (E2E homologación real)** quedó bloqueada por el trámite de ARCA del PO. Ese trámite ya está completo (memoria engram #316, 2026-06-22): el PO tiene `clave_privada.key` (RSA 2048, sin password) y `certificado.crt` (X.509 de WSASS), con `wsfe` autorizado, CUIT `20422662457`. Hoy la facturación CAE corre en **modo Stub** en prod.
+C-27 (`v21-fiscal-profile`, archivado 2026-06-12) entregó el adaptador WSFE real (`WSFEAdapter` — WSAA + WSFEv1) **escrito y testeado con stub**, pero su **task 5.2 (E2E homologación real)** quedó bloqueada por el trámite de ARCA del PO. Ese trámite ya está completo (memoria engram #316, 2026-06-22): el PO tiene `clave_privada.key` (RSA 2048, sin password) y `certificado.crt` (X.509 de WSASS), con `wsfe` autorizado, CUIT `XXXXXXXXXXX`. Hoy la facturación CAE corre en **modo Stub** en prod.
 
 Estado actual verificado leyendo el código (no asumido):
 

@@ -30,7 +30,7 @@ Las 4 de edición y compra también tienen una rama de servicio que escribe sól
   - **23 / 18 son filas legacy de variante** (`variant_id NOT NULL`, variante viva en `product_variants`). Conviven en el mismo header con la línea canónica del producto (`snapshot_backfilled = true`). Son las **únicas** ventas o compras con 2 líneas: 23 + 18, de marzo y abril de 2026, en 3 cuentas. La spec las preserva explícitamente.
   - **27 / 11 son líneas canónicas de productos borrados** (el header también tiene `product_id` NULL).
   - De dónde sale el nombre: `stock_movements.product_name` con `reference_id = <id del documento>`. Hay a lo sumo un nombre distinto por documento (verificado). Cubre 23/23 + 23/27 líneas de venta y 18/18 + 8/11 de compra. Además, 5 de las 11 de compra tienen `purchases.description`. El resto queda en la etiqueta.
-- **Documentos sin línea**: 2 ventas y 4 compras, todas con `product_id` NULL y de la cuenta `3834e5d7-…`.
+- **Documentos sin línea**: 2 ventas y 4 compras, todas con `product_id` NULL y de la cuenta `id-redactado`.
   - Ventas: `c6768b9e-…` y `12bb61ed-…`, de la operación `663a7c03-…`, fecha 2026-05-31, $31.920 c/u, ambas con stock movement `sale_update`.
   - Compras: `e4c858c6-…` ($20.000, con stock movement y descripción) y `9c902095-…`, `853731ea-…`, `0d3acd7f-…` ($12.000 c/u, sin stock movement ni descripción).
 - Header contra línea: 0 líneas con `subtotal` distinto de `COALESCE(total, amount*quantity)` del header.

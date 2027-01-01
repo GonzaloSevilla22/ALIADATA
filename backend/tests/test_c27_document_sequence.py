@@ -17,7 +17,7 @@ from unittest.mock import AsyncMock, patch
 
 import pytest
 
-from backend.tests.conftest import TEST_ACCOUNT_ID, make_token
+from backend.tests.conftest import TEST_ACCOUNT_ID, make_token, tenant_token
 
 ACCOUNT_ID = str(TEST_ACCOUNT_ID)
 PV_ID = "bbbbbbbb-bbbb-bbbb-bbbb-bbbbbbbbbbbb"
@@ -83,7 +83,7 @@ class TestEmitPendingCAEEndpoint:
         conn.fetchrow = AsyncMock(
             return_value={"result": json.dumps(self.EMIT_RESULT)}
         )
-        owner_token = make_token({"role": "user"})
+        owner_token = tenant_token(["owner"])
         with patch("backend.core.database.pool", pool):
             resp = await async_client.post(
                 "/fiscal/documents/emit",
@@ -119,7 +119,7 @@ class TestEmitPendingCAEEndpoint:
                 return "ambiguous_point_of_sale: la cuenta tiene 2 puntos de venta activos"
 
         conn.fetchrow = AsyncMock(side_effect=FakePostgresError())
-        owner_token = make_token({"role": "user"})
+        owner_token = tenant_token(["owner"])
         with patch("backend.core.database.pool", pool):
             resp = await async_client.post(
                 "/fiscal/documents/emit",

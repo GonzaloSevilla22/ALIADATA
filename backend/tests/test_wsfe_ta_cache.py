@@ -20,6 +20,7 @@ from unittest.mock import AsyncMock, MagicMock, call, patch
 import pytest
 
 from backend.services.fiscal.fiscal_document_port import CAERequest
+from backend.services.fiscal.ticket_cache_port import TicketCache, WsaaTicket
 
 
 # ============================================================
@@ -65,27 +66,18 @@ def _past_expiry(minutes: int = 60) -> datetime.datetime:
     return datetime.datetime.now(datetime.timezone.utc) - datetime.timedelta(minutes=minutes)
 
 
-class FakeTicketCache:
-    """In-memory TicketCache for testing (mirrors the TicketCache port interface)."""
+class FakeTicketCache(TicketCache):
+    """In-memory TicketCache for testing. Devuelve el ticket guardado, vigente o
+    no: la vigencia la decide el adapter (v31-wsaa-ticket-cache, D6)."""
 
     def __init__(self):
-        self._store: dict = {}
+        self._store: dict[str, WsaaTicket] = {}
 
-    def get(self, key: str):
-        """Return (token, sign, expires_at) if cached and not expired, else None."""
-        entry = self._store.get(key)
-        if entry is None:
-            return None
-        token, sign, expires_at = entry
-        now = datetime.datetime.now(datetime.timezone.utc)
-        if expires_at.tzinfo is None:
-            expires_at = expires_at.replace(tzinfo=datetime.timezone.utc)
-        if expires_at <= now:
-            return None
-        return token, sign, expires_at
+    async def get(self, key: str) -> WsaaTicket | None:
+        return self._store.get(key)
 
-    def set(self, key: str, token: str, sign: str, expires_at: datetime.datetime) -> None:
-        self._store[key] = (token, sign, expires_at)
+    async def set(self, key: str, ticket: WsaaTicket) -> None:
+        self._store[key] = ticket
 
 
 class TestTAcacheReuse:
@@ -110,12 +102,7 @@ class TestTAcacheReuse:
 
         # v22: Pre-populate cache con key del REPRESENTANTE (no del emisor)
         cache_key = f"20422662457:wsfe:{invoice.ambiente}"
-        cache.set(
-            cache_key,
-            token="cached-token-xyz",
-            sign="cached-sign-xyz",
-            expires_at=_future_expiry(60),
-        )
+        await cache.set(cache_key, WsaaTicket("cached-token-xyz", "cached-sign-xyz", _future_expiry(60)))
 
         adapter = WSFEAdapter(
             platform_provider=provider,
@@ -189,12 +176,7 @@ class TestTAcacheExpiry:
 
         # v22: Pre-populate con EXPIRED TA keyado por el representante
         cache_key = "20422662457:wsfe:homologacion"
-        cache.set(
-            cache_key,
-            token="old-token",
-            sign="old-sign",
-            expires_at=_past_expiry(60),   # already expired
-        )
+        await cache.set(cache_key, WsaaTicket("old-token", "old-sign", _past_expiry(60)))
 
         adapter = WSFEAdapter(
             platform_provider=provider,
@@ -215,10 +197,10 @@ class TestTAcacheExpiry:
         assert sign  == "new-sign"
 
         # Cache must be updated with fresh TA (usando la key del representante)
-        cached = cache.get(cache_key)
+        cached = await cache.get(cache_key)
         assert cached is not None, "Cache debe actualizarse con el TA fresco"
-        assert cached[0] == "new-token"
-        assert cached[1] == "new-sign"
+        assert cached.token == "new-token"
+        assert cached.sign == "new-sign"
 
     @pytest.mark.asyncio
     async def test_cache_persists_across_adapter_instances(self):
