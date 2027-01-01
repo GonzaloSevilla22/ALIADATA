@@ -1,0 +1,10 @@
+NOTICE:  PASS (setup): cuenta con un miembro por rol y perfil en producción, cuenta sin perfil y usuario con dos cuentas.
+NOTICE:  PASS (0): una definición SECURITY DEFINER, sin anon ni PUBLIC, y el validador de CUIT es interno.
+NOTICE:  PASS (1): dueño y administrador guardan por la función, con rastro y la fila guardada como respuesta.
+NOTICE:  PASS (2): vendedor, cajero, depósito, compras, contable y administrador vencido reciben P0403; el observador, P0401.
+NOTICE:  PASS (3): lo ausente se conserva, null borra donde se puede y es P0400 donde no, y un rechazo no guarda nada.
+NOTICE:  PASS (4): el alta exige CUIT y condición, nace en homologación y deja rastro.
+NOTICE:  PASS (5): claves fuera de la lista, pedidos que no son objeto y valores inválidos se rechazan con P0400 sin escribir.
+NOTICE:  PASS (6): la confirmación de la modalidad la fecha el servidor cada vez que llega una, y no se puede enviar.
+NOTICE:  PASS (7): la función opera sólo sobre la cuenta activa; sin membresía o sin usuario es P0401 y anon no la ejecuta.
+NOTICE:  PASS (8): el validador de CUIT de la base acepta y rechaza los casos compartidos con el backend y el frontend.
