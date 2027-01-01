@@ -85,9 +85,9 @@ Governance CRÍTICO. Nada de esto empieza sin la aprobación del PO (0.1). Cada 
 ## 9. Entrega C2: backend
 
 - [ ] 9.1 Precondición: C1 verificada en producción. Anotar la evidencia en la descripción del PR
-- [ ] 9.2 (RED) Tests del repository y del service: el guardado llama a la función con sólo las claves enviadas; `cuit` e `iva_condition` son opcionales cuando el perfil existe; un CUIT inválido responde 422; un cuerpo sin ambiente no lo cambia
-- [ ] 9.3 `FiscalProfileRepository.upsert` llama a la función. Schema con `cuit` e `iva_condition` opcionales y validador de CUIT con `is_valid_cuit`
-- [ ] 9.4 Test de integración contra Postgres real: guardado completo, guardado parcial y rechazo por rol
+- [x] 9.2 (RED) Tests del repository y del service: el guardado llama a la función con sólo las claves enviadas; `cuit` e `iva_condition` son opcionales cuando el perfil existe; un CUIT inválido responde 422; un cuerpo sin ambiente no lo cambia
+- [x] 9.3 `FiscalProfileRepository.upsert` llama a la función. Schema con `cuit` e `iva_condition` opcionales y validador de CUIT con `is_valid_cuit`
+- [x] 9.4 Test de integración contra Postgres real: guardado completo, guardado parcial y rechazo por rol
 - [ ] 9.5 PR sólo de backend, CI en verde, merge. Verificar el deploy de Render y guardar un perfil de la cuenta de homologación
 
 ## 10. Entrega C3: retiro de la escritura directa
