@@ -35,11 +35,11 @@ from __future__ import annotations
 import base64
 import datetime
 import logging
-from decimal import Decimal
 from typing import TYPE_CHECKING
 
 from backend.core.timezone import today_in_argentina
 from backend.services.fiscal.comprobante import COMPROBANTE_AFIP_CODE, resolve_receptor_doc
+from backend.services.fiscal.declared_voucher import CBTE_CON_IVA, cbte_tipo_arca, iva_discriminado
 from backend.services.fiscal.receptor_condition import RECEPTOR_CONDITIONS
 from backend.services.fiscal.fiscal_document_port import (
     ArcaObservacion,
@@ -193,59 +193,6 @@ def _parse_observaciones(det: object) -> list[ArcaObservacion] | None:
                 type(exc).__name__,
             )
     return parsed or None
-
-
-def _cbte_tipo(comprobante_type: str) -> int:
-    """CbteTipo de ARCA. Un tipo desconocido falla: nunca se sustituye por otro."""
-    if comprobante_type not in _COMPROBANTE_AFIP_CODE:
-        raise ValueError(f"Tipo de comprobante sin código de ARCA: {comprobante_type!r}")
-    return _COMPROBANTE_AFIP_CODE[comprobante_type]
-
-
-def _money(value: object) -> Decimal:
-    return Decimal(str(value))
-
-
-def _iva_discriminado(invoice_data: CAERequest) -> tuple[Decimal, Decimal, list[dict]]:
-    """(neto, IVA, AlicIva) de un comprobante A o B, verificados antes de enviar.
-
-    Desde el desglose persistido; sin él, desde neto + iva_amount +
-    iva_alicuota_id (comprobante de una sola alícuota). Sin desglose no hay
-    default: ni IVA en cero ni alícuota supuesta.
-    """
-    if invoice_data.neto is None or invoice_data.iva_amount is None:
-        raise ValueError(
-            "IVA_BREAKDOWN_REQUIRED: Factura A/B requiere el desglose de IVA "
-            "(neto + iva_amount). La venta debe proveerlo antes de emitir."
-        )
-    neto = _money(invoice_data.neto)
-    iva = _money(invoice_data.iva_amount)
-
-    if invoice_data.iva_breakdown is not None:
-        rates = [(r.id, r.base, r.amount) for r in invoice_data.iva_breakdown]
-    elif invoice_data.iva_alicuota_id is not None:
-        rates = [(invoice_data.iva_alicuota_id, neto, iva)]
-    else:
-        raise ValueError(
-            "IVA_BREAKDOWN_REQUIRED: Factura A/B sin desglose por alícuota ni "
-            "iva_alicuota_id."
-        )
-
-    ids = [rate_id for rate_id, _, _ in rates]
-    if len(set(ids)) != len(ids):
-        raise ValueError(f"IVA_BREAKDOWN_INVALID: alícuota repetida (ids {ids})")
-    if sum((base for _, base, _ in rates), Decimal(0)) != neto:
-        raise ValueError("IVA_BREAKDOWN_INVALID: las bases no suman ImpNeto")
-    if sum((amount for _, _, amount in rates), Decimal(0)) != iva:
-        raise ValueError("IVA_BREAKDOWN_INVALID: los importes no suman ImpIVA")
-    if neto + iva != _money(invoice_data.total):
-        raise ValueError("IVA_BREAKDOWN_INVALID: ImpNeto + ImpIVA no da ImpTotal")
-
-    # A float recién acá, en el borde SOAP.
-    return neto, iva, [
-        {"Id": rate_id, "BaseImp": float(base), "Importe": float(amount)}
-        for rate_id, base, amount in rates
-    ]
 
 
 class WSFEUltimoAutorizadoIlegibleError(Exception):
@@ -495,9 +442,12 @@ _CONDICION_IVA_RECEPTOR_ID: dict[str, int] = {
     code: condition.afip_id for code, condition in RECEPTOR_CONDITIONS.items()
 }
 
-# Tipos de comprobante que discriminan IVA (tipo A y B).
-# Tipo C (monotributista emisor) no lleva array Iva.
-_CBTE_CON_IVA = {1, 2, 3, 6, 7, 8}   # factura/nota A y B
+# reconciliacion-verifica-comprobante (D6): lo que se declara a ARCA se define en
+# `declared_voucher.py`, compartido con la comparación. Estos alias conservan los
+# nombres que usan el adapter y la sonda de homologación.
+_CBTE_CON_IVA = CBTE_CON_IVA
+_cbte_tipo = cbte_tipo_arca
+_iva_discriminado = iva_discriminado
 
 
 class WSFEAdapter(FiscalDocumentPort):
