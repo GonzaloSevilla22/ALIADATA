@@ -18,7 +18,7 @@ de madrugada** y el bookkeeping nunca se actualizó. Evidencia (verificada 2026-
    Con la palanca OFF devolverían **503** antes de evaluar auth: la palanca es dependencia de
    decorador (`routers/payments.py:188`) y FastAPI las resuelve antes que las de parámetro.
    No hay middleware de auth que explique el 401 (solo CORS en `backend/main.py:61`).
-2. **La task 9.4 (migración de la cuenta de Daniel) ya se ejecutó** — `accounts.plan_expires_at`
+2. **La task 9.4 (migración de la cuenta del cliente) ya se ejecutó** — `accounts.plan_expires_at`
    pasó de `NULL` (captura del 01-08) a `2026-09-01 03:09:21+00` = **02-08 03:09 UTC + 30 días
    exactos**, la fórmula "activación + 30 días" de la task. `get_effective_plan` sigue en `'pro'`.
 3. La task 8.8 de `mp-real-subscriptions` dice literalmente "Agregada **post-activación**
@@ -34,7 +34,7 @@ de madrugada** y el bookkeeping nunca se actualizó. Evidencia (verificada 2026-
 | Fecha | Riesgo | Estado |
 |---|---|---|
 | **30-08 (3 días)** | 32 trials PRO vencen y esas cuentas degradan a `gratis`. Su único camino de pago es el CTA de upgrade → `POST /payments/subscriptions`. Si los `MP_PLAN_ID_*` no estuvieran en Render, ese CTA estaría roto (400 sin fallback — el frontend solo cae al legacy con 503). | ✅ **MITIGADO 27-08 (GATE 1)**: los 3 `MP_PLAN_ID_*` están en Render. Residual: validez de los planes en MP — se confirma con el checkout del GATE 3 (o antes, probando los `init_point`) |
-| **01-09 (5 días)** | La cortesía de Daniel (`0f627a85…`, la única cuenta paga real) vence. Con 0 suscripciones creadas, si no se suscribe antes, `get_effective_plan` lo degrada a `gratis`. | ⚠️ **VIGENTE** — lo cierra el GATE 3 |
+| **01-09 (5 días)** | La cortesía del cliente (`id-redactado`, la única cuenta paga real) vence. Con 0 suscripciones creadas, si no se suscribe antes, `get_effective_plan` lo degrada a `gratis`. | ⚠️ **VIGENTE** — lo cierra el GATE 3 |
 
 ## Estado verificado hoy (27-08, todo read-only)
 
@@ -130,7 +130,7 @@ CTA de upgrade responde (y deja registrado el estado en las tasks).
 
 ## INCIDENTE GATE 3 (29-08) — checkout OK, notificaciones al vacío — ✅ RESUELTO el mismo día
 
-Daniel se suscribió (checkout 10:45 ART, $69.900 cobrados, "Al día") pero **MP no emitió ni una
+El cliente se suscribió (checkout 10:45 ART, $69.900 cobrados, "Al día") pero **MP no emitió ni una
 notificación**. Diagnóstico con evidencia triple (DB 0 filas · Render 0 POSTs con control
 positivo · historial MP vacío) + sonda activa (PUT al preapproval → tampoco emitió).
 
@@ -154,7 +154,7 @@ Render (los 32 trials del 30-08 ya apuntan a planes sanos):
 2 POSTs en Render `type=subscription_preapproval_plan` → **200 OK** (firma validada, topic no
 manejado → descarte limpio). Emisión + entrega + firma, todo confirmado.
 
-**Daniel (suscripción huérfana bajo la app del panel, cobrada hoy — NO cancelar)**:
+**El cliente (suscripción huérfana bajo la app del panel, cobrada hoy — NO cancelar)**:
 `plan_expires_at` ajustado manualmente a **2026-10-09 13:45 UTC** (fin del período pagado
 29-09 + 10 días de gracia; UPDATE aprobado por el PO, ejecutado en el SQL Editor, verificado).
 **~29-09**: cancelar su suscripción vieja y que entre por el link del plan PRO nuevo
@@ -168,14 +168,14 @@ confirmar que cancelarlos no arrastra la suscripción activa.
 **12 horas** — ventana para actualizar `MERCADOPAGO_ACCESS_TOKEN` en Render y en Vercel sin
 corte). En Vercel la var existe con ese mismo nombre (`lib/mercadopago.ts:25`).
 
-## GATE 3 — E2E con dinero real = la suscripción de Daniel (PO, antes del 01-09)
+## GATE 3 — E2E con dinero real = la suscripción del cliente (PO, antes del 01-09)
 
 **Reinterpretación necesaria**: la 5.1 original (pago único por Preference) ya no es alcanzable
 desde la UI — con la palanca ON el CTA crea suscripciones. El E2E que prueba el canal con
-dinero real ES la primera suscripción real, y la candidata natural es la de Daniel (D12):
+dinero real ES la primera suscripción real, y la candidata natural es la del cliente (D12):
 mata los dos pájaros (valida el canal + evita que la única cuenta paga degrade el 01-09).
 
-- [ ] Camino preferido: guiar a Daniel: login → `/planes` → botón "Suscribirme a PRO" (crea su
+- [ ] Camino preferido: guiar al cliente: login → `/planes` → botón "Suscribirme a PRO" (crea su
   `subscription_intent` y la reconciliación al llegar la notificación es automática).
   ~~Ojo: la UI puede no ofrecer botón~~ **Resuelto 29-08**: el change
   `planes-suscribirse-plan-vigente` (PR #473, mergeado `1ab55a3`) hace que /planes ofrezca el
@@ -186,7 +186,7 @@ mata los dos pájaros (valida el canal + evita que la única cuenta paga degrade
   (verificado activo 27-08). Sin intent previa, la suscripción entra a la **cola de ambiguos**
   (por diseño D2bis) → se asigna a su cuenta en `/admin/pagos/ambiguas` — el agente avisa
   cuando aparezca.
-- [ ] Daniel completa el checkout con su tarjeta. **El agente no dispara ni simula este pago.**
+- [ ] El cliente completa el checkout con su tarjeta. **El agente no dispara ni simula este pago.**
 - [ ] PO: revisar los logs de Render del momento (webhook-fix 5.3): firma validada, origen
   `direct`, sin secretos en la salida.
 
@@ -223,7 +223,7 @@ Re-medición en prod, read-only, sin herramientas de MercadoPago que muevan dato
 - `billing_events` con `mercadopago_payment_id`: **1 sola fila**, del 2026-06-13, anterior al
   deploy de este change (01-08) y reconciliada a mano. Cero `plan_upgraded` en 60 días.
   `email_logs` con `payment_receipt`: 2 filas, ambas del mismo evento de junio.
-- La cuenta de Daniel (`0f627a85-7d01-4323-8b3f-122bd834a4ab`) tiene `billing_plan='pro'` y
+- La cuenta del cliente (`id-redactado`) tiene `billing_plan='pro'` y
   `plan_expires_at='2026-10-09 13:45:19+00'` — coincide exacto con el `UPDATE` manual del
   INCIDENTE GATE 3 de arriba, **no** con ningún webhook.
 - Lo único que llegó al canal fueron las **2 notificaciones del topic
@@ -247,8 +247,8 @@ probado" — ver la nota fechada 2026-09-04 en `openspec/changes/v31-mp-upgrade-
 junto a esa task. La condición D5-(b) (cero reenvíos del legacy) sí está cumplida de hecho.
 
 **GATE 3 sigue abierto de fondo**: los checkboxes de la sección GATE 3 arriba (líneas
-"Camino preferido"/"Camino B"/"Daniel completa el checkout"/"PO revisa logs") reflejan el
-estado real — ninguno se tildó porque el checkout de Daniel del 29-08 quedó bajo la app vieja
+"Camino preferido"/"Camino B"/"El cliente completa el checkout"/"PO revisa logs") reflejan el
+estado real — ninguno se tildó porque el checkout del cliente del 29-08 quedó bajo la app vieja
 del panel (huérfana, nunca notifica) y la migración a la suscripción sana bajo ALIADATA sigue
 pendiente para `~29-09`, tal como ya documentaba este runbook.
 
@@ -262,13 +262,13 @@ justo el único camino de acreditación que todavía no se ejercitó de punta a 
 
 Lo que la sección anterior daba por pendiente ocurrió al día siguiente. Cronología:
 
-- **2026-09-04, 20:54 UTC** — Daniel (login app `tubecoventas6@gmail.com`, cuenta
-  `b6005a59-b996-4a3c-bafd-6b89ee714e00`) paga la suscripción al plan **Inicial** ($24.900).
+- **2026-09-04, 20:54 UTC** — el cliente (login app `correo-redactado@example.com`, cuenta
+  `id-redactado`) paga la suscripción al plan **Inicial** ($24.900).
   Pago MP `176341057469` **aprobado**. Preapproval aprobado
-  `50681db010a341968e53c3880d52c3e9` → `subscriptions.id fa624f9b-32e5-4b5c-ad0d-fc64e6dc16b1`.
+  `50681db010a341968e53c3880d52c3e9` → `subscriptions.id id-redactado`.
   Un primer intento (`177300693338`) fue rechazado sin cobro; un preapproval rechazado
   (`7ccbebe460a24fbba077c2b22eaac5e3`) quedó `cancelled` en MP y como fila ambigua
-  `caeaa3a1-42b2-44bf-b938-ce20452160ff` en la cola, sin cobro asociado.
+  `id-redactado` en la cola, sin cobro asociado.
 - El pago real ejercitó, por primera vez en producción, el camino completo de
   `process_subscription_preapproval_notification` / `resolve_ambiguous_subscription` —
   destapando una **cadena de 7 hotfixes** (todos con OK del PO, mergeados y desplegados el
@@ -295,7 +295,7 @@ Lo que la sección anterior daba por pendiente ocurrió al día siguiente. Crono
      sin transacción envolvente, el replay no completaba un estado parcial, y el handler
      genérico de 500 de asyncpg no logueaba la causa real.
 
-**Estado final verificado (2026-09-04/05)**: cuenta de Daniel `inicial`/`active`,
+**Estado final verificado (2026-09-04/05)**: cuenta del cliente `inicial`/`active`,
 `plan_expires_at` **2026-10-14**; suscripción `authorized`, `next_payment_date` **2026-10-04**;
 recibo **RC-2026-000002** emitido; `email_logs` con `subscription_payment_approved` en `sent`.
 Reenviador legacy: **0 reenvíos, sin cambios** (34+ días en cero). Ambos replays de cuotas los
@@ -304,7 +304,7 @@ ejecutó el PO con su propio JWT de admin.
 **Por qué "con matiz" y no "canal probado sin reservas"**: la recepción y el procesamiento de
 la notificación fueron automáticos — el bug no era del canal de webhooks en sí, sino de la
 cadena de código que el pago real ejercitó por primera vez. Pero la **atribución** a la cuenta
-de Daniel sí requirió resolución manual en `/admin/pagos/ambiguas`: el `payer_email` que
+del cliente sí requirió resolución manual en `/admin/pagos/ambiguas`: el `payer_email` que
 devuelve MercadoPago es el de la cuenta de MP del pagador, no el login de la app, y no
 coincidieron. D5-(a) pedía "acreditó solo, sin intervención manual" — la intervención existió,
 acotada a la atribución, no al procesamiento del pago ni a la escritura contable. Se da por
@@ -315,7 +315,7 @@ acotada a la atribución, no al procesamiento del pago ni a la escritura contabl
 implementado):
 - (a) `external_reference=<intent_id>` en el `init_point` del checkout, para matchear sin
   depender de que dos emails distintos coincidan.
-- (b) Acción "descartar" en la cola de ambiguas — la fila `caeaa3a1…` (rechazada, sin cobro)
+- (b) Acción "descartar" en la cola de ambiguas — la fila `id-redactado` (rechazada, sin cobro)
   queda ahí sin ninguna salida limpia.
 - (c) Botón en la UI de admin para `POST /payments/subscriptions/{id}/replay-charges` — hoy
   solo se invoca a mano con el JWT del PO.
@@ -342,7 +342,7 @@ D5-(b) sigue cumplida de hecho. **La decisión de fondo sobre OQ1/6.1 sigue pend
 ## Qué NO se pudo verificar sin acceso (por diseño)
 
 Valores/presencia de env vars en Render, logs de Render, panel de MP (secreto, topics, URL
-a nivel app, existencia de los 3 planes), y si Daniel recibió el link. Todo eso es
+a nivel app, existencia de los 3 planes), y si el cliente recibió el link. Todo eso es
 exactamente lo que cubren los GATES 1-3.
 
 **Fuera de alcance**: el tercer gate PO pendiente del cluster (hook de claims en el Auth

@@ -19,7 +19,7 @@ Existen **tres** representaciones de stock conviviendo:
    - `warehouses(id, company_id, name, created_at)` — **6 filas**, todas "Main Warehouse", creadas 2026-03-11 (auto-generadas por el viejo sistema de companies). PA-19 resuelta: descartar.
    - Afectación en código activo: **solo `database.types.ts`** (tipos generados). Sin consumidores en la app.
 
-**Cuentas sin branch:** 14 de 26 no tienen ninguna branch; **0 de ellas tienen productos**. Las 2 cuentas con stock del Sistema B (`3834e5d7…`, `c4145451…`) **ya tienen** su branch "Principal" y sus 19 productos **ya están** en `branch_stock`.
+**Cuentas sin branch:** 14 de 26 no tienen ninguna branch; **0 de ellas tienen productos**. Las 2 cuentas con stock del Sistema B (`id-redactado`, `id-redactado`) **ya tienen** su branch "Principal" y sus 19 productos **ya están** en `branch_stock`.
 
 **Reescritura del scope original (CHANGES.md §C-21):** el scope asumía "migrar 19 filas de `inventory_stock` + 22 de `inventory_movements` a `branch_stock`/`stock_movements`". La auditoría muestra que esos datos **ya están en `branch_stock`** (insertarlos violaría el UNIQUE `(product_id, branch_id)` o corrompería stock activo con valores stale). El trabajo real es: (a) crear branch por defecto donde falte, (b) **reconciliar `products.stock` → `branch_stock`** para los 636 divergentes (este es el riesgo, no el Sistema B), (c) verificar-y-descartar el Sistema B, (d) cortar lecturas, (e) DROP.
 

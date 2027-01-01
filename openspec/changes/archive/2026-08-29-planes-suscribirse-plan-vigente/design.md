@@ -5,7 +5,7 @@
 - `PlanCard.tsx` L69 / L122: `const isCurrent = plan === currentPlan` → `disabled={isCurrent || loading || isFree}` y `ctaLabel = "Plan actual"`.
 - `PlanComparison.tsx` L59: `if (plan === currentPlan || plan === "gratis") return`.
 
-Ninguno de los dos pregunta si la cuenta **paga** ese tier. `currentPlan` es el plan *efectivo*, y `getEffectivePlan` lo otorga por tres vías distintas: exención de cortesía, trial vigente, o `billing_plan` pago. Las tres producen "acceso", ninguna produce "suscripción". El caso real del 2026-08-29 (`danielsevilla64`, PRO por cortesía con `plan_expires_at` futuro) cayó exactamente en el hueco: acceso sí, suscripción no, botón tampoco.
+Ninguno de los dos pregunta si la cuenta **paga** ese tier. `currentPlan` es el plan *efectivo*, y `getEffectivePlan` lo otorga por tres vías distintas: exención de cortesía, trial vigente, o `billing_plan` pago. Las tres producen "acceso", ninguna produce "suscripción". El caso real del 2026-08-29 (`usuario-redactado`, PRO por cortesía con `plan_expires_at` futuro) cayó exactamente en el hueco: acceso sí, suscripción no, botón tampoco.
 
 Lo que ya existe y este change **no** necesita construir:
 

@@ -52,9 +52,9 @@
 
 > **Esta es la task de homologación manual.** El gate de CI corre `pytest -m "not integration"` y la SALTEA. La corre el orquestador a mano con el cert del PO: `python -m pytest -m integration backend/tests/...`. Necesita el cert real (OQ-5: vía UI o colocación directa en el bucket) + ARCA homo arriba (intermitente).
 
-- [x] 7.1 Escribir el test `@pytest.mark.integration` que ejecuta el flujo real: leer cert+key del bucket → WSAA `loginCms` (ticket de acceso) → WSFEv1 `FECAESolicitar` → aserta que devuelve un CAE real de homologación (CUIT emisor `20422662457`, ambiente `homologacion`)
+- [x] 7.1 Escribir el test `@pytest.mark.integration` que ejecuta el flujo real: leer cert+key del bucket → WSAA `loginCms` (ticket de acceso) → WSFEv1 `FECAESolicitar` → aserta que devuelve un CAE real de homologación (CUIT emisor `XXXXXXXXXXX`, ambiente `homologacion`)
 - [x] 7.2 Colocar el cert real del PO: subir `certificado.crt` a `{account_id}/afip.crt` y `clave_privada.key` a `{account_id}/afip.key` (vía la UI nueva o colocación directa en el bucket — OQ-5)
-- [x] 7.3 Correr A MANO `python -m pytest -m integration` y validar que obtiene un CAE válido de homologación; documentar el resultado → **cierra C-27 task 5.2** — VALIDADO 2026-06-23 vía script local `backend/.afip-homo/run_homo_e2e.py` (gitignoreado): CAE real `86250464989491`, vto 2026-07-03, PV=1, Factura B nº 1, CUIT 20422662457, ambiente homologacion. (El E2E reveló gaps del adapter para facturar de verdad en prod → follow-up aparte.)
+- [x] 7.3 Correr A MANO `python -m pytest -m integration` y validar que obtiene un CAE válido de homologación; documentar el resultado → **cierra C-27 task 5.2** — VALIDADO 2026-06-23 vía script local `backend/.afip-homo/run_homo_e2e.py` (gitignoreado): CAE real `86250464989491`, vto 2026-07-03, PV=1, Factura B nº 1, CUIT XXXXXXXXXXX, ambiente homologacion. (El E2E reveló gaps del adapter para facturar de verdad en prod → follow-up aparte.)
 - [x] 7.4 Confirmar que el invocador del gate de CI excluye `integration` (no se rompió el gate)
 
 ## 8. Frontend — CertUploadSection a dos controles (cert + key)

@@ -27,11 +27,11 @@ for entry in manifest:
         "no imprime la leyenda al pie de la marca": FOOTER not in text,
         "todo lo fiscal esta": all(word in text for word in FISCAL),
         "contacto completo si la marca lo cargo": (not (variant in WITH_CONTACT)) or all(
-            word in text for word in ("Tel: 2617175072", "ventas@sumar.com.ar", "sumar.com.ar")),
+            word in text for word in ("Tel: 2615550101", "contacto@example.com", "example.com")),
         "sin marca no hay contacto": variant != "sin-marca" or not any(
-            word in text for word in ("Tel:", "ventas@sumar.com.ar")),
+            word in text for word in ("Tel:", "contacto@example.com")),
         "solo email: sin telefono ni web": variant != "grafito-solo-email" or (
-            "ventas@sumar.com.ar" in text and "Tel:" not in text),
+            "contacto@example.com" in text and "Tel:" not in text),
         "imagenes embebidas": (
             sum(len(page.images) for page in reader.pages) == (0 if variant in ("sin-marca", "grafito-solo-email") else 1)
             or sum(len(page.images) for page in reader.pages) == len(reader.pages)),

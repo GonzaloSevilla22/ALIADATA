@@ -113,7 +113,7 @@ Dos opciones para la baja de proveedor con saldo abierto:
 
 ### D8 — G14: no contradecir a `planes-suscribirse-plan-vigente`
 
-El CTA habilitado del tier vigente **es el comportamiento especificado** cuando la cuenta no tiene suscripción viva (`billing-ui`, change 2026-08-29 — era exactamente el caso de Daniel). El QA local corrió sin suscripción viva, así que H20 en sí no es un bug de spec sino un riesgo residual: el caso "suscripción viva del mismo tier" debe deshabilitar el CTA (eso el spec ya lo implica con su discriminante) y el backend debe rechazar el alta duplicada. Tasks: test frontend del discriminante en ambos estados + test backend del guard de alta duplicada (hoy no verificado, informe §H20). Si el guard backend no existe, se agrega en el service de payments con 409. OQ-2 para el PO solo si aparece tensión real al implementar.
+El CTA habilitado del tier vigente **es el comportamiento especificado** cuando la cuenta no tiene suscripción viva (`billing-ui`, change 2026-08-29 — era exactamente el caso del cliente). El QA local corrió sin suscripción viva, así que H20 en sí no es un bug de spec sino un riesgo residual: el caso "suscripción viva del mismo tier" debe deshabilitar el CTA (eso el spec ya lo implica con su discriminante) y el backend debe rechazar el alta duplicada. Tasks: test frontend del discriminante en ambos estados + test backend del guard de alta duplicada (hoy no verificado, informe §H20). Si el guard backend no existe, se agrega en el service de payments con 409. OQ-2 para el PO solo si aparece tensión real al implementar.
 
 ### D9 — G16: motivo del gasto + backfill barato
 
