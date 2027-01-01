@@ -1,0 +1,10 @@
+NOTICE:  PASS (setup): cuenta con un miembro por rol y perfil en producción, cuenta sin perfil y usuario con dos cuentas.
+ERROR:  GATE FISCAL-UPSERT (0) la función existe: esperaba [true], obtuve [false]
+ERROR:  GATE FISCAL-UPSERT (1) el dueño pasa a homologación sin error (function public.rpc_upsert_fiscal_profile(jsonb) does not exist): esperaba [<null>], obtuve [42883]
+ERROR:  GATE FISCAL-UPSERT (2) seller cambia el ambiente sqlstate (function public.rpc_upsert_fiscal_profile(jsonb) does not exist): esperaba [P0403], obtuve [42883]
+ERROR:  GATE FISCAL-UPSERT (3) sólo el domicilio sin error (function public.rpc_upsert_fiscal_profile(jsonb) does not exist): esperaba [<null>], obtuve [42883]
+ERROR:  GATE FISCAL-UPSERT (4) alta sin CUIT: esperaba [P0400], obtuve [42883]
+ERROR:  GATE FISCAL-UPSERT (5) clave ajena {"id":"00000000-0000-0000-0000-000000000001"} sqlstate (function public.rpc_upsert_fiscal_profile(jsonb) does not exist): esperaba [P0400], obtuve [42883]
+ERROR:  GATE FISCAL-UPSERT (6) sin modalidad sin error (function public.rpc_upsert_fiscal_profile(jsonb) does not exist): esperaba [<null>], obtuve [42883]
+ERROR:  GATE FISCAL-UPSERT (7) vendedor en la cuenta activa: esperaba [P0403], obtuve [42883]
+ERROR:  function public._fiscal_is_valid_cuit(text) does not exist
