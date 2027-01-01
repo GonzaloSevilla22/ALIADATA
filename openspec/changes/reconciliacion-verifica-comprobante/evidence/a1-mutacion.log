@@ -1,0 +1,30 @@
+ROJO  sin «comparar ImpTotal»: 12 failed, 169 passed in 1.69s
+ROJO  sin «comparar DocTipo»: 10 failed, 171 passed in 1.49s
+ROJO  sin «comparar DocNro»: 12 failed, 169 passed in 2.30s
+ROJO  sin «comparar ImpNeto»: 8 failed, 173 passed in 1.49s
+ROJO  sin «comparar ImpIVA»: 7 failed, 174 passed in 1.61s
+ROJO  sin «complementario ImpTotConc»: 3 failed, 178 passed in 1.49s
+ROJO  sin «complementario ImpOpEx»: 3 failed, 178 passed in 1.36s
+ROJO  sin «complementario ImpTrib»: 4 failed, 177 passed in 1.21s
+ROJO  sin «complementario Concepto»: 3 failed, 178 passed in 1.20s
+ROJO  sin «complementario MonId»: 4 failed, 177 passed in 1.61s
+ROJO  sin «complementario MonCotiz»: 3 failed, 178 passed in 1.29s
+ROJO  sin «complementario EmisionTipo»: 3 failed, 178 passed in 1.43s
+ROJO  sin «complementario CondicionIVAReceptorId»: 3 failed, 178 passed in 0.95s
+ROJO  sin «fecha fuera de la ventana»: 4 failed, 177 passed in 1.20s
+ROJO  sin «fecha ausente o sin ventana»: 8 failed, 173 passed in 1.04s
+ROJO  sin «alicuotas distintas»: 5 failed, 176 passed in 1.04s
+ROJO  sin «alicuotas ausentes en A/B»: 4 failed, 177 passed in 0.88s
+ROJO  sin «eco CbteTipo»: 1 failed, 180 passed in 0.99s
+ROJO  sin «eco PtoVta»: 1 failed, 180 passed in 0.83s
+ROJO  sin «eco CbteDesde»: 2 failed, 179 passed in 0.90s
+ROJO  sin «eco ilegible»: 1 failed, 180 passed in 0.80s
+ROJO  sin «exigido ausente»: 27 failed, 154 passed in 1.29s
+ROJO  sin «distinto»: 43 failed, 138 passed in 1.86s
+ROJO  sin «DocNro ausente con 99»: 1 failed, 180 passed in 0.95s
+ROJO  sin «DocNro ilegible con 99»: 1 failed, 180 passed in 1.05s
+ROJO  sin «sin comprobante»: 1 failed, 180 passed in 0.92s
+ROJO  sin «multiplicidad de alicuotas»: 1 failed, 180 passed in 0.87s
+ROJO  sin «margen de envio»: 2 failed, 179 passed in 1.13s
+ROJO  sin «margen de reloj»: 1 failed, 180 passed in 0.86s
+Resumen: 29 mutantes, 0 sobreviven []
