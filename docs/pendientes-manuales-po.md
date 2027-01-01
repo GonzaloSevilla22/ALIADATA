@@ -213,9 +213,9 @@ Hacelo cuando las pantallas de Factura A y B estén desplegadas. Todo es de prue
 - [x] Avisos de ARCA: la factura al monotributista trajo el aviso de la leyenda y la del Responsable Inscripto inventado, la alerta de CUIT inexistente. Ninguna habla de habilitación pendiente. Anotado 2026-12-31.
 - [x] ARCA no rechazó al emisor. 2026-12-31.
 
-### 15.c Primera emisión real (recién después de que se abra producción)
+### 15.c Primera emisión real
 
-Producción sigue cerrada para Responsables Inscriptos hasta que lo apruebes por escrito. Antes de ese visto bueno hacen falta las cinco pruebas de arriba, las respuestas de la primera cuenta Responsable Inscripto y las del contador sobre los textos de la factura.
+Con tu visto bueno escrito del 2026-12-31, la facturación real queda abierta para Responsables Inscriptos. Lo que te toca es acompañar la primera emisión. La Factura B se puede emitir enseguida; la Factura A, recién cuando la cuenta indique en **Configuración → Fiscal** qué Factura A le habilitó ARCA.
 
 - [ ] Acordá un momento con la primera cuenta y acompañá la emisión.
 - [ ] Primero **una Factura B** chica y real. Verificá el CAE con «Verificar en ARCA» y escaneá el QR.

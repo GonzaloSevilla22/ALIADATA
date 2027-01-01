@@ -129,11 +129,11 @@
 - [x] 11.0a **Bloqueante para abrir producción.** Fijar el ambiente del comprobante al emitir (design D19): columna `fiscal_documents.ambiente` sellada por las dos RPCs de emisión y un disparador, `claim_pending` y `authorize` usan la del comprobante. Migración `20261099000001`. El guard de D18 NO se quita acá
 - [x] 11.0b Cerrar los residuos del camino directo por PostgREST (design D20, D21 y D22). PO 2026-12-31: se cierran los dos. Tercero, `rpc_emit_subscription_payment_cae` sin control de administrador de plataforma: PO 2026-12-31: se suma y se cierra
 - [x] 11.0c Después de que `20261099000001` esté en producción: pasar `_fiscal_invoice_a_block` y `fiscal_profile_repository.get_by_account_id` de `COALESCE(emisor_snapshot->>'ambiente', perfil)` a la columna `ambiente`, y revisar las tres lecturas `fd.*, fp.ambiente` del repositorio (`list_pending`, `list_pending_all`, `list_authorized_without_fecha`; esta última decide a qué ambiente consulta el backfill de fechas). El gate de A1 (bloque 11) simula «otro ambiente» editando `emisor_snapshot`: con la columna inmutable hay que cambiar esa simulación. Hecho 2026-12-31: migración `20261102000001`, espejo y las tres lecturas por la columna; un comprobante sin ambiente no cuenta para el bloqueo y el backfill no lo consulta (`evidence/ESTADO-C1.md`)
-- [ ] 11.0d **Orden de apertura (PR C), en dos pasos** por el despliegue: primero el backend sin el guard de D18, verificado en vivo; después la migración que quita la condición de D14. Con la migración primero, el backend viejo frenaría la primera A o B real hasta el deploy. Paso 1 hecho (2026-12-31): guard D18 retirado del relay; falta verificarlo en vivo y el paso 2
+- [x] 11.0d **Orden de apertura (PR C), en dos pasos** por el despliegue: primero el backend sin el guard de D18, verificado en vivo; después la migración que quita la condición de D14. Con la migración primero, el backend viejo frenaría la primera A o B real hasta el deploy. Paso 1 hecho (2026-12-31): guard D18 retirado del relay; falta verificarlo en vivo y el paso 2. Paso 2 hecho (2026-12-31): migración `20261103000001` (`evidence/ESTADO-C2.md`)
 - [x] 11.1 [PO] Visto bueno escrito para abrir producción, con 10.4 y 10.6 completos. Visto bueno escrito del PO, 2026-12-31. 10.4 completa. 10.6 sigue abierta: el PO decidió abrir sin esperar las respuestas
-- [ ] 11.2 RED: el gate pasa a exigir que un RI en `produccion` emita
-- [ ] 11.3 GREEN: migración que quita la condición de D14, desde el cuerpo vivo, y su rollback de una línea
-- [ ] 11.4 Retirar el mensaje de «disponible pronto»
+- [x] 11.2 RED: el gate pasa a exigir que un RI en `produccion` emita
+- [x] 11.3 GREEN: migración que quita la condición de D14, desde el cuerpo vivo, y su rollback de una línea
+- [x] 11.4 Retirar el mensaje de «disponible pronto»
 - [ ] 11.5 PR, merge y verificación en prod
 - [ ] 11.6 [PO] Primera emisión real acompañada: una B, después una A. Comprobar en ARCA y con el lector de QR
 - [ ] 11.7 Verificar por SQL de sólo lectura que las dos quedaron `authorized`, sin envíos sin confirmar y sin la observación 10234

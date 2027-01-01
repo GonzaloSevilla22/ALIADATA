@@ -111,9 +111,11 @@ export function useClients() {
         name:          client.name,
         email:         client.email        || null,
         phone:         client.phone        || null,
-        tax_id:        client.taxId        || null,
-        iva_condition: client.ivaCondition || null,
-        legal_name:    client.legalName    || null,
+        // receptor-cuit-padron-arca: tri-estado — undefined = NO viaja (el
+        // backend conserva el dato); null = borrar.
+        ...(client.taxId !== undefined ? { tax_id: client.taxId || null } : {}),
+        ...(client.ivaCondition !== undefined ? { iva_condition: client.ivaCondition || null } : {}),
+        ...(client.legalName !== undefined ? { legal_name: client.legalName || null } : {}),
         // cobranzas-vencimientos (D14): tri-estado — undefined = NO viaja
         // (el backend PRESERVA el plazo configurado); null = limpiar (vuelve
         // a heredar el default de la cuenta); numero = setear.

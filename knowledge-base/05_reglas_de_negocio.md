@@ -472,3 +472,12 @@ El crédito de una `credit_note`/`debit_note` cancela **primero los cargos de su
 
 ### RN-ED5 — Cada edición queda en el historial de cambios
 Toda edición (con o sin dinero) deja una entrada en `audit_logs` en la misma transacción —quién, cuándo, antes y después de importe, fecha, forma de pago, parte y sucursal, el plan de dinero ejecutado, el comprobante anulado y el motivo opcional— y se muestra en el **«Historial de cambios»** del detalle de la venta, la compra y el gasto (carga diferida, más reciente primero). El campo «Motivo del cambio» del formulario es opcional.
+
+## Dominio: Facturación fiscal — receptor
+
+### RN-FR1 — Un CUIT que ARCA observó como inexistente frena las facturas siguientes (`receptor-cuit-padron-arca`, Entrega A, 2026-12-31)
+Si ARCA autorizó un comprobante con la observación **10238** a un CUIT, la app rechaza toda Factura A, B o C con DocTipo 80 a ese CUIT **en la misma cuenta y el mismo ambiente**, antes de reservar número (`client_cuit_observed`). La venta se registra igual: el freno es sobre la factura. No se escribe ninguna marca: se **deriva** de los comprobantes con CAE (también el congelado por colisión de número), así que cambiar el CUIT del cliente lo levanta y dos fichas con el mismo CUIT quedan frenadas por igual (la comparación ignora guiones). No alcanza a notas de crédito, a receptores sin DocTipo 80 ni a otras cuentas. El POS con comprobante no manda el documento del receptor a ARCA, así que tampoco lo alcanza.
+
+### RN-FR2 — Sólo dueño o administrador puede declarar correcto un CUIT frenado
+La confirmación toma el CUIT de la ficha del cliente y el ambiente del perfil fiscal (nunca como parámetro), exige un freno activo, guarda quién y cuándo con la hora del servidor y deja rastro en `audit_logs` sin el CUIT. Una observación 10238 posterior vuelve a frenar.
+

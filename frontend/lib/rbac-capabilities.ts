@@ -120,6 +120,12 @@ export const CAN_MODIFY_ANY_DOCUMENT: readonly OrgRole[] = ["owner", "admin"]
 export const CAN_CORRECT_MONEY: readonly OrgRole[] = ["owner", "admin"]
 
 /**
+ * receptor-cuit-padron-arca (D3) — declarar correcto un CUIT que ARCA observó como inexistente. Espejo de
+ * `CAN_CONFIRM_RECEPTOR` de `backend/core/rbac.py` (y, con su migración, de `rpc_confirm_receptor_cuit`).
+ */
+export const CAN_CONFIRM_RECEPTOR: readonly OrgRole[] = ["owner", "admin"]
+
+/**
  * ¿Alguno de los roles activos del usuario habilita la capacidad?
  *
  * Mientras el conjunto no resolvió (`rolesResolved === false`) responde `true`:

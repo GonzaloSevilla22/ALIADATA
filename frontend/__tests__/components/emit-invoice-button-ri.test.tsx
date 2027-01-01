@@ -217,19 +217,21 @@ describe("Responsable Inscripto — vista previa antes de emitir", () => {
     expect(await within(dialog).findByRole("heading", { name: "Factura A" })).toBeInTheDocument()
   })
 
-  it("en producción cerrada muestra el mensaje del cierre, sin error crudo ni reintento", async () => {
+  it("un rechazo sin traducción propia muestra el motivo sin el código y deja reintentar", async () => {
     previewResponses = [new PythonApiError(
-      "ri_production_not_enabled: la Factura A y B estará disponible pronto.", 403,
-      { code: "ri_production_not_enabled" },
-    )]
+      "Sin permiso: codigo_sin_traduccion: la base explica el motivo.", 403,
+      { code: "codigo_sin_traduccion" },
+    ), preview()]
     const user = userEvent.setup()
     renderButton()
     const dialog = await openDialog(user)
 
-    expect(await within(dialog).findByText("La Factura A y B estará disponible pronto.")).toBeInTheDocument()
-    expect(dialog).not.toHaveTextContent("ri_production_not_enabled")
-    expect(within(dialog).queryByRole("button", { name: "Reintentar" })).toBeNull()
+    const alert = await within(dialog).findByRole("alert")
+    expect(alert).toHaveTextContent("La base explica el motivo.")
+    expect(dialog).not.toHaveTextContent("codigo_sin_traduccion")
     expect(within(dialog).getByRole("button", { name: /^Emitir/ })).toBeDisabled()
+    await user.click(within(dialog).getByRole("button", { name: "Reintentar" }))
+    expect(await within(dialog).findByRole("heading", { name: "Factura A" })).toBeInTheDocument()
   })
 
   it("ya no muestra «Facturación A/B no disponible aún»", async () => {

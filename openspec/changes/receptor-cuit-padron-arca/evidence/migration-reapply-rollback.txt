@@ -1,0 +1,19 @@
+# Reaplicación y rollback de 20261104000001 en la base local.
+## reapply 1
+NOTICE:  receptor-cuit-freno (introspección): OK — un CUIT observado frena A, B y C; lo confirman dueño y administrador.
+rc=0
+## reapply 2
+NOTICE:  receptor-cuit-freno (introspección): OK — un CUIT observado frena A, B y C; lo confirman dueño y administrador.
+rc=0
+schema (constraints + firmas + ACL) idéntico tras reaplicar
+cuerpos: _fiscal_sale_invoice_plan=ae0fb64bdac6cf790939ceba1dbdfd48 rpc_emit_pending_cae=5af0dd1d48ac048b42814dd66c293a2a
+## rollback (dos veces)
+rc=0
+rc=0
+cuerpos: _fiscal_sale_invoice_plan=491319cdca250c0c88ef9caa0eaad9ff rpc_emit_pending_cae=16bb191c76ec1f4b740880a486752acb
+## reapply tras rollback
+NOTICE:  receptor-cuit-freno (introspección): OK — un CUIT observado frena A, B y C; lo confirman dueño y administrador.
+rc=0
+cuerpos: _fiscal_sale_invoice_plan=ae0fb64bdac6cf790939ceba1dbdfd48 rpc_emit_pending_cae=5af0dd1d48ac048b42814dd66c293a2a
+schema idéntico tras rollback + reapply
+definiciones: _fiscal_receptor_block:1 _fiscal_sale_invoice_plan:1 rpc_confirm_receptor_cuit:1 rpc_emit_pending_cae:1

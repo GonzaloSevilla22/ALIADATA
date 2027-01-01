@@ -298,20 +298,20 @@ En la misma consulta se anota la forma de `FchProceso`. **A2 no se mergea sin es
 | Change | Qué comparte | Regla |
 |---|---|---|
 | `v31-wsaa-ticket-cache` | `wsfe_adapter.py`: su Entrega B cambia cómo se obtiene el ticket y reintenta consultas. También el puerto y el script de fechas | Sus Entregas A y B ya están en `main` (#730 y #732; la caché vale sólo en homologación). A1 parte de ese código: se tocan zonas distintas del mismo archivo. Su candado de construcción alcanza a la auditoría y al script de D10: los dos usan la factory |
-| `factura-a-b-responsable-inscripto` | `cae_relay_processor.py` y `fiscal_document_repository.py`, en el primer paso de su apertura de producción, ya en `main` (#729; detalle abajo) | Sin conflicto de lógica. Abrir A y B suma emisores que ya facturan con otro sistema: con ese primer paso adentro, la Entrega A es más urgente |
-| `receptor-cuit-padron-arca` | Su freno se deriva de las observaciones guardadas | Sin conflicto. Este change evita que la observación de una factura ajena frene a un cliente nuestro |
+| `factura-a-b-responsable-inscripto` | `cae_relay_processor.py` y `fiscal_document_repository.py`, en su apertura de producción, ya completa en `main` (#729 y #733; detalle abajo) | Sin conflicto de lógica. Abrir A y B suma emisores que ya facturan con otro sistema: con la apertura hecha, la Entrega A es más urgente |
+| `receptor-cuit-padron-arca` | Su freno se deriva de las observaciones guardadas, y su Entrega A ya está en `main` (#736) | Sin conflicto. Este change evita que la observación de una factura ajena frene a un cliente nuestro |
 | `fiscal-config-rol-guard` | `FiscalSettings.tsx` ya mergeado; su delta modifica «UI de configuración fiscal» | El aviso de D12 va como requirement nuevo, para que los deltas no se pisen |
 | `receptor-condiciones-iva-restantes` (propose mergeado el 2026-12-31, espera al PO) | La tabla `_CONDICION_IVA_RECEPTOR_ID`: ese change la lleva a un módulo puro propio (`receptor_condition.py`) y le suma tres condiciones | Una sola tabla. El que llegue segundo importa la del primero, sin copiarla (D6). La comparación usa la misma tabla que el envío, así que una condición nueva queda cubierta sin tocar este change |
 
-**Apertura de producción de `factura-a-b-responsable-inscripto`.** El primer paso se mergeó el 2026-12-31 (#729). Verificado en `main`:
+**Apertura de producción de `factura-a-b-responsable-inscripto`.** Se completó el 2026-12-31 en dos pasos (#729 y #733). Verificado en `main`:
 
 - Retiró el guard D18 de `process_document` (la constante `_RI_CLOSED_IN_PRODUCTION` y el bloque «RI cerrado en producción»): ya no existe. No tocó `_reconcile_marked_document`, `reconcile_submitted` ni `ReconcileResponse`.
 - `list_pending`, `list_pending_all` y `list_authorized_without_fecha` leen el ambiente del comprobante.
-- La emisión de A y B en producción sigue cerrada hasta el segundo paso de esa apertura.
+- La Factura A y B quedó habilitada en producción para Responsables Inscriptos.
 
-Consecuencias para este change: el apply parte de `origin/main` actualizado; las líneas citadas acá y en la evidencia son de `5681486e` y ya se corrieron (hoy `_reconcile_marked_document` empieza en la 366 y `_consultar_fecompconsultar` en la 1031), así que manda el nombre de la función; y cuando esa apertura termine también se van a reconciliar Facturas A y B de producción, que la comparación ya cubre.
+Consecuencias para este change: el apply parte de `origin/main` actualizado; las líneas citadas acá y en la evidencia son de `5681486e` y ya se corrieron, así que manda el nombre de la función; y desde ahora también se reconcilian Facturas A y B de producción, que la comparación ya cubre.
 
-**Número de migración.** `20261101000001`, `20261102000001` y `20261105000001` ya están tomados. Las Entregas B y C usan el próximo libre al momento de cada apply.
+**Número de migración.** La última en `main` al actualizar este documento es `20261105000001`. Las Entregas B y C usan el próximo libre al momento de cada apply.
 
 Las Entregas B y C suman gates a `KPI_Validation.yml` y a `MONEY_GATES`: conflicto textual, se rebasa.
 

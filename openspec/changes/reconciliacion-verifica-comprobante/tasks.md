@@ -89,7 +89,7 @@
 ## 11. Entrega B — el rechazo como prueba: base
 
 - [ ] 11.1 Con lo anotado en 6.4, decidir si `FchProceso` sirve (D9) y dejarlo escrito en el design. Si no trae hora o no se puede confirmar el huso, 12.6 no se hace
-- [ ] 11.2 Elegir el próximo número de migración libre mirando `main`, los PR abiertos y las ramas en curso (`20261101000001`, `20261102000001` y `20261105000001` ya están tomados). Tomar los md5 vivos de las cinco funciones del relay
+- [ ] 11.2 Elegir el próximo número de migración libre mirando `main`, los PR abiertos y las ramas en curso (la última en `main` al escribir esto es `20261105000001`). Tomar los md5 vivos de las cinco funciones del relay
 - [ ] 11.3 Red de seguridad: los gates SQL fiscales existentes, en verde en el stack local
 - [ ] 11.4 (RED) Gate `supabase/tests/test_fiscal_rechazo_explicito.sql`, que **ejecuta** la función: escribe con marca y número correctos; se niega sin marca, con otro número, congelado, autorizado o inexistente; una marca nueva con el mismo número deja el registro sin efecto; permisos por rol
 - [ ] 11.5 (GREEN) Migración: tres columnas NULL y `rpc_fiscal_document_record_submit_rejection`, `SECURITY DEFINER`, `search_path`, `REVOKE` y `GRANT` en el mismo archivo, `COMMENT`. Reaplicable. Rollback en `supabase/migrations_bak/`

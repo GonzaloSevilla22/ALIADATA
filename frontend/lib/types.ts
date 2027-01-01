@@ -985,9 +985,16 @@ export interface Client {
  * cliente. No exige los derivados (`lastPurchase`, `totalSpent`: los calcula el
  * servidor) y admite `null` en el contacto (vacío = sin dato). Un `Client`
  * completo sigue siendo un `NewClientInput` válido. */
-export type NewClientInput = Omit<Client, "id" | "email" | "phone" | "lastPurchase" | "totalSpent"> & {
+export type NewClientInput = Omit<
+  Client,
+  "id" | "email" | "phone" | "lastPurchase" | "totalSpent" | "taxId" | "ivaCondition" | "legalName"
+> & {
   email?: string | null
   phone?: string | null
+  // receptor-cuit-padron-arca: en la edición, `null` borra y `undefined` no viaja.
+  taxId?: string | null
+  ivaCondition?: IvaCondition | null
+  legalName?: string | null
   lastPurchase?: string
   totalSpent?: number
 }

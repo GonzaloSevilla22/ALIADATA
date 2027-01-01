@@ -53,6 +53,8 @@ import { FiscalDocumentBadge, type FiscalDocumentStatus } from "@/components/fis
 import { EmitirComprobanteDialog } from "@/components/fiscal/EmitirComprobanteDialog"
 import { ArcaObservations } from "@/components/fiscal/ArcaObservations"
 import { RiInvoiceDialog } from "@/components/fiscal/RiInvoiceDialog"
+import { ReceptorBlockDialog } from "@/components/fiscal/ReceptorBlockDialog"
+import { isReceptorBlockCode, type ReceptorBlockCode } from "@/lib/fiscal-receptor-block"
 import { useEmitInvoice, type EmitInvoiceInput } from "@/hooks/data/use-sales-orders"
 import { useCanInvoice } from "@/hooks/useCanInvoice"
 import { PythonApiError } from "@/lib/api/python-api-error"
@@ -116,6 +118,8 @@ export function EmitInvoiceButton({
   const [preselectedPvId, setPreselectedPvId] = useState<string | null>(null)
   // Factura A y B: rechazo que se resuelve en el diálogo, y lo que ARCA observó.
   const [notice, setNotice] = useState<string | null>(null)
+  // Factura C frenada por el CUIT: no hay vista previa donde mostrarlo.
+  const [receptorBlock, setReceptorBlock] = useState<ReceptorBlockCode | null>(null)
   const [comprobanteType, setComprobanteType] = useState<string | null>(null)
   const [observations, setObservations] = useState<ArcaObservation[]>([])
   const queryClient = useQueryClient()
@@ -204,12 +208,17 @@ export function EmitInvoiceButton({
       const msg = err instanceof Error ? err.message : "Error al emitir el comprobante"
       const code = err instanceof PythonApiError ? err.code : undefined
       // Lo que se ve dejó de ser lo que saldría: se recalcula sin cerrar.
-      if (isRi && (code === "invoice_plan_changed" || code === "invoice_data_incomplete")) {
+      if (isRi && (code === "invoice_plan_changed" || code === "invoice_data_incomplete" || isReceptorBlockCode(code))) {
         setNotice(msg)
         void queryClient.invalidateQueries({ queryKey: queryKeys.invoicePreview.all() })
         return
       }
       setDialogOpen(false)
+      // Sin `onEmitFailed`: en /ventas desmonta la fila y se llevaría el diálogo.
+      if (isReceptorBlockCode(code)) {
+        setReceptorBlock(code)
+        return
+      }
       toast.error(msg)
       onEmitFailed?.()
     }
@@ -251,6 +260,10 @@ export function EmitInvoiceButton({
           </>
         )}
       </Button>
+
+      {receptorBlock && (
+        <ReceptorBlockDialog code={receptorBlock} clientId={clientId} onClose={() => setReceptorBlock(null)} />
+      )}
 
       {isRi && dialogOpen && (
         <RiInvoiceDialog

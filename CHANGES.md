@@ -5010,6 +5010,23 @@ No toca `rpc_emit_sale_invoice`, `_c29_confirm_order_core` ni la emisión de sus
 
 ---
 
+## Change `receptor-cuit-padron-arca` — APPLY Entrega A 2026-12-31 (governance **CRÍTICO**, aprobado por el PO sólo para la Entrega A)
+
+**Qué entra.** Un CUIT que ARCA observó como inexistente (10238) frena las Facturas A, B y C siguientes a ese CUIT, en la misma cuenta y ambiente.
+- **Base** (migración `20261104000001_receptor_cuit_freno`): tabla `fiscal_receptor_checks` (lectura por cuenta activa, sin escritura de la aplicación), `_fiscal_receptor_block` (deriva el freno de `fiscal_documents`; el camino del CAE no cambia), `rpc_confirm_receptor_cuit` (dueño y administrador) y el bloque del freno en `_fiscal_sale_invoice_plan` y `rpc_emit_pending_cae`.
+- **Backend**: `CAN_CONFIRM_RECEPTOR`, `POST /fiscal/receptor-checks/confirm`, el código del freno en la emisión, y `PUT /clients/{id}` que ahora borra el CUIT, la condición y la razón social cuando llegan vacíos.
+- **Frontend**: bloqueo en la vista previa con «Corregir el CUIT del cliente» y «El CUIT es correcto», diálogo en la Factura C y formulario de cliente.
+
+**Verificación.** Gate `test_receptor_cuit_freno.sql` (rojo antes, verde después), reaplicación y rollback ensayados, integración por HTTP contra Postgres real. Detalle en `openspec/changes/receptor-cuit-padron-arca/evidence/`.
+
+**Hallazgo del apply.** `_c29_confirm_order_core` llama a `rpc_emit_pending_cae` sin el documento del receptor: el POS con comprobante no manda CUIT a ARCA.
+
+**Orden de migraciones.** `20261105000001` ya está en producción; `deploy.yml` aplica `20261104000001` con `--include-all`.
+
+**Sigue.** PR y merge, verificación en producción, humo del PO en homologación (tarea 6.3). Entregas B y C sin aprobar.
+
+---
+
 ## Change `reconciliacion-verifica-comprobante` — PROPOSE 2026-12-31 (sólo artefactos; governance **CRÍTICO**: sin código hasta la aprobación del PO)
 
 **Pedido.** Antes de adoptar un CAE en la reconciliación, comprobar que el comprobante que ARCA tiene en ese número es el nuestro; decidir qué hacer si no lo es, y si conviene avisar que el punto de venta debe ser exclusivo.
@@ -5018,6 +5035,6 @@ No toca `rpc_emit_sale_invoice`, `_c29_confirm_order_core` ni la emisión de sus
 **Límite.** Una factura ajena idéntica no se distingue por su contenido. La B cierra ese caso en la carrera; queda el envío perdido sin respuesta.
 **Fuera.** Pantalla para liberar congelados y notas de crédito.
 **Superficie.** Sin pantalla nueva: el comprobante en `/ventas`, `/ventas/ordenes`, presupuestos, remitos y `/admin/pagos`, y el aviso en Configuración → AFIP y `/configuracion/fiscal`.
-**Orden.** La corrida de la auditoría va después de la Entrega C de `v31-wsaa-ticket-cache` (sus Entregas A y B ya están en `main`). El primer paso de la apertura de producción de `factura-a-b-responsable-inscripto` también (#729): eso vuelve más urgente la Entrega A.
+**Orden.** La corrida de la auditoría va después de la Entrega C de `v31-wsaa-ticket-cache` (sus Entregas A y B ya están en `main`). La apertura de producción de `factura-a-b-responsable-inscripto` también está completa (#729 y #733): eso vuelve más urgente la Entrega A.
 **Candidatos que deja.** `fiscal-alerta-pv-compartido`: avisar cuando la numeración de ARCA avanza entre dos facturas nuestras. `fiscal-cuit-emisor-fijado`: el relay consulta con el CUIT actual del perfil, no con el del envío (leído, no ejecutado; 0 pendientes hoy). `fiscal-liberar-congelado-guiado`. `fiscal-origen-de-la-autorizacion`.
 **Espera del PO.** Las cinco OQs de `proposal.md` y saber si algún cliente comparte el punto de venta con otro sistema.

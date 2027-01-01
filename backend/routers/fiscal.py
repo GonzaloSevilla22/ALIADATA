@@ -12,6 +12,8 @@ Endpoints:
   POST /fiscal/points-of-sale/{id}/default — marcar PV predeterminado (punto-venta-seleccion)
   DELETE /fiscal/points-of-sale/default    — dejar la cuenta sin predeterminado
   POST /fiscal/documents/emit   — emitir comprobante pending_cae (OQ-3)
+  POST /fiscal/receptor-checks/confirm — dueño o administrador declaran correcto el CUIT de un
+                                    cliente frenado (receptor-cuit-padron-arca)
   GET  /fiscal/documents/{id}/pdf — factura impresa (PDF) de un comprobante autorizado
                                     (factura-fiscal-imprimible; ?disposition, ?copia)
   POST /fiscal/documents/process-pending-cron — relay del CAE (máquina, pg_cron, Bearer secret)
@@ -49,9 +51,11 @@ from backend.core.config import settings  # noqa: F401 — los tests del relay l
 from backend.core.guards import require_relay_secret
 from backend.core.database import get_db_conn, get_service_conn
 from backend.core.deps import get_account_id
+from backend.repositories.client_repository import ClientRepository
 from backend.repositories.document_branding_repository import DocumentBrandingRepository
 from backend.repositories.fiscal_document_repository import FiscalDocumentRepository
 from backend.repositories.fiscal_profile_repository import FiscalProfileRepository
+from backend.repositories.fiscal_receptor_repository import FiscalReceptorRepository
 from backend.repositories.point_of_sale_repository import PointOfSaleRepository
 from backend.schemas.fiscal import (
     EmitPendingCAERequest,
@@ -60,9 +64,10 @@ from backend.schemas.fiscal import (
     FiscalProfileOut,
     PointOfSaleCreate,
     PointOfSaleOut,
+    ReceptorConfirmIn,
 )
 from backend.services.fiscal import fiscal_profile_service as svc
-from backend.services.fiscal import invoice_print_service
+from backend.services.fiscal import invoice_print_service, receptor_check_service
 from backend.services.fiscal.adapter_factory import build_cae_adapter, build_cae_adapter_from_settings
 
 logger = logging.getLogger(__name__)
@@ -181,6 +186,23 @@ async def clear_default_point_of_sale(
 ) -> Response:
     await svc.clear_default_point_of_sale(
         PointOfSaleRepository(conn), auth, str(account_id), conn=conn
+    )
+    return Response(status_code=204)
+
+
+# ── CUIT del receptor ─────────────────────────────────────────────────────────
+
+@router.post("/receptor-checks/confirm", status_code=204)
+async def confirm_receptor_cuit(
+    payload: ReceptorConfirmIn,
+    auth: dict = Depends(get_current_user),
+    account_id: uuid.UUID = Depends(get_account_id),
+    conn: asyncpg.Connection = Depends(get_db_conn),
+) -> Response:
+    """Levanta el freno por CUIT observado. El guard de rol vive en el service."""
+    await receptor_check_service.confirm_receptor_cuit(
+        FiscalReceptorRepository(conn), ClientRepository(conn), auth, str(account_id),
+        payload.client_id, conn=conn,
     )
     return Response(status_code=204)
 

@@ -32,6 +32,8 @@ def _blank_is_null(value: object) -> object:
 FiscalAddress = Annotated[
     Annotated[str, Field(max_length=200)] | None, BeforeValidator(_blank_is_null)
 ]
+# receptor-cuit-padron-arca (D14): en la edición, vaciar CUIT o razón social los borra.
+ClearableText = Annotated[str | None, BeforeValidator(_blank_is_null)]
 
 
 class ClientCreate(BaseModel):
@@ -52,9 +54,10 @@ class ClientUpdate(BaseModel):
     name: str | None = None
     email: str | None = None
     phone: str | None = None
-    tax_id: str | None = None
+    # receptor-cuit-padron-arca: tri-estado — ausente preserva, null o vacío borra.
+    tax_id: ClearableText = None
     iva_condition: IvaCondition | None = None
-    legal_name: str | None = None
+    legal_name: ClearableText = None
     # cobranzas-vencimientos (D14): tri-estado — ausente preserva, null
     # explicito limpia (vuelve a heredar), valor setea. La distincion la
     # resuelve el service via model_fields_set.

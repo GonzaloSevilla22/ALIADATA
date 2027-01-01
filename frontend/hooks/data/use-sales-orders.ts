@@ -17,6 +17,7 @@ import { useQuery, useMutation, useQueryClient } from "@tanstack/react-query"
 import { pythonClient } from "@/lib/api/python-client"
 import { PythonApiError } from "@/lib/api/python-api-error"
 import { queryKeys } from "@/lib/query-keys"
+import { RECEPTOR_BLOCK_MESSAGES } from "@/lib/fiscal-receptor-block"
 import { invalidateAfterSale } from "@/lib/query-invalidation"
 import type { PaymentMethodKind } from "@/lib/types"
 import type { FiscalReadModelRow } from "@/lib/fiscal-comprobante"
@@ -138,10 +139,11 @@ export interface QuickSaleInput {
 
 /** factura-a-b-responsable-inscripto: rechazos propios de la Factura A y B. */
 const INVOICE_AB_MESSAGES: Record<string, string> = {
+  // receptor-cuit-padron-arca: el freno por CUIT (también en la Factura C).
+  ...RECEPTOR_BLOCK_MESSAGES,
   invoice_plan_changed:
     "La venta cambió desde que la revisaste. Mirá la vista previa y confirmá de nuevo.",
   invoice_data_incomplete: "Faltan datos para emitir la factura.",
-  ri_production_not_enabled: "La Factura A y B estará disponible pronto.",
   invoice_a_mode_missing: "Indicá en la configuración fiscal qué Factura A te habilitó ARCA.",
   invoice_a_mode_unsupported: "La app todavía emite sólo la Factura A sin leyenda.",
   invoice_a_habilitation_pending:
@@ -150,6 +152,9 @@ const INVOICE_AB_MESSAGES: Record<string, string> = {
   receptor_invalid_for_type: "El cliente no corresponde a ese tipo de factura. Revisá sus datos.",
   iva_breakdown_invalid: "No pudimos calcular el IVA de esta venta. Revisá sus líneas y probá de nuevo.",
 }
+
+/** Rótulos técnicos de un rechazo de la base: `Sin permiso: codigo_interno: `. */
+const TECHNICAL_PREFIX = /^(?:(?:Sin permiso|Conflicto|Payload inválido|No encontrado): )?[a-z0-9]+(?:_[a-z0-9]+)+: /
 
 export function translateEmitInvoiceError(message: string, code?: string): string {
   const own = Object.keys(INVOICE_AB_MESSAGES).find((key) => code === key || message.includes(key))
@@ -182,6 +187,10 @@ export function translateEmitInvoiceError(message: string, code?: string): strin
   // genérico "Error interno de base de datos."). Ese texto nunca va al toast.
   if (message.startsWith("Error de base de datos") || message.startsWith("Error interno"))
     return "No pudimos emitir el comprobante. Probá de nuevo en unos minutos."
+  // Rechazo sin traducción propia (p. ej. la base y el frontend de distinta
+  // versión durante un despliegue): queda la explicación, sin el código.
+  const reason = message.replace(TECHNICAL_PREFIX, "")
+  if (reason !== message) return reason.charAt(0).toUpperCase() + reason.slice(1)
   return message || "Error al emitir el comprobante."
 }
 

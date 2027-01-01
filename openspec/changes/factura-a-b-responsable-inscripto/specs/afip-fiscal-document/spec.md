@@ -163,21 +163,33 @@ Para un emisor RI, el sistema SHALL derivar el documento del receptor por su can
 
 ---
 
-### Requirement: Apertura gradual de la emisión RI por ambiente
+### Requirement: Emisión A y B en el ambiente del perfil
 
-El sistema SHALL habilitar la emisión A y B primero sólo para perfiles con `ambiente = 'homologacion'`. Mientras producción no esté abierta, SHALL rechazar en la base la emisión de un RI en `produccion` con `P0401 ri_production_not_enabled`, por cualquier camino, y la interfaz SHALL explicarlo. La apertura de producción SHALL ser una migración separada, posterior a la validación en homologación y a la aprobación explícita del PO.
+El sistema SHALL permitir a un emisor Responsable Inscripto emitir Factura A y B en el ambiente de su perfil fiscal, `homologacion` o `produccion`, por cualquier camino y con los mismos controles en los dos: tipo según el receptor, desglose de IVA, datos del receptor y, para la Factura A, la modalidad confirmada. El comprobante SHALL guardar el ambiente en el que se emitió y SHALL enviarse a ARCA con la credencial de plataforma de ese ambiente.
 
-#### Scenario: Producción todavía cerrada
+#### Scenario: Factura B en producción
 
-- **GIVEN** una cuenta RI con `ambiente = 'produccion'` y la apertura sin aplicar
-- **WHEN** intenta facturar, desde la app o llamando a la RPC
-- **THEN** se rechaza con `ri_production_not_enabled` y no se crea comprobante
+- **GIVEN** una cuenta RI con `ambiente = 'produccion'` y una venta a consumidor final sin bloqueos
+- **WHEN** la factura, desde la app o llamando a la RPC
+- **THEN** se crea una Factura B en `pending_cae` con ambiente `produccion`
 
-#### Scenario: Producción abierta
+#### Scenario: Factura A en producción sin modalidad confirmada
 
-- **GIVEN** la migración de apertura aplicada
-- **WHEN** una cuenta RI en `produccion` factura una venta sin bloqueos
-- **THEN** se crea el comprobante A o B en `pending_cae`
+- **GIVEN** una cuenta RI en `produccion` que no indicó qué Factura A le habilitó ARCA
+- **WHEN** factura a un cliente Responsable Inscripto
+- **THEN** se rechaza con `invoice_a_mode_missing` y no se crea comprobante
+
+#### Scenario: Factura A en producción con modalidad confirmada
+
+- **GIVEN** la misma cuenta después de confirmar la modalidad sin leyenda
+- **WHEN** factura esa venta
+- **THEN** se crea una Factura A en `pending_cae` con ambiente `produccion`
+
+#### Scenario: Homologación
+
+- **GIVEN** una cuenta RI con `ambiente = 'homologacion'`
+- **WHEN** factura una venta sin bloqueos
+- **THEN** el comprobante A o B nace con ambiente `homologacion` y se envía a homologación
 
 ---
 

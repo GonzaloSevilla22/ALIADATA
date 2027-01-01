@@ -1,0 +1,11 @@
+# Integración con las funciones de hoy (20261103000001 sin aplicar).
+E   KeyError: 'comprobante_type'
+./backend\tests\test_factura_ab_integration.py:285: KeyError: 'comprobante_type'
+E   KeyError: 'comprobante_type'
+./backend\tests\test_factura_ab_integration.py:285: KeyError: 'comprobante_type'
+E   AssertionError: {"type":"about:blank","title":"Prohibido","status":403,"detail":"ri_production_not_enabled: la Factura A y B estará disponible pronto.","code":"ri_production_not_enabled"}
+./backend\tests\test_factura_ab_integration.py:349: AssertionError: {"type":"about:blank","title":"Prohibido","status":403,"detail":"ri_production_not_enabled: la Factura A y B estará disponible pronto.","code":"ri_production_not_enabled"}
+FAILED backend\tests\test_factura_ab_integration.py::test_preview_and_emission_agree[responsable_inscripto-30712345671-factura_a-produccion]
+FAILED backend\tests\test_factura_ab_integration.py::test_preview_and_emission_agree[consumidor_final-30111222-factura_b-produccion]
+FAILED backend\tests\test_factura_ab_integration.py::test_in_production_without_a_confirmed_mode_only_the_factura_b_goes_out
+3 failed, 2 passed, 26 deselected in 11.86s

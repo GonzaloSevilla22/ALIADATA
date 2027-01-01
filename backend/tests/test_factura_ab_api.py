@@ -174,7 +174,6 @@ class TestInvoicePreview:
         ("sqlstate", "message", "status", "code"),
         [("P0404", "sales_order_not_found: no", 404, "sales_order_not_found"),
          ("P0422", "invoice_preview_not_applicable: no", 422, "invoice_preview_not_applicable"),
-         ("P0401", "ri_production_not_enabled: pronto", 403, "ri_production_not_enabled"),
          ("P0409", "already_invoiced: ya", 409, "already_invoiced")],
     )
     async def test_preview_database_rejections_keep_their_code(
@@ -308,8 +307,7 @@ class TestEmitPendingCaeGuard:
         ("sqlstate", "message", "status", "code"),
         [("P0422", "invalid_comprobante_for_issuer: no", 422, "invalid_comprobante_for_issuer"),
          ("P0422", "iva_breakdown_invalid: falta", 422, "iva_breakdown_invalid"),
-         ("P0422", "receptor_invalid_for_type: no", 422, "receptor_invalid_for_type"),
-         ("P0401", "ri_production_not_enabled: pronto", 403, "ri_production_not_enabled")],
+         ("P0422", "receptor_invalid_for_type: no", 422, "receptor_invalid_for_type")],
     )
     async def test_guard_rejection_is_a_4xx_with_a_stable_code(
         self, async_client, mock_pool, sqlstate, message, status, code,

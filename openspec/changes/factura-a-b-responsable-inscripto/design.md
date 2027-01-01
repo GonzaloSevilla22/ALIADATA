@@ -281,6 +281,8 @@ Los PR A y B dejan la emisión RI habilitada **sólo** con `ambiente='homologaci
 
 *Alternativa descartada:* variable de entorno en el backend. No cubre el acceso directo por PostgREST.
 
+**ABIERTA el 2026-12-31** (tarea 11.3, visto bueno escrito del PO): la migración `20261103000001_ri_produccion_abierta.sql` quita la condición de las dos funciones y nadie emite ya `ri_production_not_enabled`. Lo de arriba describe el período anterior. La tarea 10.6 (respuestas de la primera cuenta y del contador) sigue abierta por decisión del PO. Rollback: `migrations_bak/rollback_20261103000001_ri_produccion_abierta.sql`, que vuelve a cerrar.
+
 ### D15 — Verificación
 
 1. **Gate SQL** `test_factura_ab_responsable_inscripto.sql`, que **ejecuta** la emisión: A, B, multialícuota, venta manual promovida, orden del POS, cada bloqueo, el guard llamado directo, el cierre de producción, otra cuenta y una C comparada campo por campo con la de hoy.
@@ -351,6 +353,8 @@ Otro código se guarda igual y se muestra con el mensaje de ARCA.
 
 **Desde 11.0 (D19)** el ambiente queda fijado al emitir, el hueco está cerrado para todos los tipos y este guard es redundante (ningún A o B puede nacer en `produccion` mientras D14 siga cerrado). Se retira en el PR C: quitarlo es código del backend y va con la apertura.
 
+Desde la apertura (`20261103000001`) sí nacen A y B en `produccion`: el envío va al ambiente guardado en el comprobante (D19), así que el hueco que cubría este guard sigue cerrado.
+
 ### D19 — El comprobante guarda su ambiente (11.0a)
 
 **Problema.** `fiscal_documents` no tenía ambiente propio. `rpc_fiscal_document_claim_pending` devolvía el del perfil al reclamar, así que un `pending_cae` se enviaba y se reconciliaba en el ambiente vigente en ese momento: una Factura C de homologación salía real si el perfil pasaba a producción antes del envío, y un envío marcado en producción se reconciliaba contra homologación (ARCA respondería «no existe» sobre un comprobante real). `rpc_fiscal_document_authorize` además congelaba en `emisor_snapshot.ambiente` el del perfil.
@@ -359,7 +363,7 @@ Otro código se guarda igual y se muestra con el mensaje de ARCA.
 
 1. `fiscal_documents.ambiente text`, con `CHECK` de valores y `CHECK (status <> 'pending_cae' OR ambiente IS NOT NULL)`.
 2. Backfill antes de los `CHECK`: desde `emisor_snapshot->>'ambiente'` si es válido; los `pending_cae` (marcados y congelados incluidos), el ambiente actual del perfil; los terminales sin foto quedan NULL («no registrado», no se inventa). No produce efectos: los disparadores de `UPDATE` de la tabla actúan sólo ante un cambio de `status`.
-3. Sello: `rpc_emit_pending_cae` y `rpc_emit_subscription_payment_cae` insertan `v_profile.ambiente` (en la primera, la misma lectura que decide D14). Como punto de paso obligado, `fn_fiscal_document_ambiente` completa en `BEFORE INSERT` un NULL con el del perfil y en `BEFORE UPDATE OF ambiente` rechaza cambiar un valor escrito (`P0423`, familia de conflicto de estado, 409). De NULL a un valor se permite.
+3. Sello: `rpc_emit_pending_cae` y `rpc_emit_subscription_payment_cae` insertan `v_profile.ambiente` (en la primera, la lectura del perfil que hasta la apertura también decidía D14). Como punto de paso obligado, `fn_fiscal_document_ambiente` completa en `BEFORE INSERT` un NULL con el del perfil y en `BEFORE UPDATE OF ambiente` rechaza cambiar un valor escrito (`P0423`, familia de conflicto de estado, 409). De NULL a un valor se permite.
 4. `claim_pending` devuelve `fd.ambiente` en la misma columna: misma firma, sin `COALESCE` al perfil.
 5. `authorize` congela en `emisor_snapshot.ambiente` el del comprobante.
 
