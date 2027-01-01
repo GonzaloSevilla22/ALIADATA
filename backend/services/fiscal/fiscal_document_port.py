@@ -199,6 +199,10 @@ class ReconcileResponse:
     fecha_comprobante: datetime.date | None = None
     # D16: FECompConsultar también devuelve `Observaciones`.
     observaciones: list[ArcaObservacion] | None = None
+    # reconciliacion-verifica-comprobante: el contenido del comprobante que ARCA
+    # tiene en ese número, para saber si es el que se envió. None = el adapter no
+    # lo informa (o no hay autorizado): nunca equivale a "es el nuestro".
+    comprobante: ArcaComprobante | None = None
 
 
 class FiscalDocumentPort(ABC):

@@ -1,0 +1,564 @@
+FFFFFFFFFFFFFFFFFFFFFFFFFFFFFFFFFFFFFFFFFFFFFFFFFFFFFFFFFFFFFFFFFFFFFFFF [ 77%]
+FFFFFFFFFFFFFFFFFFFF.                                                    [100%]
+================================== FAILURES ===================================
+_____________________ test_por_omision_no_hay_comprobante _____________________
+backend\tests\test_wsfe_reconcile_comprobante.py:71: in test_por_omision_no_hay_comprobante
+    assert ReconcileResponse().comprobante is None
+           ^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^
+E   AttributeError: 'ReconcileResponse' object has no attribute 'comprobante'
+____________________ test_traduce_todo_lo_que_arca_informa ____________________
+backend\tests\test_wsfe_reconcile_comprobante.py:79: in test_traduce_todo_lo_que_arca_informa
+    assert rec.comprobante == ArcaComprobante(
+           ^^^^^^^^^^^^^^^
+E   AttributeError: 'ReconcileResponse' object has no attribute 'comprobante'
+____________________ test_campo_ausente[CbteTipo-ausente] _____________________
+backend\tests\test_wsfe_reconcile_comprobante.py:112: in test_campo_ausente
+    assert getattr(rec.comprobante, CAMPOS[campo]) is None
+                   ^^^^^^^^^^^^^^^
+E   AttributeError: 'ReconcileResponse' object has no attribute 'comprobante'
+______________________ test_campo_ausente[CbteTipo-none] ______________________
+backend\tests\test_wsfe_reconcile_comprobante.py:112: in test_campo_ausente
+    assert getattr(rec.comprobante, CAMPOS[campo]) is None
+                   ^^^^^^^^^^^^^^^
+E   AttributeError: 'ReconcileResponse' object has no attribute 'comprobante'
+_____________________ test_campo_ausente[CbteTipo-vacio] ______________________
+backend\tests\test_wsfe_reconcile_comprobante.py:112: in test_campo_ausente
+    assert getattr(rec.comprobante, CAMPOS[campo]) is None
+                   ^^^^^^^^^^^^^^^
+E   AttributeError: 'ReconcileResponse' object has no attribute 'comprobante'
+_____________________ test_campo_ausente[PtoVta-ausente] ______________________
+backend\tests\test_wsfe_reconcile_comprobante.py:112: in test_campo_ausente
+    assert getattr(rec.comprobante, CAMPOS[campo]) is None
+                   ^^^^^^^^^^^^^^^
+E   AttributeError: 'ReconcileResponse' object has no attribute 'comprobante'
+_______________________ test_campo_ausente[PtoVta-none] _______________________
+backend\tests\test_wsfe_reconcile_comprobante.py:112: in test_campo_ausente
+    assert getattr(rec.comprobante, CAMPOS[campo]) is None
+                   ^^^^^^^^^^^^^^^
+E   AttributeError: 'ReconcileResponse' object has no attribute 'comprobante'
+______________________ test_campo_ausente[PtoVta-vacio] _______________________
+backend\tests\test_wsfe_reconcile_comprobante.py:112: in test_campo_ausente
+    assert getattr(rec.comprobante, CAMPOS[campo]) is None
+                   ^^^^^^^^^^^^^^^
+E   AttributeError: 'ReconcileResponse' object has no attribute 'comprobante'
+____________________ test_campo_ausente[CbteDesde-ausente] ____________________
+backend\tests\test_wsfe_reconcile_comprobante.py:112: in test_campo_ausente
+    assert getattr(rec.comprobante, CAMPOS[campo]) is None
+                   ^^^^^^^^^^^^^^^
+E   AttributeError: 'ReconcileResponse' object has no attribute 'comprobante'
+_____________________ test_campo_ausente[CbteDesde-none] ______________________
+backend\tests\test_wsfe_reconcile_comprobante.py:112: in test_campo_ausente
+    assert getattr(rec.comprobante, CAMPOS[campo]) is None
+                   ^^^^^^^^^^^^^^^
+E   AttributeError: 'ReconcileResponse' object has no attribute 'comprobante'
+_____________________ test_campo_ausente[CbteDesde-vacio] _____________________
+backend\tests\test_wsfe_reconcile_comprobante.py:112: in test_campo_ausente
+    assert getattr(rec.comprobante, CAMPOS[campo]) is None
+                   ^^^^^^^^^^^^^^^
+E   AttributeError: 'ReconcileResponse' object has no attribute 'comprobante'
+____________________ test_campo_ausente[Concepto-ausente] _____________________
+backend\tests\test_wsfe_reconcile_comprobante.py:112: in test_campo_ausente
+    assert getattr(rec.comprobante, CAMPOS[campo]) is None
+                   ^^^^^^^^^^^^^^^
+E   AttributeError: 'ReconcileResponse' object has no attribute 'comprobante'
+______________________ test_campo_ausente[Concepto-none] ______________________
+backend\tests\test_wsfe_reconcile_comprobante.py:112: in test_campo_ausente
+    assert getattr(rec.comprobante, CAMPOS[campo]) is None
+                   ^^^^^^^^^^^^^^^
+E   AttributeError: 'ReconcileResponse' object has no attribute 'comprobante'
+_____________________ test_campo_ausente[Concepto-vacio] ______________________
+backend\tests\test_wsfe_reconcile_comprobante.py:112: in test_campo_ausente
+    assert getattr(rec.comprobante, CAMPOS[campo]) is None
+                   ^^^^^^^^^^^^^^^
+E   AttributeError: 'ReconcileResponse' object has no attribute 'comprobante'
+_____________________ test_campo_ausente[DocTipo-ausente] _____________________
+backend\tests\test_wsfe_reconcile_comprobante.py:112: in test_campo_ausente
+    assert getattr(rec.comprobante, CAMPOS[campo]) is None
+                   ^^^^^^^^^^^^^^^
+E   AttributeError: 'ReconcileResponse' object has no attribute 'comprobante'
+______________________ test_campo_ausente[DocTipo-none] _______________________
+backend\tests\test_wsfe_reconcile_comprobante.py:112: in test_campo_ausente
+    assert getattr(rec.comprobante, CAMPOS[campo]) is None
+                   ^^^^^^^^^^^^^^^
+E   AttributeError: 'ReconcileResponse' object has no attribute 'comprobante'
+______________________ test_campo_ausente[DocTipo-vacio] ______________________
+backend\tests\test_wsfe_reconcile_comprobante.py:112: in test_campo_ausente
+    assert getattr(rec.comprobante, CAMPOS[campo]) is None
+                   ^^^^^^^^^^^^^^^
+E   AttributeError: 'ReconcileResponse' object has no attribute 'comprobante'
+_____________________ test_campo_ausente[DocNro-ausente] ______________________
+backend\tests\test_wsfe_reconcile_comprobante.py:112: in test_campo_ausente
+    assert getattr(rec.comprobante, CAMPOS[campo]) is None
+                   ^^^^^^^^^^^^^^^
+E   AttributeError: 'ReconcileResponse' object has no attribute 'comprobante'
+_______________________ test_campo_ausente[DocNro-none] _______________________
+backend\tests\test_wsfe_reconcile_comprobante.py:112: in test_campo_ausente
+    assert getattr(rec.comprobante, CAMPOS[campo]) is None
+                   ^^^^^^^^^^^^^^^
+E   AttributeError: 'ReconcileResponse' object has no attribute 'comprobante'
+______________________ test_campo_ausente[DocNro-vacio] _______________________
+backend\tests\test_wsfe_reconcile_comprobante.py:112: in test_campo_ausente
+    assert getattr(rec.comprobante, CAMPOS[campo]) is None
+                   ^^^^^^^^^^^^^^^
+E   AttributeError: 'ReconcileResponse' object has no attribute 'comprobante'
+_____________________ test_campo_ausente[CbteFch-ausente] _____________________
+backend\tests\test_wsfe_reconcile_comprobante.py:112: in test_campo_ausente
+    assert getattr(rec.comprobante, CAMPOS[campo]) is None
+                   ^^^^^^^^^^^^^^^
+E   AttributeError: 'ReconcileResponse' object has no attribute 'comprobante'
+______________________ test_campo_ausente[CbteFch-none] _______________________
+backend\tests\test_wsfe_reconcile_comprobante.py:112: in test_campo_ausente
+    assert getattr(rec.comprobante, CAMPOS[campo]) is None
+                   ^^^^^^^^^^^^^^^
+E   AttributeError: 'ReconcileResponse' object has no attribute 'comprobante'
+______________________ test_campo_ausente[CbteFch-vacio] ______________________
+backend\tests\test_wsfe_reconcile_comprobante.py:112: in test_campo_ausente
+    assert getattr(rec.comprobante, CAMPOS[campo]) is None
+                   ^^^^^^^^^^^^^^^
+E   AttributeError: 'ReconcileResponse' object has no attribute 'comprobante'
+____________________ test_campo_ausente[ImpTotal-ausente] _____________________
+backend\tests\test_wsfe_reconcile_comprobante.py:112: in test_campo_ausente
+    assert getattr(rec.comprobante, CAMPOS[campo]) is None
+                   ^^^^^^^^^^^^^^^
+E   AttributeError: 'ReconcileResponse' object has no attribute 'comprobante'
+______________________ test_campo_ausente[ImpTotal-none] ______________________
+backend\tests\test_wsfe_reconcile_comprobante.py:112: in test_campo_ausente
+    assert getattr(rec.comprobante, CAMPOS[campo]) is None
+                   ^^^^^^^^^^^^^^^
+E   AttributeError: 'ReconcileResponse' object has no attribute 'comprobante'
+_____________________ test_campo_ausente[ImpTotal-vacio] ______________________
+backend\tests\test_wsfe_reconcile_comprobante.py:112: in test_campo_ausente
+    assert getattr(rec.comprobante, CAMPOS[campo]) is None
+                   ^^^^^^^^^^^^^^^
+E   AttributeError: 'ReconcileResponse' object has no attribute 'comprobante'
+___________________ test_campo_ausente[ImpTotConc-ausente] ____________________
+backend\tests\test_wsfe_reconcile_comprobante.py:112: in test_campo_ausente
+    assert getattr(rec.comprobante, CAMPOS[campo]) is None
+                   ^^^^^^^^^^^^^^^
+E   AttributeError: 'ReconcileResponse' object has no attribute 'comprobante'
+_____________________ test_campo_ausente[ImpTotConc-none] _____________________
+backend\tests\test_wsfe_reconcile_comprobante.py:112: in test_campo_ausente
+    assert getattr(rec.comprobante, CAMPOS[campo]) is None
+                   ^^^^^^^^^^^^^^^
+E   AttributeError: 'ReconcileResponse' object has no attribute 'comprobante'
+____________________ test_campo_ausente[ImpTotConc-vacio] _____________________
+backend\tests\test_wsfe_reconcile_comprobante.py:112: in test_campo_ausente
+    assert getattr(rec.comprobante, CAMPOS[campo]) is None
+                   ^^^^^^^^^^^^^^^
+E   AttributeError: 'ReconcileResponse' object has no attribute 'comprobante'
+_____________________ test_campo_ausente[ImpNeto-ausente] _____________________
+backend\tests\test_wsfe_reconcile_comprobante.py:112: in test_campo_ausente
+    assert getattr(rec.comprobante, CAMPOS[campo]) is None
+                   ^^^^^^^^^^^^^^^
+E   AttributeError: 'ReconcileResponse' object has no attribute 'comprobante'
+______________________ test_campo_ausente[ImpNeto-none] _______________________
+backend\tests\test_wsfe_reconcile_comprobante.py:112: in test_campo_ausente
+    assert getattr(rec.comprobante, CAMPOS[campo]) is None
+                   ^^^^^^^^^^^^^^^
+E   AttributeError: 'ReconcileResponse' object has no attribute 'comprobante'
+______________________ test_campo_ausente[ImpNeto-vacio] ______________________
+backend\tests\test_wsfe_reconcile_comprobante.py:112: in test_campo_ausente
+    assert getattr(rec.comprobante, CAMPOS[campo]) is None
+                   ^^^^^^^^^^^^^^^
+E   AttributeError: 'ReconcileResponse' object has no attribute 'comprobante'
+_____________________ test_campo_ausente[ImpOpEx-ausente] _____________________
+backend\tests\test_wsfe_reconcile_comprobante.py:112: in test_campo_ausente
+    assert getattr(rec.comprobante, CAMPOS[campo]) is None
+                   ^^^^^^^^^^^^^^^
+E   AttributeError: 'ReconcileResponse' object has no attribute 'comprobante'
+______________________ test_campo_ausente[ImpOpEx-none] _______________________
+backend\tests\test_wsfe_reconcile_comprobante.py:112: in test_campo_ausente
+    assert getattr(rec.comprobante, CAMPOS[campo]) is None
+                   ^^^^^^^^^^^^^^^
+E   AttributeError: 'ReconcileResponse' object has no attribute 'comprobante'
+______________________ test_campo_ausente[ImpOpEx-vacio] ______________________
+backend\tests\test_wsfe_reconcile_comprobante.py:112: in test_campo_ausente
+    assert getattr(rec.comprobante, CAMPOS[campo]) is None
+                   ^^^^^^^^^^^^^^^
+E   AttributeError: 'ReconcileResponse' object has no attribute 'comprobante'
+_____________________ test_campo_ausente[ImpIVA-ausente] ______________________
+backend\tests\test_wsfe_reconcile_comprobante.py:112: in test_campo_ausente
+    assert getattr(rec.comprobante, CAMPOS[campo]) is None
+                   ^^^^^^^^^^^^^^^
+E   AttributeError: 'ReconcileResponse' object has no attribute 'comprobante'
+_______________________ test_campo_ausente[ImpIVA-none] _______________________
+backend\tests\test_wsfe_reconcile_comprobante.py:112: in test_campo_ausente
+    assert getattr(rec.comprobante, CAMPOS[campo]) is None
+                   ^^^^^^^^^^^^^^^
+E   AttributeError: 'ReconcileResponse' object has no attribute 'comprobante'
+______________________ test_campo_ausente[ImpIVA-vacio] _______________________
+backend\tests\test_wsfe_reconcile_comprobante.py:112: in test_campo_ausente
+    assert getattr(rec.comprobante, CAMPOS[campo]) is None
+                   ^^^^^^^^^^^^^^^
+E   AttributeError: 'ReconcileResponse' object has no attribute 'comprobante'
+_____________________ test_campo_ausente[ImpTrib-ausente] _____________________
+backend\tests\test_wsfe_reconcile_comprobante.py:112: in test_campo_ausente
+    assert getattr(rec.comprobante, CAMPOS[campo]) is None
+                   ^^^^^^^^^^^^^^^
+E   AttributeError: 'ReconcileResponse' object has no attribute 'comprobante'
+______________________ test_campo_ausente[ImpTrib-none] _______________________
+backend\tests\test_wsfe_reconcile_comprobante.py:112: in test_campo_ausente
+    assert getattr(rec.comprobante, CAMPOS[campo]) is None
+                   ^^^^^^^^^^^^^^^
+E   AttributeError: 'ReconcileResponse' object has no attribute 'comprobante'
+______________________ test_campo_ausente[ImpTrib-vacio] ______________________
+backend\tests\test_wsfe_reconcile_comprobante.py:112: in test_campo_ausente
+    assert getattr(rec.comprobante, CAMPOS[campo]) is None
+                   ^^^^^^^^^^^^^^^
+E   AttributeError: 'ReconcileResponse' object has no attribute 'comprobante'
+______________________ test_campo_ausente[MonId-ausente] ______________________
+backend\tests\test_wsfe_reconcile_comprobante.py:112: in test_campo_ausente
+    assert getattr(rec.comprobante, CAMPOS[campo]) is None
+                   ^^^^^^^^^^^^^^^
+E   AttributeError: 'ReconcileResponse' object has no attribute 'comprobante'
+_______________________ test_campo_ausente[MonId-none] ________________________
+backend\tests\test_wsfe_reconcile_comprobante.py:112: in test_campo_ausente
+    assert getattr(rec.comprobante, CAMPOS[campo]) is None
+                   ^^^^^^^^^^^^^^^
+E   AttributeError: 'ReconcileResponse' object has no attribute 'comprobante'
+_______________________ test_campo_ausente[MonId-vacio] _______________________
+backend\tests\test_wsfe_reconcile_comprobante.py:112: in test_campo_ausente
+    assert getattr(rec.comprobante, CAMPOS[campo]) is None
+                   ^^^^^^^^^^^^^^^
+E   AttributeError: 'ReconcileResponse' object has no attribute 'comprobante'
+____________________ test_campo_ausente[MonCotiz-ausente] _____________________
+backend\tests\test_wsfe_reconcile_comprobante.py:112: in test_campo_ausente
+    assert getattr(rec.comprobante, CAMPOS[campo]) is None
+                   ^^^^^^^^^^^^^^^
+E   AttributeError: 'ReconcileResponse' object has no attribute 'comprobante'
+______________________ test_campo_ausente[MonCotiz-none] ______________________
+backend\tests\test_wsfe_reconcile_comprobante.py:112: in test_campo_ausente
+    assert getattr(rec.comprobante, CAMPOS[campo]) is None
+                   ^^^^^^^^^^^^^^^
+E   AttributeError: 'ReconcileResponse' object has no attribute 'comprobante'
+_____________________ test_campo_ausente[MonCotiz-vacio] ______________________
+backend\tests\test_wsfe_reconcile_comprobante.py:112: in test_campo_ausente
+    assert getattr(rec.comprobante, CAMPOS[campo]) is None
+                   ^^^^^^^^^^^^^^^
+E   AttributeError: 'ReconcileResponse' object has no attribute 'comprobante'
+_____________ test_campo_ausente[CondicionIVAReceptorId-ausente] ______________
+backend\tests\test_wsfe_reconcile_comprobante.py:112: in test_campo_ausente
+    assert getattr(rec.comprobante, CAMPOS[campo]) is None
+                   ^^^^^^^^^^^^^^^
+E   AttributeError: 'ReconcileResponse' object has no attribute 'comprobante'
+_______________ test_campo_ausente[CondicionIVAReceptorId-none] _______________
+backend\tests\test_wsfe_reconcile_comprobante.py:112: in test_campo_ausente
+    assert getattr(rec.comprobante, CAMPOS[campo]) is None
+                   ^^^^^^^^^^^^^^^
+E   AttributeError: 'ReconcileResponse' object has no attribute 'comprobante'
+______________ test_campo_ausente[CondicionIVAReceptorId-vacio] _______________
+backend\tests\test_wsfe_reconcile_comprobante.py:112: in test_campo_ausente
+    assert getattr(rec.comprobante, CAMPOS[campo]) is None
+                   ^^^^^^^^^^^^^^^
+E   AttributeError: 'ReconcileResponse' object has no attribute 'comprobante'
+___________________ test_campo_ausente[EmisionTipo-ausente] ___________________
+backend\tests\test_wsfe_reconcile_comprobante.py:112: in test_campo_ausente
+    assert getattr(rec.comprobante, CAMPOS[campo]) is None
+                   ^^^^^^^^^^^^^^^
+E   AttributeError: 'ReconcileResponse' object has no attribute 'comprobante'
+____________________ test_campo_ausente[EmisionTipo-none] _____________________
+backend\tests\test_wsfe_reconcile_comprobante.py:112: in test_campo_ausente
+    assert getattr(rec.comprobante, CAMPOS[campo]) is None
+                   ^^^^^^^^^^^^^^^
+E   AttributeError: 'ReconcileResponse' object has no attribute 'comprobante'
+____________________ test_campo_ausente[EmisionTipo-vacio] ____________________
+backend\tests\test_wsfe_reconcile_comprobante.py:112: in test_campo_ausente
+    assert getattr(rec.comprobante, CAMPOS[campo]) is None
+                   ^^^^^^^^^^^^^^^
+E   AttributeError: 'ReconcileResponse' object has no attribute 'comprobante'
+_______________________ test_campo_ausente[Iva-ausente] _______________________
+backend\tests\test_wsfe_reconcile_comprobante.py:112: in test_campo_ausente
+    assert getattr(rec.comprobante, CAMPOS[campo]) is None
+                   ^^^^^^^^^^^^^^^
+E   AttributeError: 'ReconcileResponse' object has no attribute 'comprobante'
+________________________ test_campo_ausente[Iva-none] _________________________
+backend\tests\test_wsfe_reconcile_comprobante.py:112: in test_campo_ausente
+    assert getattr(rec.comprobante, CAMPOS[campo]) is None
+                   ^^^^^^^^^^^^^^^
+E   AttributeError: 'ReconcileResponse' object has no attribute 'comprobante'
+________________________ test_campo_ausente[Iva-vacio] ________________________
+backend\tests\test_wsfe_reconcile_comprobante.py:112: in test_campo_ausente
+    assert getattr(rec.comprobante, CAMPOS[campo]) is None
+                   ^^^^^^^^^^^^^^^
+E   AttributeError: 'ReconcileResponse' object has no attribute 'comprobante'
+___________________ test_campo_ausente[FchProceso-ausente] ____________________
+backend\tests\test_wsfe_reconcile_comprobante.py:112: in test_campo_ausente
+    assert getattr(rec.comprobante, CAMPOS[campo]) is None
+                   ^^^^^^^^^^^^^^^
+E   AttributeError: 'ReconcileResponse' object has no attribute 'comprobante'
+_____________________ test_campo_ausente[FchProceso-none] _____________________
+backend\tests\test_wsfe_reconcile_comprobante.py:112: in test_campo_ausente
+    assert getattr(rec.comprobante, CAMPOS[campo]) is None
+                   ^^^^^^^^^^^^^^^
+E   AttributeError: 'ReconcileResponse' object has no attribute 'comprobante'
+____________________ test_campo_ausente[FchProceso-vacio] _____________________
+backend\tests\test_wsfe_reconcile_comprobante.py:112: in test_campo_ausente
+    assert getattr(rec.comprobante, CAMPOS[campo]) is None
+                   ^^^^^^^^^^^^^^^
+E   AttributeError: 'ReconcileResponse' object has no attribute 'comprobante'
+_______ test_campo_ilegible_queda_nombrado_y_no_cuesta_el_cae[CbteTipo] _______
+backend\tests\test_wsfe_reconcile_comprobante.py:132: in test_campo_ilegible_queda_nombrado_y_no_cuesta_el_cae
+    assert getattr(rec.comprobante, CAMPOS[campo]) is None
+                   ^^^^^^^^^^^^^^^
+E   AttributeError: 'ReconcileResponse' object has no attribute 'comprobante'
+________ test_campo_ilegible_queda_nombrado_y_no_cuesta_el_cae[PtoVta] ________
+backend\tests\test_wsfe_reconcile_comprobante.py:132: in test_campo_ilegible_queda_nombrado_y_no_cuesta_el_cae
+    assert getattr(rec.comprobante, CAMPOS[campo]) is None
+                   ^^^^^^^^^^^^^^^
+E   AttributeError: 'ReconcileResponse' object has no attribute 'comprobante'
+______ test_campo_ilegible_queda_nombrado_y_no_cuesta_el_cae[CbteDesde] _______
+backend\tests\test_wsfe_reconcile_comprobante.py:132: in test_campo_ilegible_queda_nombrado_y_no_cuesta_el_cae
+    assert getattr(rec.comprobante, CAMPOS[campo]) is None
+                   ^^^^^^^^^^^^^^^
+E   AttributeError: 'ReconcileResponse' object has no attribute 'comprobante'
+_______ test_campo_ilegible_queda_nombrado_y_no_cuesta_el_cae[Concepto] _______
+backend\tests\test_wsfe_reconcile_comprobante.py:132: in test_campo_ilegible_queda_nombrado_y_no_cuesta_el_cae
+    assert getattr(rec.comprobante, CAMPOS[campo]) is None
+                   ^^^^^^^^^^^^^^^
+E   AttributeError: 'ReconcileResponse' object has no attribute 'comprobante'
+_______ test_campo_ilegible_queda_nombrado_y_no_cuesta_el_cae[DocTipo] ________
+backend\tests\test_wsfe_reconcile_comprobante.py:132: in test_campo_ilegible_queda_nombrado_y_no_cuesta_el_cae
+    assert getattr(rec.comprobante, CAMPOS[campo]) is None
+                   ^^^^^^^^^^^^^^^
+E   AttributeError: 'ReconcileResponse' object has no attribute 'comprobante'
+________ test_campo_ilegible_queda_nombrado_y_no_cuesta_el_cae[DocNro] ________
+backend\tests\test_wsfe_reconcile_comprobante.py:132: in test_campo_ilegible_queda_nombrado_y_no_cuesta_el_cae
+    assert getattr(rec.comprobante, CAMPOS[campo]) is None
+                   ^^^^^^^^^^^^^^^
+E   AttributeError: 'ReconcileResponse' object has no attribute 'comprobante'
+_______ test_campo_ilegible_queda_nombrado_y_no_cuesta_el_cae[CbteFch] ________
+backend\tests\test_wsfe_reconcile_comprobante.py:132: in test_campo_ilegible_queda_nombrado_y_no_cuesta_el_cae
+    assert getattr(rec.comprobante, CAMPOS[campo]) is None
+                   ^^^^^^^^^^^^^^^
+E   AttributeError: 'ReconcileResponse' object has no attribute 'comprobante'
+------------------------------ Captured log call ------------------------------
+WARNING  backend.services.fiscal.wsfe_adapter:wsfe_adapter.py:161 WSFEAdapter: CbteFch ilegible en la respuesta de ARCA ('23/06/2026'); el comprobante se autoriza igual y queda sin fecha confirmada (fecha_comprobante NULL → backfill).
+_______ test_campo_ilegible_queda_nombrado_y_no_cuesta_el_cae[ImpTotal] _______
+backend\tests\test_wsfe_reconcile_comprobante.py:132: in test_campo_ilegible_queda_nombrado_y_no_cuesta_el_cae
+    assert getattr(rec.comprobante, CAMPOS[campo]) is None
+                   ^^^^^^^^^^^^^^^
+E   AttributeError: 'ReconcileResponse' object has no attribute 'comprobante'
+______ test_campo_ilegible_queda_nombrado_y_no_cuesta_el_cae[ImpTotConc] ______
+backend\tests\test_wsfe_reconcile_comprobante.py:132: in test_campo_ilegible_queda_nombrado_y_no_cuesta_el_cae
+    assert getattr(rec.comprobante, CAMPOS[campo]) is None
+                   ^^^^^^^^^^^^^^^
+E   AttributeError: 'ReconcileResponse' object has no attribute 'comprobante'
+_______ test_campo_ilegible_queda_nombrado_y_no_cuesta_el_cae[ImpNeto] ________
+backend\tests\test_wsfe_reconcile_comprobante.py:132: in test_campo_ilegible_queda_nombrado_y_no_cuesta_el_cae
+    assert getattr(rec.comprobante, CAMPOS[campo]) is None
+                   ^^^^^^^^^^^^^^^
+E   AttributeError: 'ReconcileResponse' object has no attribute 'comprobante'
+_______ test_campo_ilegible_queda_nombrado_y_no_cuesta_el_cae[ImpOpEx] ________
+backend\tests\test_wsfe_reconcile_comprobante.py:132: in test_campo_ilegible_queda_nombrado_y_no_cuesta_el_cae
+    assert getattr(rec.comprobante, CAMPOS[campo]) is None
+                   ^^^^^^^^^^^^^^^
+E   AttributeError: 'ReconcileResponse' object has no attribute 'comprobante'
+________ test_campo_ilegible_queda_nombrado_y_no_cuesta_el_cae[ImpIVA] ________
+backend\tests\test_wsfe_reconcile_comprobante.py:132: in test_campo_ilegible_queda_nombrado_y_no_cuesta_el_cae
+    assert getattr(rec.comprobante, CAMPOS[campo]) is None
+                   ^^^^^^^^^^^^^^^
+E   AttributeError: 'ReconcileResponse' object has no attribute 'comprobante'
+_______ test_campo_ilegible_queda_nombrado_y_no_cuesta_el_cae[ImpTrib] ________
+backend\tests\test_wsfe_reconcile_comprobante.py:132: in test_campo_ilegible_queda_nombrado_y_no_cuesta_el_cae
+    assert getattr(rec.comprobante, CAMPOS[campo]) is None
+                   ^^^^^^^^^^^^^^^
+E   AttributeError: 'ReconcileResponse' object has no attribute 'comprobante'
+________ test_campo_ilegible_queda_nombrado_y_no_cuesta_el_cae[MonId] _________
+backend\tests\test_wsfe_reconcile_comprobante.py:132: in test_campo_ilegible_queda_nombrado_y_no_cuesta_el_cae
+    assert getattr(rec.comprobante, CAMPOS[campo]) is None
+                   ^^^^^^^^^^^^^^^
+E   AttributeError: 'ReconcileResponse' object has no attribute 'comprobante'
+_______ test_campo_ilegible_queda_nombrado_y_no_cuesta_el_cae[MonCotiz] _______
+backend\tests\test_wsfe_reconcile_comprobante.py:132: in test_campo_ilegible_queda_nombrado_y_no_cuesta_el_cae
+    assert getattr(rec.comprobante, CAMPOS[campo]) is None
+                   ^^^^^^^^^^^^^^^
+E   AttributeError: 'ReconcileResponse' object has no attribute 'comprobante'
+_ test_campo_ilegible_queda_nombrado_y_no_cuesta_el_cae[CondicionIVAReceptorId] _
+backend\tests\test_wsfe_reconcile_comprobante.py:132: in test_campo_ilegible_queda_nombrado_y_no_cuesta_el_cae
+    assert getattr(rec.comprobante, CAMPOS[campo]) is None
+                   ^^^^^^^^^^^^^^^
+E   AttributeError: 'ReconcileResponse' object has no attribute 'comprobante'
+_____ test_campo_ilegible_queda_nombrado_y_no_cuesta_el_cae[EmisionTipo] ______
+backend\tests\test_wsfe_reconcile_comprobante.py:132: in test_campo_ilegible_queda_nombrado_y_no_cuesta_el_cae
+    assert getattr(rec.comprobante, CAMPOS[campo]) is None
+                   ^^^^^^^^^^^^^^^
+E   AttributeError: 'ReconcileResponse' object has no attribute 'comprobante'
+______ test_campo_ilegible_queda_nombrado_y_no_cuesta_el_cae[FchProceso] ______
+backend\tests\test_wsfe_reconcile_comprobante.py:132: in test_campo_ilegible_queda_nombrado_y_no_cuesta_el_cae
+    assert getattr(rec.comprobante, CAMPOS[campo]) is None
+                   ^^^^^^^^^^^^^^^
+E   AttributeError: 'ReconcileResponse' object has no attribute 'comprobante'
+_________ test_campo_ilegible_queda_nombrado_y_no_cuesta_el_cae[Iva] __________
+backend\tests\test_wsfe_reconcile_comprobante.py:132: in test_campo_ilegible_queda_nombrado_y_no_cuesta_el_cae
+    assert getattr(rec.comprobante, CAMPOS[campo]) is None
+                   ^^^^^^^^^^^^^^^
+E   AttributeError: 'ReconcileResponse' object has no attribute 'comprobante'
+___________________ test_iva_sin_alicuotas_es_ausente[iva0] ___________________
+backend\tests\test_wsfe_reconcile_comprobante.py:148: in test_iva_sin_alicuotas_es_ausente
+    assert rec.comprobante.iva is None
+           ^^^^^^^^^^^^^^^
+E   AttributeError: 'ReconcileResponse' object has no attribute 'comprobante'
+___________________ test_iva_sin_alicuotas_es_ausente[iva1] ___________________
+backend\tests\test_wsfe_reconcile_comprobante.py:148: in test_iva_sin_alicuotas_es_ausente
+    assert rec.comprobante.iva is None
+           ^^^^^^^^^^^^^^^
+E   AttributeError: 'ReconcileResponse' object has no attribute 'comprobante'
+___________________ test_iva_sin_alicuotas_es_ausente[iva2] ___________________
+backend\tests\test_wsfe_reconcile_comprobante.py:148: in test_iva_sin_alicuotas_es_ausente
+    assert rec.comprobante.iva is None
+           ^^^^^^^^^^^^^^^
+E   AttributeError: 'ReconcileResponse' object has no attribute 'comprobante'
+_____________ test_el_desglose_nunca_queda_a_medias[no_iterable] ______________
+backend\tests\test_wsfe_reconcile_comprobante.py:163: in test_el_desglose_nunca_queda_a_medias
+    assert rec.comprobante.iva is None
+           ^^^^^^^^^^^^^^^
+E   AttributeError: 'ReconcileResponse' object has no attribute 'comprobante'
+___________ test_el_desglose_nunca_queda_a_medias[un_elemento_roto] ___________
+backend\tests\test_wsfe_reconcile_comprobante.py:163: in test_el_desglose_nunca_queda_a_medias
+    assert rec.comprobante.iva is None
+           ^^^^^^^^^^^^^^^
+E   AttributeError: 'ReconcileResponse' object has no attribute 'comprobante'
+__________ test_un_campo_que_levanta_al_leerse_no_rompe_la_consulta ___________
+backend\tests\test_wsfe_reconcile_comprobante.py:181: in test_un_campo_que_levanta_al_leerse_no_rompe_la_consulta
+    assert rec.comprobante.imp_total is None
+           ^^^^^^^^^^^^^^^
+E   AttributeError: 'ReconcileResponse' object has no attribute 'comprobante'
+__________ test_si_la_traduccion_entera_falla_queda_sin_comprobante ___________
+backend\tests\test_wsfe_reconcile_comprobante.py:187: in test_si_la_traduccion_entera_falla_queda_sin_comprobante
+    with patch.object(wsfe_adapter, "ArcaComprobante", side_effect=RuntimeError("boom")):
+         ^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^
+<ruta>/unittest\mock.py:1497: in __enter__
+    original, local = self.get_original()
+                      ^^^^^^^^^^^^^^^^^^^
+<ruta>/unittest\mock.py:1467: in get_original
+    raise AttributeError(
+E   AttributeError: <module 'backend.services.fiscal.wsfe_adapter' from '<ruta>/backend\\services\\fiscal\\wsfe_adapter.py'> does not have the attribute 'ArcaComprobante'
+_____________ test_fch_proceso_viaja_sin_interpretar[20260623_0] ______________
+backend\tests\test_wsfe_reconcile_comprobante.py:197: in test_fch_proceso_viaja_sin_interpretar
+    assert rec.comprobante.fch_proceso == str(crudo)
+           ^^^^^^^^^^^^^^^
+E   AttributeError: 'ReconcileResponse' object has no attribute 'comprobante'
+___________ test_fch_proceso_viaja_sin_interpretar[20260623150003] ____________
+backend\tests\test_wsfe_reconcile_comprobante.py:197: in test_fch_proceso_viaja_sin_interpretar
+    assert rec.comprobante.fch_proceso == str(crudo)
+           ^^^^^^^^^^^^^^^
+E   AttributeError: 'ReconcileResponse' object has no attribute 'comprobante'
+_____________ test_fch_proceso_viaja_sin_interpretar[20260623_1] ______________
+backend\tests\test_wsfe_reconcile_comprobante.py:197: in test_fch_proceso_viaja_sin_interpretar
+    assert rec.comprobante.fch_proceso == str(crudo)
+           ^^^^^^^^^^^^^^^
+E   AttributeError: 'ReconcileResponse' object has no attribute 'comprobante'
+______________ test_sin_autorizado_no_hay_comprobante[rechazado] ______________
+backend\tests\test_wsfe_reconcile_comprobante.py:209: in test_sin_autorizado_no_hay_comprobante
+    assert rec.comprobante is None
+           ^^^^^^^^^^^^^^^
+E   AttributeError: 'ReconcileResponse' object has no attribute 'comprobante'
+____________ test_sin_autorizado_no_hay_comprobante[sin_resultado] ____________
+backend\tests\test_wsfe_reconcile_comprobante.py:209: in test_sin_autorizado_no_hay_comprobante
+    assert rec.comprobante is None
+           ^^^^^^^^^^^^^^^
+E   AttributeError: 'ReconcileResponse' object has no attribute 'comprobante'
+_______________ test_sin_autorizado_no_hay_comprobante[sin_cae] _______________
+backend\tests\test_wsfe_reconcile_comprobante.py:209: in test_sin_autorizado_no_hay_comprobante
+    assert rec.comprobante is None
+           ^^^^^^^^^^^^^^^
+E   AttributeError: 'ReconcileResponse' object has no attribute 'comprobante'
+___________ test_sin_autorizado_no_hay_comprobante[sin_result_get] ____________
+backend\tests\test_wsfe_reconcile_comprobante.py:209: in test_sin_autorizado_no_hay_comprobante
+    assert rec.comprobante is None
+           ^^^^^^^^^^^^^^^
+E   AttributeError: 'ReconcileResponse' object has no attribute 'comprobante'
+=========================== short test summary info ===========================
+FAILED backend\tests\test_wsfe_reconcile_comprobante.py::test_por_omision_no_hay_comprobante
+FAILED backend\tests\test_wsfe_reconcile_comprobante.py::test_traduce_todo_lo_que_arca_informa
+FAILED backend\tests\test_wsfe_reconcile_comprobante.py::test_campo_ausente[CbteTipo-ausente]
+FAILED backend\tests\test_wsfe_reconcile_comprobante.py::test_campo_ausente[CbteTipo-none]
+FAILED backend\tests\test_wsfe_reconcile_comprobante.py::test_campo_ausente[CbteTipo-vacio]
+FAILED backend\tests\test_wsfe_reconcile_comprobante.py::test_campo_ausente[PtoVta-ausente]
+FAILED backend\tests\test_wsfe_reconcile_comprobante.py::test_campo_ausente[PtoVta-none]
+FAILED backend\tests\test_wsfe_reconcile_comprobante.py::test_campo_ausente[PtoVta-vacio]
+FAILED backend\tests\test_wsfe_reconcile_comprobante.py::test_campo_ausente[CbteDesde-ausente]
+FAILED backend\tests\test_wsfe_reconcile_comprobante.py::test_campo_ausente[CbteDesde-none]
+FAILED backend\tests\test_wsfe_reconcile_comprobante.py::test_campo_ausente[CbteDesde-vacio]
+FAILED backend\tests\test_wsfe_reconcile_comprobante.py::test_campo_ausente[Concepto-ausente]
+FAILED backend\tests\test_wsfe_reconcile_comprobante.py::test_campo_ausente[Concepto-none]
+FAILED backend\tests\test_wsfe_reconcile_comprobante.py::test_campo_ausente[Concepto-vacio]
+FAILED backend\tests\test_wsfe_reconcile_comprobante.py::test_campo_ausente[DocTipo-ausente]
+FAILED backend\tests\test_wsfe_reconcile_comprobante.py::test_campo_ausente[DocTipo-none]
+FAILED backend\tests\test_wsfe_reconcile_comprobante.py::test_campo_ausente[DocTipo-vacio]
+FAILED backend\tests\test_wsfe_reconcile_comprobante.py::test_campo_ausente[DocNro-ausente]
+FAILED backend\tests\test_wsfe_reconcile_comprobante.py::test_campo_ausente[DocNro-none]
+FAILED backend\tests\test_wsfe_reconcile_comprobante.py::test_campo_ausente[DocNro-vacio]
+FAILED backend\tests\test_wsfe_reconcile_comprobante.py::test_campo_ausente[CbteFch-ausente]
+FAILED backend\tests\test_wsfe_reconcile_comprobante.py::test_campo_ausente[CbteFch-none]
+FAILED backend\tests\test_wsfe_reconcile_comprobante.py::test_campo_ausente[CbteFch-vacio]
+FAILED backend\tests\test_wsfe_reconcile_comprobante.py::test_campo_ausente[ImpTotal-ausente]
+FAILED backend\tests\test_wsfe_reconcile_comprobante.py::test_campo_ausente[ImpTotal-none]
+FAILED backend\tests\test_wsfe_reconcile_comprobante.py::test_campo_ausente[ImpTotal-vacio]
+FAILED backend\tests\test_wsfe_reconcile_comprobante.py::test_campo_ausente[ImpTotConc-ausente]
+FAILED backend\tests\test_wsfe_reconcile_comprobante.py::test_campo_ausente[ImpTotConc-none]
+FAILED backend\tests\test_wsfe_reconcile_comprobante.py::test_campo_ausente[ImpTotConc-vacio]
+FAILED backend\tests\test_wsfe_reconcile_comprobante.py::test_campo_ausente[ImpNeto-ausente]
+FAILED backend\tests\test_wsfe_reconcile_comprobante.py::test_campo_ausente[ImpNeto-none]
+FAILED backend\tests\test_wsfe_reconcile_comprobante.py::test_campo_ausente[ImpNeto-vacio]
+FAILED backend\tests\test_wsfe_reconcile_comprobante.py::test_campo_ausente[ImpOpEx-ausente]
+FAILED backend\tests\test_wsfe_reconcile_comprobante.py::test_campo_ausente[ImpOpEx-none]
+FAILED backend\tests\test_wsfe_reconcile_comprobante.py::test_campo_ausente[ImpOpEx-vacio]
+FAILED backend\tests\test_wsfe_reconcile_comprobante.py::test_campo_ausente[ImpIVA-ausente]
+FAILED backend\tests\test_wsfe_reconcile_comprobante.py::test_campo_ausente[ImpIVA-none]
+FAILED backend\tests\test_wsfe_reconcile_comprobante.py::test_campo_ausente[ImpIVA-vacio]
+FAILED backend\tests\test_wsfe_reconcile_comprobante.py::test_campo_ausente[ImpTrib-ausente]
+FAILED backend\tests\test_wsfe_reconcile_comprobante.py::test_campo_ausente[ImpTrib-none]
+FAILED backend\tests\test_wsfe_reconcile_comprobante.py::test_campo_ausente[ImpTrib-vacio]
+FAILED backend\tests\test_wsfe_reconcile_comprobante.py::test_campo_ausente[MonId-ausente]
+FAILED backend\tests\test_wsfe_reconcile_comprobante.py::test_campo_ausente[MonId-none]
+FAILED backend\tests\test_wsfe_reconcile_comprobante.py::test_campo_ausente[MonId-vacio]
+FAILED backend\tests\test_wsfe_reconcile_comprobante.py::test_campo_ausente[MonCotiz-ausente]
+FAILED backend\tests\test_wsfe_reconcile_comprobante.py::test_campo_ausente[MonCotiz-none]
+FAILED backend\tests\test_wsfe_reconcile_comprobante.py::test_campo_ausente[MonCotiz-vacio]
+FAILED backend\tests\test_wsfe_reconcile_comprobante.py::test_campo_ausente[CondicionIVAReceptorId-ausente]
+FAILED backend\tests\test_wsfe_reconcile_comprobante.py::test_campo_ausente[CondicionIVAReceptorId-none]
+FAILED backend\tests\test_wsfe_reconcile_comprobante.py::test_campo_ausente[CondicionIVAReceptorId-vacio]
+FAILED backend\tests\test_wsfe_reconcile_comprobante.py::test_campo_ausente[EmisionTipo-ausente]
+FAILED backend\tests\test_wsfe_reconcile_comprobante.py::test_campo_ausente[EmisionTipo-none]
+FAILED backend\tests\test_wsfe_reconcile_comprobante.py::test_campo_ausente[EmisionTipo-vacio]
+FAILED backend\tests\test_wsfe_reconcile_comprobante.py::test_campo_ausente[Iva-ausente]
+FAILED backend\tests\test_wsfe_reconcile_comprobante.py::test_campo_ausente[Iva-none]
+FAILED backend\tests\test_wsfe_reconcile_comprobante.py::test_campo_ausente[Iva-vacio]
+FAILED backend\tests\test_wsfe_reconcile_comprobante.py::test_campo_ausente[FchProceso-ausente]
+FAILED backend\tests\test_wsfe_reconcile_comprobante.py::test_campo_ausente[FchProceso-none]
+FAILED backend\tests\test_wsfe_reconcile_comprobante.py::test_campo_ausente[FchProceso-vacio]
+FAILED backend\tests\test_wsfe_reconcile_comprobante.py::test_campo_ilegible_queda_nombrado_y_no_cuesta_el_cae[CbteTipo]
+FAILED backend\tests\test_wsfe_reconcile_comprobante.py::test_campo_ilegible_queda_nombrado_y_no_cuesta_el_cae[PtoVta]
+FAILED backend\tests\test_wsfe_reconcile_comprobante.py::test_campo_ilegible_queda_nombrado_y_no_cuesta_el_cae[CbteDesde]
+FAILED backend\tests\test_wsfe_reconcile_comprobante.py::test_campo_ilegible_queda_nombrado_y_no_cuesta_el_cae[Concepto]
+FAILED backend\tests\test_wsfe_reconcile_comprobante.py::test_campo_ilegible_queda_nombrado_y_no_cuesta_el_cae[DocTipo]
+FAILED backend\tests\test_wsfe_reconcile_comprobante.py::test_campo_ilegible_queda_nombrado_y_no_cuesta_el_cae[DocNro]
+FAILED backend\tests\test_wsfe_reconcile_comprobante.py::test_campo_ilegible_queda_nombrado_y_no_cuesta_el_cae[CbteFch]
+FAILED backend\tests\test_wsfe_reconcile_comprobante.py::test_campo_ilegible_queda_nombrado_y_no_cuesta_el_cae[ImpTotal]
+FAILED backend\tests\test_wsfe_reconcile_comprobante.py::test_campo_ilegible_queda_nombrado_y_no_cuesta_el_cae[ImpTotConc]
+FAILED backend\tests\test_wsfe_reconcile_comprobante.py::test_campo_ilegible_queda_nombrado_y_no_cuesta_el_cae[ImpNeto]
+FAILED backend\tests\test_wsfe_reconcile_comprobante.py::test_campo_ilegible_queda_nombrado_y_no_cuesta_el_cae[ImpOpEx]
+FAILED backend\tests\test_wsfe_reconcile_comprobante.py::test_campo_ilegible_queda_nombrado_y_no_cuesta_el_cae[ImpIVA]
+FAILED backend\tests\test_wsfe_reconcile_comprobante.py::test_campo_ilegible_queda_nombrado_y_no_cuesta_el_cae[ImpTrib]
+FAILED backend\tests\test_wsfe_reconcile_comprobante.py::test_campo_ilegible_queda_nombrado_y_no_cuesta_el_cae[MonId]
+FAILED backend\tests\test_wsfe_reconcile_comprobante.py::test_campo_ilegible_queda_nombrado_y_no_cuesta_el_cae[MonCotiz]
+FAILED backend\tests\test_wsfe_reconcile_comprobante.py::test_campo_ilegible_queda_nombrado_y_no_cuesta_el_cae[CondicionIVAReceptorId]
+FAILED backend\tests\test_wsfe_reconcile_comprobante.py::test_campo_ilegible_queda_nombrado_y_no_cuesta_el_cae[EmisionTipo]
+FAILED backend\tests\test_wsfe_reconcile_comprobante.py::test_campo_ilegible_queda_nombrado_y_no_cuesta_el_cae[FchProceso]
+FAILED backend\tests\test_wsfe_reconcile_comprobante.py::test_campo_ilegible_queda_nombrado_y_no_cuesta_el_cae[Iva]
+FAILED backend\tests\test_wsfe_reconcile_comprobante.py::test_iva_sin_alicuotas_es_ausente[iva0]
+FAILED backend\tests\test_wsfe_reconcile_comprobante.py::test_iva_sin_alicuotas_es_ausente[iva1]
+FAILED backend\tests\test_wsfe_reconcile_comprobante.py::test_iva_sin_alicuotas_es_ausente[iva2]
+FAILED backend\tests\test_wsfe_reconcile_comprobante.py::test_el_desglose_nunca_queda_a_medias[no_iterable]
+FAILED backend\tests\test_wsfe_reconcile_comprobante.py::test_el_desglose_nunca_queda_a_medias[un_elemento_roto]
+FAILED backend\tests\test_wsfe_reconcile_comprobante.py::test_un_campo_que_levanta_al_leerse_no_rompe_la_consulta
+FAILED backend\tests\test_wsfe_reconcile_comprobante.py::test_si_la_traduccion_entera_falla_queda_sin_comprobante
+FAILED backend\tests\test_wsfe_reconcile_comprobante.py::test_fch_proceso_viaja_sin_interpretar[20260623_0]
+FAILED backend\tests\test_wsfe_reconcile_comprobante.py::test_fch_proceso_viaja_sin_interpretar[20260623150003]
+FAILED backend\tests\test_wsfe_reconcile_comprobante.py::test_fch_proceso_viaja_sin_interpretar[20260623_1]
+FAILED backend\tests\test_wsfe_reconcile_comprobante.py::test_sin_autorizado_no_hay_comprobante[rechazado]
+FAILED backend\tests\test_wsfe_reconcile_comprobante.py::test_sin_autorizado_no_hay_comprobante[sin_resultado]
+FAILED backend\tests\test_wsfe_reconcile_comprobante.py::test_sin_autorizado_no_hay_comprobante[sin_cae]
+FAILED backend\tests\test_wsfe_reconcile_comprobante.py::test_sin_autorizado_no_hay_comprobante[sin_result_get]
+92 failed, 1 passed in 2.10s

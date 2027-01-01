@@ -29,10 +29,10 @@
 
 ## 3. A1 — adaptador, puerto y stub
 
-- [ ] 3.1 (RED) `ReconcileResponse.comprobante`: `None` por omisión; traducción de `ResultGet` con cada campo ausente e ilegible, sin levantar nunca. `FchProceso` viaja sin interpretar. Fakes con `SimpleNamespace`
-- [ ] 3.2 (GREEN) Traducción en `_consultar_fecompconsultar`. `outcome` y los demás campos conservan su significado. El `CRITICAL` de `reconcile_submitted` **no se toca** en A1
-- [ ] 3.3 (RED y GREEN) Stub: devuelve lo que «autorizó»; con un registro inyectado sólo con números, lo arma desde el pedido; admite un comprobante ajeno. Sigue negándose en producción
-- [ ] 3.4 Todos los tests que ya existían pasan **sin editarse**, incluidos los del processor. Si alguno hay que tocarlo, lo que lo rompe no es de A1: moverlo a A2
+- [x] 3.1 (RED) `ReconcileResponse.comprobante`: `None` por omisión; traducción de `ResultGet` con cada campo ausente e ilegible, sin levantar nunca. `FchProceso` viaja sin interpretar. Fakes con `SimpleNamespace`
+- [x] 3.2 (GREEN) Traducción en `_consultar_fecompconsultar`. `outcome` y los demás campos conservan su significado. El `CRITICAL` de `reconcile_submitted` **no se toca** en A1
+- [x] 3.3 (RED y GREEN) Stub: devuelve lo que «autorizó»; con un registro inyectado sólo con números, lo arma desde el pedido; admite un comprobante ajeno. Sigue negándose en producción
+- [x] 3.4 Todos los tests que ya existían pasan **sin editarse**, incluidos los del processor. Si alguno hay que tocarlo, lo que lo rompe no es de A1: moverlo a A2
 
 ## 4. A1 — servicio y script de auditoría
 

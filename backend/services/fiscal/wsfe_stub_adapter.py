@@ -12,7 +12,9 @@ import datetime
 import hashlib
 
 from backend.core.timezone import today_in_argentina
+from backend.services.fiscal.declared_voucher import declared_voucher
 from backend.services.fiscal.fiscal_document_port import (
+    ArcaComprobante,
     CAERequest,
     CAEResponse,
     FiscalDocumentPort,
@@ -39,6 +41,7 @@ class WSFEStubAdapter(FiscalDocumentPort):
         self,
         submitted_registry: dict[str, int] | None = None,
         reconcile_failure: bool = False,
+        comprobante_ajeno: ArcaComprobante | None = None,
     ) -> None:
         """fiscal-riesgos-residuales (R1): el stub aprende a reconciliar.
 
@@ -50,6 +53,8 @@ class WSFEStubAdapter(FiscalDocumentPort):
                 nosotros morimos" inyecta un dict que sobrevive al proceso.
             reconcile_failure: la consulta falla (`unknown`), para ejercitar el
                 camino en que no se puede demostrar nada.
+            comprobante_ajeno: lo que "ARCA" tiene en el número consultado es
+                la factura de otro sistema (haya llegado o no la nuestra).
         """
         self._submitted: dict[str, int] = (
             submitted_registry if submitted_registry is not None else {}
@@ -59,6 +64,10 @@ class WSFEStubAdapter(FiscalDocumentPort):
         # registro de números para no cambiar su tipo (los tests lo inyectan).
         self._submitted_dates: dict[str, datetime.date] = {}
         self._reconcile_failure = reconcile_failure
+        # reconciliacion-verifica-comprobante: lo que "ARCA" guardó de cada
+        # envío, para informarlo al reconciliar.
+        self._submitted_vouchers: dict[str, ArcaComprobante | None] = {}
+        self._comprobante_ajeno = comprobante_ajeno
 
     async def request_cae(self, invoice_data: CAERequest) -> CAEResponse:
         """Retorna un CAEResponse ficticio determinístico.
@@ -110,6 +119,9 @@ class WSFEStubAdapter(FiscalDocumentPort):
         # real (OQ-7).
         fecha_comprobante = invoice_data.fecha_comprobante or today_in_argentina()
         self._submitted_dates[str(invoice_data.fiscal_document_id)] = fecha_comprobante
+        self._submitted_vouchers[str(invoice_data.fiscal_document_id)] = self._como_arca(
+            invoice_data, invoice_data.number, fecha_comprobante,
+        )
 
         fake_cae = self._derive_cae(invoice_data.fiscal_document_id)
         due_date = datetime.date.today() + datetime.timedelta(days=10)
@@ -159,7 +171,25 @@ class WSFEStubAdapter(FiscalDocumentPort):
             )
 
         doc_key = str(invoice_data.fiscal_document_id)
+        if self._comprobante_ajeno is not None:
+            return ReconcileResponse(
+                outcome="authorized",
+                cae=self._derive_cae(f"ajeno:{doc_key}"),
+                cae_due_date=datetime.date.today() + datetime.timedelta(days=10),
+                number=requested_number,
+                fecha_comprobante=self._comprobante_ajeno.cbte_fch,
+                comprobante=self._comprobante_ajeno,
+            )
+
         if doc_key in self._submitted:
+            # Registro inyectado sólo con números (proceso "reiniciado"): el
+            # comprobante se arma desde el pedido.
+            if doc_key in self._submitted_vouchers:
+                comprobante = self._submitted_vouchers[doc_key]
+            else:
+                comprobante = self._como_arca(
+                    invoice_data, self._submitted[doc_key], invoice_data.fecha_comprobante,
+                )
             return ReconcileResponse(
                 outcome="authorized",
                 cae=self._derive_cae(doc_key),
@@ -168,6 +198,7 @@ class WSFEStubAdapter(FiscalDocumentPort):
                 # Como FECompConsultar: sólo la fecha que "ARCA" tiene (None si
                 # el registro vino inyectado sin fechas).
                 fecha_comprobante=self._submitted_dates.get(doc_key),
+                comprobante=comprobante,
             )
 
         # ARCA no lo tiene. `ultimo_autorizado = requested_number - 1` hace que
@@ -178,6 +209,40 @@ class WSFEStubAdapter(FiscalDocumentPort):
             ultimo_autorizado=requested_number - 1,
             error_code="602",
             error_detail="(stub) ARCA: no existen datos en nuestros registros",
+        )
+
+    @staticmethod
+    def _como_arca(
+        invoice_data: CAERequest, number: int, fecha: datetime.date | None,
+    ) -> ArcaComprobante | None:
+        """Lo que ARCA devolvería por un envío de este pedido.
+
+        None si no se puede derivar (el stub acepta pedidos que el adapter real
+        rechazaría): el comprobante queda sin informar, nunca inventado.
+        """
+        try:
+            declarado = declared_voucher(invoice_data)
+        except (ValueError, TypeError, ArithmeticError):
+            return None
+        return ArcaComprobante(
+            cbte_tipo=declarado.cbte_tipo,
+            punto_de_venta=declarado.punto_de_venta,
+            cbte_desde=number,
+            concepto=declarado.concepto,
+            doc_tipo=declarado.doc_tipo,
+            doc_nro=declarado.doc_nro,
+            cbte_fch=fecha,
+            imp_total=declarado.imp_total,
+            imp_tot_conc=declarado.imp_tot_conc,
+            imp_neto=declarado.imp_neto,
+            imp_op_ex=declarado.imp_op_ex,
+            imp_iva=declarado.imp_iva,
+            imp_trib=declarado.imp_trib,
+            mon_id=declarado.mon_id,
+            mon_cotiz=declarado.mon_cotiz,
+            condicion_iva_receptor_id=declarado.condicion_iva_receptor_id,
+            emision_tipo="CAE",
+            iva=declarado.iva,
         )
 
     @staticmethod

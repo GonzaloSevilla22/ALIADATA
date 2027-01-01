@@ -35,6 +35,7 @@ from __future__ import annotations
 import base64
 import datetime
 import logging
+from decimal import Decimal
 from typing import TYPE_CHECKING
 
 from backend.core.timezone import today_in_argentina
@@ -49,10 +50,12 @@ from backend.services.fiscal.declared_voucher import (
 )
 from backend.services.fiscal.receptor_condition import RECEPTOR_CONDITIONS
 from backend.services.fiscal.fiscal_document_port import (
+    ArcaComprobante,
     ArcaObservacion,
     CAERequest,
     CAEResponse,
     FiscalDocumentPort,
+    IvaRateAmount,
     ReconcileResponse,
 )
 from backend.services.fiscal.platform_credential_provider import PlatformCredentialMissingError
@@ -200,6 +203,115 @@ def _parse_observaciones(det: object) -> list[ArcaObservacion] | None:
                 type(exc).__name__,
             )
     return parsed or None
+
+
+# ── reconciliacion-verifica-comprobante: ResultGet → ArcaComprobante ──────────
+# Sólo traducción, sin decidir. Cada parser levanta ante lo que no entiende; el
+# traductor lo convierte en "ilegible". Nada de esto escribe en el log: son los
+# importes y el documento de un comprobante que puede ser de un tercero.
+
+def _arca_decimal(raw: object) -> Decimal:
+    value = Decimal(str(raw).strip())
+    if not value.is_finite():
+        raise ValueError("no finito")
+    return value
+
+
+def _arca_entero(raw: object) -> int:
+    value = _arca_decimal(raw)
+    if value != value.to_integral_value():
+        raise ValueError("no entero")
+    return int(value)
+
+
+def _arca_texto(raw: object) -> str:
+    if not isinstance(raw, str):
+        raise TypeError("no es texto")
+    return raw.strip()
+
+
+def _arca_crudo(raw: object) -> str:
+    """Sin interpretar (D9): texto o número tal como vino."""
+    if not isinstance(raw, (str, int)):
+        raise TypeError("forma desconocida")
+    return str(raw).strip()
+
+
+def _arca_iva(node: object) -> tuple[IvaRateAmount, ...] | None:
+    """El desglose completo o nada: nunca a medias. Sin alícuotas = ausente."""
+    items = node.AlicIva
+    if items is None:
+        return None
+    return tuple(
+        IvaRateAmount(_arca_entero(item.Id), _arca_decimal(item.BaseImp), _arca_decimal(item.Importe))
+        for item in items
+    ) or None
+
+
+# (campo de ARCA, atributo de ArcaComprobante, parser)
+_ARCA_CAMPOS = (
+    ("CbteTipo", "cbte_tipo", _arca_entero),
+    ("PtoVta", "punto_de_venta", _arca_entero),
+    ("CbteDesde", "cbte_desde", _arca_entero),
+    ("Concepto", "concepto", _arca_entero),
+    ("DocTipo", "doc_tipo", _arca_entero),
+    ("DocNro", "doc_nro", _arca_entero),
+    ("ImpTotal", "imp_total", _arca_decimal),
+    ("ImpTotConc", "imp_tot_conc", _arca_decimal),
+    ("ImpNeto", "imp_neto", _arca_decimal),
+    ("ImpOpEx", "imp_op_ex", _arca_decimal),
+    ("ImpIVA", "imp_iva", _arca_decimal),
+    ("ImpTrib", "imp_trib", _arca_decimal),
+    ("MonId", "mon_id", _arca_texto),
+    ("MonCotiz", "mon_cotiz", _arca_decimal),
+    ("CondicionIVAReceptorId", "condicion_iva_receptor_id", _arca_entero),
+    ("EmisionTipo", "emision_tipo", _arca_texto),
+    ("FchProceso", "fch_proceso", _arca_crudo),
+    ("Iva", "iva", _arca_iva),
+)
+
+
+def _parse_comprobante(det: object, *, cbte_fch: datetime.date | None) -> ArcaComprobante | None:
+    """El contenido de un `ResultGet` en tipos de dominio, sin levantar NUNCA.
+
+    `cbte_fch` es la fecha que ya interpretó `_parse_cbte_fch` (una sola regla
+    de fecha). Vive dentro del parseo de un autorizado: una excepción acá
+    costaría un CAE real.
+    """
+    try:
+        valores: dict = {}
+        ilegibles: set[str] = set()
+
+        def leer(nombre: str) -> object:
+            """El valor crudo, o None si no vino."""
+            try:
+                raw = getattr(det, nombre, None)
+                if isinstance(raw, str) and not raw.strip():
+                    return None
+                return raw
+            except Exception:
+                ilegibles.add(nombre)
+                return None
+
+        for nombre, atributo, parser in _ARCA_CAMPOS:
+            raw = leer(nombre)
+            if raw is None:
+                continue
+            try:
+                valores[atributo] = parser(raw)
+            except Exception:
+                ilegibles.add(nombre)
+
+        if leer("CbteFch") is not None and cbte_fch is None:
+            ilegibles.add("CbteFch")
+
+        return ArcaComprobante(cbte_fch=cbte_fch, unreadable=frozenset(ilegibles), **valores)
+    except Exception as exc:
+        logger.warning(
+            "WSFEAdapter: el comprobante de la consulta no se pudo traducir (%s); "
+            "queda sin informar.", type(exc).__name__,
+        )
+        return None
 
 
 class WSFEUltimoAutorizadoIlegibleError(Exception):
@@ -1170,6 +1282,7 @@ class WSFEAdapter(FiscalDocumentPort):
             number=number,
             fecha_comprobante=fecha_comprobante,
             observaciones=_parse_observaciones(det),
+            comprobante=_parse_comprobante(det, cbte_fch=fecha_comprobante),
         )
 
     async def _call_wsfe(
