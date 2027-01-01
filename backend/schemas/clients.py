@@ -104,6 +104,7 @@ class ClientActivityOut(BaseModel):
     legal_name: str | None = None
     # El formulario de /clientes edita desde esta lista.
     fiscal_address: str | None = None
+    payment_terms_days: int | None = None
     created_at: datetime.datetime
     purchase_count: int
     purchase_count_90d: int
