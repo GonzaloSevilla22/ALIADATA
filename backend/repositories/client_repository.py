@@ -171,7 +171,8 @@ class ClientRepository(BaseRepository):
             WITH client_agg AS (
                 SELECT
                     c.id, c.account_id, c.user_id, c.name, c.email, c.phone,
-                    c.tax_id, c.iva_condition, c.legal_name, c.fiscal_address, c.created_at,
+                    c.tax_id, c.iva_condition, c.legal_name, c.fiscal_address,
+                    c.payment_terms_days, c.created_at,
                     COALESCE(agg.ops_total, 0)::int AS purchase_count,
                     COALESCE(agg.ops_window, 0)::int AS purchase_count_90d,
                     COALESCE(agg.total_spent, 0)::numeric AS total_spent,
