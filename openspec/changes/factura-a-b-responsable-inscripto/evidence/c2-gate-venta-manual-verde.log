@@ -1,0 +1,37 @@
+# Enmienda 2: test_facturar_venta_manual.sql con 20261103000001 aplicada (ON_ERROR_STOP=1).
+# Antes fallaba en CI y en local: el bloque (0) fijaba el COMMENT anterior de rpc_emit_sale_invoice.
+NOTICE:  PASS (1): la promoción EJECUTA — orden confirmada con total 1150.00 = Σ sales.total, cliente, sucursal, 2 líneas (producto + servicio), sin forma 
+NOTICE:  PASS (2)-(6): idempotente (3 llamadas → 1 orden, líneas sin duplicar, snapshots de sale_items conservados); cuenta ajena, operación inexistente y N
+NOTICE:  PASS (7)/(9)/(10): la edición recalcula la orden que re-apunta (total 2500, cliente y líneas nuevas) y el comprobante sale por el importe y el recept
+NOTICE:  PASS (0): helper de sincronización INVOKER, cerrado a anon/authenticated y con firma que resuelve; una sola definición viva de las 5 funciones; COMME
+NOTICE:  PASS (8)/(11): la emisión rechaza con P0409 sales_order_out_of_sync una orden con otro importe, otro receptor o sin venta vinculada (sin crear comprob
+NOTICE:  PASS (12): con una fila de otra cuenta inyectada en la operación, la promoción de esa cuenta da P0404 operation_not_found sin devolver ni nombrar la 
+exit 0
+
+# Gates que tocan la emisión o las tres funciones (exit, nombre).
+0 test_confirm_core_integrity
+0 test_document_status_transition_role_matrix
+0 test_edicion_preserva_contexto
+0 test_errcode_5char_gate
+0 test_factura_ab_responsable_inscripto
+0 test_factura_fiscal_imprimible
+0 test_facturar_venta_manual
+0 test_facturar_venta_manual_race
+0 test_fiscal_cae_numero_autoritativo
+0 test_fiscal_config_rol_guard
+0 test_fiscal_documento_ambiente
+0 test_fiscal_emision_rol_guard
+0 test_fiscal_emit_consumidor_final
+0 test_function_acl_gate
+0 test_is_account_writer_pivot
+0 test_punto_venta_predeterminado
+0 test_punto_venta_predeterminado_race
+0 test_realtime_publication
+0 test_remito_a_venta
+0 test_venta_editable_sin_cae
+0 test_venta_editable_sin_cae_race
+0 test_ventas_sucursal_por_defecto
+3 test_delete_guard_ledgers (no es de este cambio: el gate no usa transacción y su usuario, CUIT y PV fijos ya estaban en el stack compartido)
+ERROR:  duplicate key value violates unique constraint "users_email_partial_key"
+DETAIL:  Key (email)=(delete-guard-ledgers-gate@test.local) already exists.
+0 test_delete_guard_ledgers con otro usuario y CUIT, dentro de BEGIN/ROLLBACK

@@ -78,3 +78,7 @@ La migración también actualiza los `COMMENT` de las dos funciones y el de `rpc
 
 - PR, CI, merge y verificación en producción (11.5).
 - 11.6 (primera emisión real acompañada) y 11.7.
+
+## Enmienda 2
+
+`test_facturar_venta_manual.sql` fija en su bloque (0) el md5 del `COMMENT` de `rpc_emit_sale_invoice`; CI falló por eso en `ff7082b6`. Pin actualizado a `8b9cbdfb5e2ef9cecd9ce0883f14a080` (antes `6f677b792987774ad687a1fef0b1763f`). Es el único pin de estado final que la apertura rompía. Salida en `c2-gate-venta-manual-verde.log`.

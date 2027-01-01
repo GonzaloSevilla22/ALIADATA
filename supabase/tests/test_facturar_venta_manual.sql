@@ -787,7 +787,8 @@ BEGIN
     SELECT * FROM (VALUES
       ('public.rpc_promote_legacy_sale_to_order(uuid)', 'ce7de587bb7b83e33d50436f383fcbfd'),
       -- factura-a-b-responsable-inscripto (20261098000001): suma p_expected_plan y agrega al final del COMMENT vivo la nota de A/B (antes 9472c9d93a85a73370a10e71fbb7beb4).
-      ('public.rpc_emit_sale_invoice(uuid, uuid, jsonb)', '6f677b792987774ad687a1fef0b1763f'),
+      -- factura-a-b-responsable-inscripto, apertura (20261103000001): corrige el final del COMMENT, que decía que producción seguía cerrada (antes 6f677b792987774ad687a1fef0b1763f).
+      ('public.rpc_emit_sale_invoice(uuid, uuid, jsonb)', '8b9cbdfb5e2ef9cecd9ce0883f14a080'),
       -- ventas-sucursal-por-defecto (20261075000001, D5): re-declara el COMMENT vivo de
       -- la edición (el de 1675d3824b79fccd3efba3b256adf89e, que dejó 20261070000001) y le
       -- suma al final la excepción «un branch_id nulo, vigente o informado, se resuelve a
