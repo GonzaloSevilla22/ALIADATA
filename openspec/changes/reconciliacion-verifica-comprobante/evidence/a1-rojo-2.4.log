@@ -1,0 +1,82 @@
+..........FFFFFFFFFFFFF                                                  [100%]
+================================== FAILURES ===================================
+_______ TestVentanaDeLaMarca.test_dias_admitidos[marca0-desde0-hasta0] ________
+backend\tests\test_declared_voucher.py:138: in test_dias_admitidos
+    assert dv.submit_window(marca) == (desde, hasta)
+           ^^^^^^^^^^^^^^^^
+E   AttributeError: module 'backend.services.fiscal.declared_voucher' has no attribute 'submit_window'
+_______ TestVentanaDeLaMarca.test_dias_admitidos[marca1-desde1-hasta1] ________
+backend\tests\test_declared_voucher.py:138: in test_dias_admitidos
+    assert dv.submit_window(marca) == (desde, hasta)
+           ^^^^^^^^^^^^^^^^
+E   AttributeError: module 'backend.services.fiscal.declared_voucher' has no attribute 'submit_window'
+_______ TestVentanaDeLaMarca.test_dias_admitidos[marca2-desde2-hasta2] ________
+backend\tests\test_declared_voucher.py:138: in test_dias_admitidos
+    assert dv.submit_window(marca) == (desde, hasta)
+           ^^^^^^^^^^^^^^^^
+E   AttributeError: module 'backend.services.fiscal.declared_voucher' has no attribute 'submit_window'
+_______ TestVentanaDeLaMarca.test_dias_admitidos[marca3-desde3-hasta3] ________
+backend\tests\test_declared_voucher.py:138: in test_dias_admitidos
+    assert dv.submit_window(marca) == (desde, hasta)
+           ^^^^^^^^^^^^^^^^
+E   AttributeError: module 'backend.services.fiscal.declared_voucher' has no attribute 'submit_window'
+_______ TestVentanaDeLaMarca.test_dias_admitidos[marca4-desde4-hasta4] ________
+backend\tests\test_declared_voucher.py:138: in test_dias_admitidos
+    assert dv.submit_window(marca) == (desde, hasta)
+           ^^^^^^^^^^^^^^^^
+E   AttributeError: module 'backend.services.fiscal.declared_voucher' has no attribute 'submit_window'
+_______ TestVentanaDeLaMarca.test_dias_admitidos[marca5-desde5-hasta5] ________
+backend\tests\test_declared_voucher.py:138: in test_dias_admitidos
+    assert dv.submit_window(marca) == (desde, hasta)
+           ^^^^^^^^^^^^^^^^
+E   AttributeError: module 'backend.services.fiscal.declared_voucher' has no attribute 'submit_window'
+________ TestVentanaDeLaMarca.test_marca_en_utc_de_otro_dia_calendario ________
+backend\tests\test_declared_voucher.py:143: in test_marca_en_utc_de_otro_dia_calendario
+    assert dv.submit_window(marca) == (HOY_, HOY_)
+           ^^^^^^^^^^^^^^^^
+E   AttributeError: module 'backend.services.fiscal.declared_voucher' has no attribute 'submit_window'
+____ TestVentanaDeLaMarca.test_sin_huso_o_sin_marca_no_hay_ventana[marca0] ____
+backend\tests\test_declared_voucher.py:147: in test_sin_huso_o_sin_marca_no_hay_ventana
+    assert dv.submit_window(marca) is None
+           ^^^^^^^^^^^^^^^^
+E   AttributeError: module 'backend.services.fiscal.declared_voucher' has no attribute 'submit_window'
+_____ TestVentanaDeLaMarca.test_sin_huso_o_sin_marca_no_hay_ventana[None] _____
+backend\tests\test_declared_voucher.py:147: in test_sin_huso_o_sin_marca_no_hay_ventana
+    assert dv.submit_window(marca) is None
+           ^^^^^^^^^^^^^^^^
+E   AttributeError: module 'backend.services.fiscal.declared_voucher' has no attribute 'submit_window'
+_ TestVentanaDeLaMarca.test_sin_huso_o_sin_marca_no_hay_ventana[2026-06-23T15:00:00-03:00] _
+backend\tests\test_declared_voucher.py:147: in test_sin_huso_o_sin_marca_no_hay_ventana
+    assert dv.submit_window(marca) is None
+           ^^^^^^^^^^^^^^^^
+E   AttributeError: module 'backend.services.fiscal.declared_voucher' has no attribute 'submit_window'
+_______ TestVentanaDeLaMarca.test_lapso_entre_el_alta_y_la_autorizacion _______
+backend\tests\test_declared_voucher.py:153: in test_lapso_entre_el_alta_y_la_autorizacion
+    assert dv.lapse_window(alta, autorizacion) == (AYER, MANANA)
+           ^^^^^^^^^^^^^^^
+E   AttributeError: module 'backend.services.fiscal.declared_voucher' has no attribute 'lapse_window'
+_ TestVentanaDeLaMarca.test_lapso_incompleto_no_hay_ventana[None-autorizacion0] _
+backend\tests\test_declared_voucher.py:157: in test_lapso_incompleto_no_hay_ventana
+    assert dv.lapse_window(alta, autorizacion) is None
+           ^^^^^^^^^^^^^^^
+E   AttributeError: module 'backend.services.fiscal.declared_voucher' has no attribute 'lapse_window'
+____ TestVentanaDeLaMarca.test_lapso_incompleto_no_hay_ventana[alta1-None] ____
+backend\tests\test_declared_voucher.py:157: in test_lapso_incompleto_no_hay_ventana
+    assert dv.lapse_window(alta, autorizacion) is None
+           ^^^^^^^^^^^^^^^
+E   AttributeError: module 'backend.services.fiscal.declared_voucher' has no attribute 'lapse_window'
+=========================== short test summary info ===========================
+FAILED backend\tests\test_declared_voucher.py::TestVentanaDeLaMarca::test_dias_admitidos[marca0-desde0-hasta0]
+FAILED backend\tests\test_declared_voucher.py::TestVentanaDeLaMarca::test_dias_admitidos[marca1-desde1-hasta1]
+FAILED backend\tests\test_declared_voucher.py::TestVentanaDeLaMarca::test_dias_admitidos[marca2-desde2-hasta2]
+FAILED backend\tests\test_declared_voucher.py::TestVentanaDeLaMarca::test_dias_admitidos[marca3-desde3-hasta3]
+FAILED backend\tests\test_declared_voucher.py::TestVentanaDeLaMarca::test_dias_admitidos[marca4-desde4-hasta4]
+FAILED backend\tests\test_declared_voucher.py::TestVentanaDeLaMarca::test_dias_admitidos[marca5-desde5-hasta5]
+FAILED backend\tests\test_declared_voucher.py::TestVentanaDeLaMarca::test_marca_en_utc_de_otro_dia_calendario
+FAILED backend\tests\test_declared_voucher.py::TestVentanaDeLaMarca::test_sin_huso_o_sin_marca_no_hay_ventana[marca0]
+FAILED backend\tests\test_declared_voucher.py::TestVentanaDeLaMarca::test_sin_huso_o_sin_marca_no_hay_ventana[None]
+FAILED backend\tests\test_declared_voucher.py::TestVentanaDeLaMarca::test_sin_huso_o_sin_marca_no_hay_ventana[2026-06-23T15:00:00-03:00]
+FAILED backend\tests\test_declared_voucher.py::TestVentanaDeLaMarca::test_lapso_entre_el_alta_y_la_autorizacion
+FAILED backend\tests\test_declared_voucher.py::TestVentanaDeLaMarca::test_lapso_incompleto_no_hay_ventana[None-autorizacion0]
+FAILED backend\tests\test_declared_voucher.py::TestVentanaDeLaMarca::test_lapso_incompleto_no_hay_ventana[alta1-None]
+13 failed, 10 passed in 0.55s

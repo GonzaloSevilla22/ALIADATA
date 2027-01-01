@@ -1,0 +1,16 @@
+
+=================================== ERRORS ====================================
+_______________ ERROR collecting tests/test_declared_voucher.py _______________
+ImportError while importing test module '<ruta>/backend\tests\test_declared_voucher.py'.
+Hint: make sure your test modules/packages have valid Python names.
+Traceback:
+<ruta>/importlib\__init__.py:88: in import_module
+    return _bootstrap._gcd_import(name[level:], package, level)
+           ^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^
+backend\tests\test_declared_voucher.py:13: in <module>
+    from backend.services.fiscal import declared_voucher as dv
+E   ImportError: cannot import name 'declared_voucher' from 'backend.services.fiscal' (<ruta>/backend\services\fiscal\__init__.py)
+=========================== short test summary info ===========================
+ERROR backend\tests\test_declared_voucher.py
+!!!!!!!!!!!!!!!!!!! Interrupted: 1 error during collection !!!!!!!!!!!!!!!!!!!!
+1 error in 0.53s

@@ -128,6 +128,40 @@ class CAEResponse:
     observaciones: list[ArcaObservacion] | None = None
 
 
+@dataclass(frozen=True)
+class ArcaComprobante:
+    """Lo que ARCA informa de un comprobante (`FECompConsultar`), en tipos de dominio.
+
+    reconciliacion-verifica-comprobante. Sólo traducción: acá no se decide nada.
+    `None` = ARCA no lo trae o no se pudo leer; `unreadable` nombra (como ARCA)
+    los campos que vinieron y no se pudieron leer, porque no es lo mismo: un
+    `DocNro` ausente con `DocTipo` 99 vale 0, uno ilegible no.
+    """
+
+    cbte_tipo: int | None = None
+    punto_de_venta: int | None = None
+    cbte_desde: int | None = None
+    concepto: int | None = None
+    doc_tipo: int | None = None
+    doc_nro: int | None = None
+    cbte_fch: datetime.date | None = None
+    imp_total: Decimal | None = None
+    imp_tot_conc: Decimal | None = None
+    imp_neto: Decimal | None = None
+    imp_op_ex: Decimal | None = None
+    imp_iva: Decimal | None = None
+    imp_trib: Decimal | None = None
+    mon_id: str | None = None
+    mon_cotiz: Decimal | None = None
+    condicion_iva_receptor_id: int | None = None
+    emision_tipo: str | None = None
+    iva: tuple[IvaRateAmount, ...] | None = None
+    # La hora de proceso, SIN interpretar (D9: su formato y huso no están
+    # confirmados; la comparación la ignora).
+    fch_proceso: str | None = None
+    unreadable: frozenset[str] = frozenset()
+
+
 @dataclass
 class ReconcileResponse:
     """Qué dice ARCA sobre un comprobante que YA se le pidió.
