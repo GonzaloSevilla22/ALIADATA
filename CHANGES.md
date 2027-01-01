@@ -5010,6 +5010,37 @@ No toca `rpc_emit_sale_invoice`, `_c29_confirm_order_core` ni la emisión de sus
 
 ---
 
+## Change `fiscal-config-rol-guard` — APPLY Entrega C 2027-01-01 (governance **CRÍTICO**, aprobado por el PO) — change completo
+
+**Qué entra.** El perfil fiscal se escribe por una sola función de la base y el guardado es parcial. Cuatro PRs en el orden del design D12:
+- **C1** (PR **#743**, migración `20261107000001_fiscal_profile_upsert_rpc`): `rpc_upsert_fiscal_profile(p_patch jsonb)`, `SECURITY DEFINER`. Resuelve sola la cuenta activa, exige dueño o administrador, acepta una lista cerrada de claves y guarda sólo lo que se envía. El alta exige CUIT y condición frente al IVA. Validador interno `_fiscal_is_valid_cuit`.
+- **C2** (PR **#745**, sólo backend): `FiscalProfileRepository.upsert` llama a la función. `cuit` e `iva_condition` pasan a opcionales y `ambiente` pierde su valor por defecto: **un cuerpo sin ambiente ya no devuelve la cuenta a homologación**.
+- **C3** (PR **#746**, migración `20261108000001_fiscal_profiles_escritura_solo_rpc`): `REVOKE INSERT, UPDATE` a `authenticated` y retiro de las dos policies de escritura de `fiscal_profiles`.
+- **C4** (PR **#747**, sólo frontend): cada sección de `/configuracion/fiscal` envía sólo lo que edita. Sin cambio visual.
+
+Los puntos de venta no pasaron a función propia (design D11).
+
+**Verificación.** Gates `test_fiscal_profile_upsert_rpc.sql` y `test_fiscal_profiles_escritura_solo_rpc.sql`, rojo antes y verde después, cableados por el wrapper estricto. Casos de CUIT compartidos por frontend, backend y base (`frontend/__tests__/fixtures/cuit-cases.json`). Integración por HTTP contra Postgres real. En producción, por catálogo (2027-01-01): 355 migraciones, una sola definición de la función, la aplicación sólo lee `fiscal_profiles`, queda sólo la policy de lectura. Entre C2 y C3 el PO guardó el perfil desde la pantalla con el backend nuevo (4 guardados en el rastro, ninguno tocó el ambiente), y volvió a guardarlo después de C3 (rastro posterior al deploy).
+
+**Hallazgos del apply.**
+- La interfaz exige los dos guiones en el CUIT y el formulario fiscal no verifica el dígito; el backend y la base aceptan con o sin guiones y sí lo verifican. La diferencia quedó declarada caso por caso en los casos compartidos.
+- Dos gates existentes (`test_fiscal_config_rol_guard.sql` y `test_fiscal_documento_ambiente.sql`) ejercían los disparadores con escritura directa. Ahora miden el privilegio real y reabren la escritura sólo dentro de su transacción.
+- `test_is_account_writer_pivot.sql` baja de 45 policies sobre 18 tablas a 43 sobre 17.
+- El número de migración de C1 se renumeró de `20261106` a `20261107` porque otro change tomó el primero.
+
+**Candidatos que deja.**
+- `config-catalogos-rol-en-la-base`: los catálogos de configuración (centros de costo, formas de pago, categorías) controlan el rol sólo en el backend; la base acepta a cualquier rol de carga.
+- Guard de rol del POS en la base: hoy el POS rechaza a quien no vende antes de llegar a la emisión, pero no con `_account_assert_capability`.
+- Titularidad del CUIT: nada comprueba que el CUIT del perfil sea de quien lo carga.
+- Exención de los disparadores de rol por lista de roles de aplicación en vez de por atributo del rol (design D3).
+- La sección «Datos fiscales» edita el ambiente: un formulario viejo de esa misma sección todavía puede pisarlo. Una marca de versión de la fila lo cerraría.
+- `useUpsertFiscalProfile` relanza el error traducido desde `onError` y la traducción no llega a la pantalla.
+- El formulario fiscal valida el formato del CUIT pero no el dígito verificador; el rechazo llega del servidor.
+
+**Sigue.** Humo del PO (§16 de `docs/pendientes-manuales-po.md`) y archive.
+
+---
+
 ## Change `receptor-cuit-padron-arca` — APPLY Entrega A 2026-12-31 (governance **CRÍTICO**, aprobado por el PO sólo para la Entrega A)
 
 **Qué entra.** Un CUIT que ARCA observó como inexistente (10238) frena las Facturas A, B y C siguientes a ese CUIT, en la misma cuenta y ambiente.
