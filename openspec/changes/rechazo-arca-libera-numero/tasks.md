@@ -11,7 +11,7 @@
 
 ## 1. Auditoría y manual (sólo lectura)
 
-- [ ] 1.1 Producción, **sólo conteos**, por ambiente y tipo, guardados en `evidence/`:
+- [x] 1.1 Producción, **sólo conteos**, por ambiente y tipo, guardados en `evidence/`: — producción sin casos; los tres pendientes son de una cuenta de prueba en homologación; nada que cerrar a mano (`evidence/auditoria-1.1.md`)
   - `rejected` cuyo historial o `last_error` nombra `fiscal_documents_submit_mark_uq`: sanos volteados por un choque
   - `rejected` por agotar intentos por otra causa
   - `pending_cae` con `attempts >= 10` y sin congelar: pendientes sin dueño
@@ -19,7 +19,7 @@
   - congelados por una respuesta sin detalle (OQ-4)
   - `pending_cae` y marcas vivas en este momento
 - [ ] 1.2 Revisar la tabla de códigos de rechazo del manual vigente de WSFEv1 y anotar si alguno, además del 10016, es pasajero. Si aparece uno, sumarlo a D2 y avisar al PO
-- [ ] 1.3 Si 1.1 encuentra pendientes sin dueño o rechazos congelados, informar al PO antes de seguir (OQ-5). No se toca ninguno
+- [x] 1.3 Si 1.1 encuentra pendientes sin dueño o rechazos congelados, informar al PO antes de seguir (OQ-5). No se toca ninguno — producción sin casos; los tres pendientes son de una cuenta de prueba en homologación; nada que cerrar a mano
 
 ## 2. Entrega A — esperar no es fallar
 
