@@ -260,8 +260,11 @@ async def test_with_the_immediate_check_down_nothing_stays_ownerless(prior, fina
 async def test_a_check_that_recovers_for_the_last_send_closes_instead_of_freezing():
     repo, arca = Repo(_rejected_doc(attempts=1)), Arca()
     arca.immediate_check_down = True
-    while repo.docs[HOLDER_ID]["attempts"] < LAST_TRY:
+    for _ in range(MAX_ATTEMPTS):
+        if repo.docs[HOLDER_ID]["attempts"] >= LAST_TRY:
+            break
         await _tick(repo, HOLDER_ID, arca)
+    assert (_state(repo), repo.docs[HOLDER_ID]["attempts"]) == ("pending", LAST_TRY)
     arca.immediate_check_down = False
 
     await _tick(repo, HOLDER_ID, arca)
@@ -327,7 +330,8 @@ async def test_an_arca_that_contradicts_itself_proves_nothing(attempts, state):
 
     await _tick(repo, HOLDER_ID, arca)
 
-    assert _state(repo) == state and repo.closed == []
+    assert _state(repo) == state
+    assert "close" not in repo.writes, "ni siquiera se le pide el cierre a la base"
 
 
 @pytest.mark.parametrize("attempts", [0, LAST_TRY])
