@@ -141,6 +141,15 @@ class CAEResponse:
     fecha_comprobante: datetime.date | None = None
     # D16: observaciones de un aprobado. None = ARCA no informó ninguna legible.
     observaciones: list[ArcaObservacion] | None = None
+    # ── rechazo-arca-libera-numero (D1/D3). Los valores por omisión dejan el
+    # comportamiento de siempre. ──────────────────────────────────────────────
+    # True SOLO si ARCA respondió `Resultado` exactamente 'R' a ESTE envío.
+    rejected_by_arca: bool = False
+    # Todos los códigos y mensajes del rechazo (detalle y `Errors`).
+    rejections: list[ArcaObservacion] | None = None
+    # La consulta del número pedido hecha en el mismo envío, tras un rechazo
+    # definitivo. None = no se hizo. El adapter informa; decide el processor.
+    absence_check: ReconcileResponse | None = None
 
 
 # Atributo de `ArcaComprobante` → nombre del campo en `ResultGet` de ARCA.

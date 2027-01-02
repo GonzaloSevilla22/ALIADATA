@@ -45,23 +45,23 @@
 
 ## 4. Entrega B2 — adaptador y dominio
 
-- [ ] 4.1 Red de seguridad: suite fiscal completa
-- [ ] 4.2 (RED y GREEN) `arca_rejection.py`: definitivo con 10015; no con 10016 solo, en segundo lugar o en `Errors`; no sin códigos legibles; no con `Resultado` vacío o distinto de `R`
-- [ ] 4.3 (RED y GREEN) `CAEResponse`: `rejected_by_arca`, `rejections` y `absence_check`, con valores por omisión que dejan el comportamiento actual. Si la Entrega B del otro change ya agregó el primero, reutilizarlo
-- [ ] 4.4 (REFACTOR) Extraer el núcleo de `_consultar_fecompconsultar` para recibir cliente y autenticación. Commit propio, con los tests de reconciliación en verde sin editarse
-- [ ] 4.5 (RED y GREEN) Verificación dentro del envío rechazado: un solo ingreso a WSAA; nunca levanta; no se hace con 10016 ni pasados 180 s
-- [ ] 4.6 (RED y GREEN) Presupuesto de tiempo: los tests del peor caso cuentan las dos consultas nuevas y quedan bajo el lease
-- [ ] 4.7 (RED y GREEN) Stub: puede simular un rechazo con ausencia demostrada. Sigue negándose en producción
+- [x] 4.1 Red de seguridad: suite fiscal completa — antes de tocar: 1146 en verde (archivos fiscales, sin integración)
+- [x] 4.2 (RED y GREEN) `arca_rejection.py`: definitivo con 10015; no con 10016 solo, en segundo lugar o en `Errors`; no sin códigos legibles; no con `Resultado` vacío o distinto de `R` — salidas en rojo de B2 en `evidence/entrega-b2-red.txt`
+- [x] 4.3 (RED y GREEN) `CAEResponse`: `rejected_by_arca`, `rejections` y `absence_check`, con valores por omisión que dejan el comportamiento actual. Si la Entrega B del otro change ya agregó el primero, reutilizarlo — el otro change todavía no agregó `rejected_by_arca`; `rejections` usa `{code, message}`, como `arca_observaciones`
+- [x] 4.4 (REFACTOR) Extraer el núcleo de `_consultar_fecompconsultar` para recibir cliente y autenticación. Commit propio, con los tests de reconciliación en verde sin editarse — commit propio; tests de reconciliación sin editar
+- [x] 4.5 (RED y GREEN) Verificación dentro del envío rechazado: un solo ingreso a WSAA; nunca levanta; no se hace con 10016 ni pasados 180 s — la verificación no renueva el ticket
+- [x] 4.6 (RED y GREEN) Presupuesto de tiempo: los tests del peor caso cuentan las dos consultas nuevas y quedan bajo el lease — 180 + 2 × 45 = 270 s, bajo el lease de 300
+- [x] 4.7 (RED y GREEN) Stub: puede simular un rechazo con ausencia demostrada. Sigue negándose en producción — `WSFEStubAdapter(rejection_codes=...)`
 
 ## 5. Entrega B2 — processor
 
-- [ ] 5.1 (RED) Dos comprobantes, adaptador real y SOAP simulado: 10015 termina `rejected` en el mismo tick con un solo envío, y el vecino se autoriza en ese tick
-- [ ] 5.2 (RED) Las dos paridades medidas (0 y 1 intento previo), con la verificación inmediata caída: ninguna termina pendiente con `attempts = 10`, y con ausencia demostrada ninguna se congela
-- [ ] 5.3 (RED) Cada fila de D1 y D3, por debajo del tope y en el tope. Un comprobante encontrado en la verificación no se adopta en ese tick
-- [ ] 5.4 (RED) La función de cierre falla o no existe: la marca queda y el documento sigue el reintento de hoy
-- [ ] 5.5 (GREEN) Repository y processor según D3 a D5. Motivo con número pedido y último autorizado; en los logs, sólo códigos
-- [ ] 5.6 Reglas intactas, con sus tests **sin editar**: marca previa, guard del stub en sus dos capas, envío no confirmado, 602 por debajo del tope, `test_el_error_ordinario_tras_marcar_en_este_tick_congela`. Si uno se pone rojo, parar y revisarlo
-- [ ] 5.7 Integración contra Postgres real, por el repositorio verdadero, con Factura B y Factura C
+- [x] 5.1 (RED) Dos comprobantes, adaptador real y SOAP simulado: 10015 termina `rejected` en el mismo tick con un solo envío, y el vecino se autoriza en ese tick
+- [x] 5.2 (RED) Las dos paridades medidas (0 y 1 intento previo), con la verificación inmediata caída: ninguna termina pendiente con `attempts = 10`, y con ausencia demostrada ninguna se congela — con la verificación inmediata caída: con 0 intentos previos termina rechazada; con 1, el último es un envío sin prueba y se congela
+- [x] 5.3 (RED) Cada fila de D1 y D3, por debajo del tope y en el tope. Un comprobante encontrado en la verificación no se adopta en ese tick
+- [x] 5.4 (RED) La función de cierre falla o no existe: la marca queda y el documento sigue el reintento de hoy
+- [x] 5.5 (GREEN) Repository y processor según D3 a D5. Motivo con número pedido y último autorizado; en los logs, sólo códigos
+- [x] 5.6 Reglas intactas, con sus tests **sin editar**: marca previa, guard del stub en sus dos capas, envío no confirmado, 602 por debajo del tope, `test_el_error_ordinario_tras_marcar_en_este_tick_congela`. Si uno se pone rojo, parar y revisarlo — ningún test existente editado
+- [x] 5.7 Integración contra Postgres real, por el repositorio verdadero, con Factura B y Factura C — `test_fiscal_rechazo_integration.py`; integración fiscal completa: 68 en verde en local
 
 ## 6. Entrega B2 — cierre
 

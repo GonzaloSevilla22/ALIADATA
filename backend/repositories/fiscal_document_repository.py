@@ -358,6 +358,32 @@ class FiscalDocumentRepository(BaseRepository):
             last_error,
         )
 
+    async def reject_absent(
+        self,
+        doc_id: str,
+        requested_number: int,
+        last_authorized: int,
+        reason: str,
+        rejections: list | None = None,
+    ) -> bool:
+        """Cierra como `rejected` un comprobante MARCADO cuyo número no existe.
+
+        rechazo-arca-libera-numero (D4): una sola escritura limpia la marca,
+        libera el número y guarda el motivo. Quien llama tiene que haber
+        demostrado la ausencia en ARCA (602 y último autorizado menor); la RPC
+        repite el control y levanta P0438 si no cierra. `False` = ya no estaba
+        `pending_cae`.
+        """
+        return await self._conn.fetchval(
+            "SELECT public.rpc_fiscal_document_reject_absent("
+            "$1::uuid, $2::bigint, $3::bigint, $4, $5::jsonb)",
+            doc_id,
+            requested_number,
+            last_authorized,
+            reason,
+            json.dumps(rejections) if rejections else None,
+        )
+
     async def claim_pending(self, doc_id: str, max_attempts: int = 10) -> dict | None:
         """Atomic optimistic claim: sets next_attempt_at +5min lease on the doc.
 
