@@ -173,3 +173,10 @@ layout ni scroll ante `wheel`/`touchmove` (RED de `tasks.md` 1.1/2.1).
   sembradas en la caché. Spec: `e2e/harness/presupuesto-remito-visual.spec.ts`
   (capturas en `PRESUPUESTO_REMITO_SHOT_DIR`, por defecto
   `../openspec/changes/presupuesto-a-remito/evidence/visual`).
+- `/dev-harness/rechazo-arca/[id]?theme=light|dark&view=ventas|ordenes|quote|note|pagos` —
+  rechazo-arca-libera-numero (task 8.6): el motivo de un rechazo de ARCA en las
+  superficies REALES (listado de `/ventas`, `/ventas/ordenes`, detalle de
+  presupuesto `q-venta` y de remito `dn-1`, `/admin/pagos`), con `window.fetch`
+  interceptado. Para `pagos` el spec sirve la sesión de administrador a nivel de
+  red. Spec: `e2e/harness/rechazo-arca-visual.spec.ts` (contraste y teclado;
+  capturas en `RECHAZO_ARCA_SHOT_DIR`, por defecto `test-results/rechazo-arca`).

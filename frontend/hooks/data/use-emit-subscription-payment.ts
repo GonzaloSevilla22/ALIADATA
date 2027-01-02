@@ -25,7 +25,7 @@ import { useMutation, useQuery, useQueryClient } from "@tanstack/react-query"
 import { pythonClient } from "@/lib/api/python-client"
 import { queryKeys } from "@/lib/query-keys"
 import { translateEmitError } from "@/hooks/data/use-emit-comprobante"
-import type { FiscalDocumentStatus } from "@/components/fiscal/FiscalDocumentBadge"
+import type { ArcaObservation, FiscalDocumentStatus } from "@/lib/types"
 
 // ── Types ─────────────────────────────────────────────────────────────────────
 
@@ -75,6 +75,8 @@ export interface FiscalDocByReceiptResult {
    *  en ARCA. Sin esto, `/admin/pagos` lo mostraría "En trámite" para
    *  siempre. */
   is_frozen?: boolean
+  /** rechazo-arca-libera-numero: por qué ARCA lo rechazó (sólo con `rejected`). */
+  fiscal_rejections?: ArcaObservation[] | null
 }
 
 // El formateo del comprobante vive en `lib/fiscal-comprobante.ts` (funciones

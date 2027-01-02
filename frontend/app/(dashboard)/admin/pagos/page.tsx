@@ -29,11 +29,13 @@ import { getAuthHeaders, redirectedOnUnauthorized, tokenFromHeaders } from "@/li
 import { pythonClient } from "@/lib/api/python-client"
 import { Receipt, Download, FileText, AlertTriangle, Send, CheckCircle2, FileCheck } from "lucide-react"
 import { FiscalDocumentBadge, type FiscalDocumentStatus } from "@/components/fiscal/FiscalDocumentBadge"
+import { ArcaRejections } from "@/components/fiscal/ArcaObservations"
 import { EmitirSuscripcionDialog, type SubscriptionReceipt } from "@/components/fiscal/EmitirSuscripcionDialog"
 import { useEmitSubscriptionPayment } from "@/hooks/data/use-emit-subscription-payment"
 import { formatComprobante, comprobanteTypeLabel } from "@/lib/fiscal-comprobante"
 import { usePointsOfSale } from "@/hooks/data/use-points-of-sale"
 import { translateEmitError, isDelegationError } from "@/hooks/data/use-emit-comprobante"
+import type { ArcaObservation } from "@/lib/types"
 import type {
   EmitSubscriptionPaymentInput,
   FiscalDocByReceiptResult,
@@ -69,6 +71,8 @@ interface RowFiscalState {
   /** fiscal-emision-segura (M-4, red team 2026-09-22): comprobante CONGELADO
    *  (G4) — sigue en status='pending_cae' pero necesita revisión manual. */
   isFrozen?: boolean
+  /** rechazo-arca-libera-numero: motivo de un rechazado; undefined = no se leyó. */
+  rejections?: ArcaObservation[] | null
 }
 
 const PLAN_LABELS: Record<string, string> = {
@@ -103,6 +107,14 @@ export default function AdminPagosPage() {
   /** Map receiptId → fiscal doc state for rows already invoiced */
   const [fiscalStates, setFiscalStates] = useState<Record<string, RowFiscalState>>({})
 
+  /** Lo que Realtime trae de un comprobante ya listado. */
+  const updateFiscal = useCallback((receiptId: string, change: Partial<RowFiscalState>) => {
+    setFiscalStates((prev) => {
+      const row = prev[receiptId]
+      return row ? { ...prev, [receiptId]: { ...row, ...change } } : prev
+    })
+  }, [])
+
   const emitMutation = useEmitSubscriptionPayment()
   const { pointsOfSale, isLoading: pvLoading } = usePointsOfSale()
 
@@ -135,6 +147,7 @@ export default function AdminPagosPage() {
                   puntoDeVenta:    doc.punto_de_venta,
                   number:          doc.number,
                   isFrozen:        doc.is_frozen ?? false,
+                  rejections:      doc.fiscal_rejections ?? null,
                 }
               }
             } catch {
@@ -327,7 +340,16 @@ export default function AdminPagosPage() {
                             documentId={fiscal.documentId}
                             initialStatus={fiscal.status}
                             initialFrozen={fiscal.isFrozen}
+                            onStatusChange={(status) => updateFiscal(r.id, { status })}
+                            onArcaRejections={(rejections) => updateFiscal(r.id, { rejections })}
                           />
+                          {/* El motivo, sin ofrecer reemitir: la base responde
+                              `already_emitted` (candidato suscripcion-reemitir-rechazada). */}
+                          {fiscal.status === "rejected" && fiscal.rejections !== undefined && (
+                            <span className="block w-64 text-left">
+                              <ArcaRejections rejections={fiscal.rejections} canReissue={false} />
+                            </span>
+                          )}
                           {/* G7: identidad del comprobante ante ARCA. Si falta el
                               número no se renderiza nada — un "—" acá parecería
                               un número que no existe. Y sólo con el comprobante

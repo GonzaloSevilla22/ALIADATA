@@ -86,7 +86,7 @@ describe("FiscalDocumentBadge — estado voided (venta-editable-sin-cae)", () =>
 
   it("no se confunde con rejected: 'Rechazado' sigue siendo su propio rótulo", () => {
     render(<FiscalDocumentBadge documentId="fd-3" initialStatus="rejected" verbose />)
-    expect(screen.getByText("Rechazado por AFIP")).toBeInTheDocument()
+    expect(screen.getByText("Rechazado por ARCA")).toBeInTheDocument()
     expect(screen.queryByText(/Anulado/)).toBeNull()
   })
 })
