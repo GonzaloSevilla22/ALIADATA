@@ -23,6 +23,7 @@ import logging
 from decimal import Decimal
 
 from backend.core.timezone import today_in_argentina
+from backend.services.fiscal.arca_rejection import is_definitive_rejection
 from backend.services.fiscal.fiscal_document_port import (
     ArcaObservacion,
     CAERequest,
@@ -79,6 +80,24 @@ def _codigos(observaciones: list[ArcaObservacion] | None) -> str:
     return f" Observaciones de ARCA: {', '.join(str(o['code']) for o in observaciones)}."
 
 
+def _ausencia_demostrada(verificacion: object, numero: int) -> bool:
+    """602 **y** último autorizado menor al pedido (rechazo-arca-libera-numero, D3).
+
+    Es la misma prueba que habilita limpiar la marca. Cualquier otra cosa —no se
+    hizo, falló, encontró un comprobante, se contradice— no demuestra nada.
+    """
+    if getattr(verificacion, "outcome", None) != "not_found":
+        return False
+    ultimo = getattr(verificacion, "ultimo_autorizado", None)
+    return isinstance(ultimo, int) and ultimo < numero
+
+
+def _codigos_de_rechazo(response: CAEResponse) -> str:
+    """Para los logs: los códigos, nunca el mensaje de ARCA."""
+    codes = [str(r["code"]) for r in response.rejections or []]
+    return ", ".join(codes) or "sin códigos"
+
+
 class _MarcaDelTick:
     """¿El hook escribió la marca DURANTE esta invocación? — MAJOR 2.
 
@@ -129,8 +148,11 @@ class CAERelayProcessor:
         - pending_cae + adapter retorna CAE válido → authorized.
         - pending_cae + el número a pedir lo retiene otro comprobante → espera
           su turno: se reprograma sin gastar intentos (D7).
+        - pending_cae + rechazo definitivo de ARCA y número verificado como
+          inexistente → rejected en el mismo tick, y el número queda libre.
         - pending_cae + adapter retorna error transitorio (attempts < max) → retry con backoff.
-        - pending_cae + attempts >= max_attempts → rejected.
+        - pending_cae + attempts >= max_attempts → rejected si no hay marca; con
+          marca, rejected sólo con la ausencia demostrada y si no, congelado.
         """
         status = doc.get("status", "")
 
@@ -354,8 +376,29 @@ class CAERelayProcessor:
             # marca viva la salida no resolutiva es la misma que la de la
             # reconciliación: reintentar y, en el tope, CONGELAR.
             if marca_del_tick.viva:
+                log_detail = None
+                if getattr(response, "rejected_by_arca", False) is True:
+                    log_detail = f"rechazo de ARCA, códigos {_codigos_de_rechazo(response)}"
+                    # rechazo-arca-libera-numero (D4/D5): se cierra sólo con la
+                    # ausencia demostrada, y si además el rechazo es definitivo
+                    # o ya no quedan intentos. Ante la duda, sigue como hoy.
+                    if _ausencia_demostrada(
+                        response.absence_check, marca_del_tick.numero,
+                    ) and (
+                        is_definitive_rejection(True, response.rejections)
+                        or new_attempts >= self._max_attempts
+                    ):
+                        if await self._close_rejected(
+                            doc,
+                            marca_del_tick.numero,
+                            response.absence_check.ultimo_autorizado,
+                            reason=error_message,
+                            rejections=response.rejections,
+                            codes=_codigos_de_rechazo(response),
+                        ):
+                            return
                 await self._retry_or_freeze_reconcile(
-                    doc, marca_del_tick.numero, detail=error_message,
+                    doc, marca_del_tick.numero, detail=error_message, log_detail=log_detail,
                 )
                 return
 
@@ -474,6 +517,20 @@ class CAERelayProcessor:
                 )
                 return
 
+            # rechazo-arca-libera-numero (D5): limpiar en el tope deja el
+            # comprobante `pending_cae` fuera del alcance de `claim_pending`,
+            # sin dueño. Con la ausencia demostrada, se cierra.
+            if doc.get("attempts", 0) + 1 >= self._max_attempts:
+                detail = (
+                    f"[ARCA_602] Se agotaron los intentos y ARCA no tiene el comprobante "
+                    f"{requested}. No se emitió nada."
+                )
+                if not await self._close_rejected(
+                    doc, requested, ultimo, reason=detail, rejections=None, codes="sin códigos",
+                ):
+                    await self._retry_or_freeze_reconcile(doc, requested, detail=detail)
+                return
+
             await self._repo.clear_submit_mark(
                 doc_id=doc_id,
                 detail=(
@@ -499,8 +556,53 @@ class CAERelayProcessor:
             detail=f"[{rec.error_code}] {rec.error_detail}",
         )
 
+    async def _close_rejected(
+        self,
+        doc: dict,
+        requested: int,
+        last_authorized: int,
+        *,
+        reason: str,
+        rejections: list[dict] | None,
+        codes: str,
+    ) -> bool:
+        """Cierra como `rejected` y libera el número, en una sola escritura (D4).
+
+        False = la escritura falló (o la función no existe): la marca quedó
+        puesta y el caller sigue el reintento de siempre. True = no hay nada más
+        que hacer, también si el comprobante ya no estaba `pending_cae`.
+        """
+        try:
+            closed = await self._repo.reject_absent(
+                doc_id=doc["id"],
+                requested_number=requested,
+                last_authorized=last_authorized,
+                reason=reason,
+                rejections=rejections,
+            )
+        except Exception as exc:
+            logger.error(
+                "CAERelayProcessor: doc %s — no se pudo cerrar el rechazo (códigos %s): "
+                "%s %s. La marca se conserva.",
+                doc["id"], codes, type(exc).__name__, getattr(exc, "sqlstate", "") or "",
+            )
+            return False
+
+        if closed:
+            logger.warning(
+                "CAERelayProcessor: doc %s RECHAZADO (códigos %s): ARCA no tiene el "
+                "comprobante %s (último autorizado %s). Número liberado.",
+                doc["id"], codes, requested, last_authorized,
+            )
+        else:
+            logger.info(
+                "CAERelayProcessor: doc %s ya no estaba pending_cae: nada que cerrar.",
+                doc["id"],
+            )
+        return True
+
     async def _retry_or_freeze_reconcile(
-        self, doc: dict, requested: int | None, detail: str,
+        self, doc: dict, requested: int | None, detail: str, log_detail: str | None = None,
     ) -> None:
         """Salida no resolutiva de la reconciliación: reintentar o congelar.
 
@@ -515,7 +617,7 @@ class CAERelayProcessor:
                 "CAERelayProcessor: doc %s CONGELADO — la reconciliación agotó los "
                 "intentos sin poder demostrar qué pasó con el comprobante %s. "
                 "Requiere verificación manual en ARCA. Último detalle: %s",
-                doc["id"], requested, detail,
+                doc["id"], requested, log_detail or detail,
             )
             await self._repo.freeze_unconfirmed(
                 doc_id=doc["id"],
@@ -533,8 +635,9 @@ class CAERelayProcessor:
         )
         logger.info(
             "CAERelayProcessor: doc %s — reconciliación sin resolver, reintento %d a "
-            "las %s (la marca se conserva: no se emite nada)",
+            "las %s (la marca se conserva: no se emite nada)%s",
             doc["id"], new_attempts, next_at.isoformat(),
+            f". Motivo: {log_detail}" if log_detail else "",
         )
 
     async def _wait_for_number(self, doc: dict, numero: int) -> None:
