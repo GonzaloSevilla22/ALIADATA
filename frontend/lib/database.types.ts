@@ -2130,6 +2130,7 @@ export type Database = {
       fiscal_documents: {
         Row: {
           account_id: string
+          arca_rechazos: Json | null
           attempts: number
           cae: string | null
           cae_due_date: string | null
@@ -2156,6 +2157,7 @@ export type Database = {
         }
         Insert: {
           account_id: string
+          arca_rechazos?: Json | null
           attempts?: number
           cae?: string | null
           cae_due_date?: string | null
@@ -2182,6 +2184,7 @@ export type Database = {
         }
         Update: {
           account_id?: string
+          arca_rechazos?: Json | null
           attempts?: number
           cae?: string | null
           cae_due_date?: string | null
@@ -5708,6 +5711,16 @@ export type Database = {
       }
       rpc_fiscal_document_reject: {
         Args: { p_doc_id: string; p_last_error: string }
+        Returns: boolean
+      }
+      rpc_fiscal_document_reject_absent: {
+        Args: {
+          p_doc_id: string
+          p_last_authorized: number
+          p_reason: string
+          p_rejections?: Json
+          p_requested_number: number
+        }
         Returns: boolean
       }
       rpc_fiscal_document_retry: {

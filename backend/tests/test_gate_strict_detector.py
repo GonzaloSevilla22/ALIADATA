@@ -2,7 +2,7 @@
 
 Hermético: no necesita psql ni red (el wrapper se prueba con un «psql» falso). Fija:
 
-* que el detector reconoce CADA rama de degradación de los 47 gates del wrapper (la regla con la que se midieron
+* que el detector reconoce CADA rama de degradación de los 48 gates del wrapper (la regla con la que se midieron
   las 202 ramas del `design.md`) y ninguna línea `PASS`/`PASSED`/`degrade-don't-fail`;
 * que el ruido que no escribe el gate (triggers del producto, `DROP … IF EXISTS`, migraciones incluidas) no cuenta;
 * la allow-list (archivo + subcadena, motivo obligatorio);
@@ -24,10 +24,10 @@ import pytest
 REPO = Path(__file__).resolve().parents[2]
 MODULE_PATH = REPO / "scripts" / "ci" / "run_gate_strict.py"
 
-# Los 47 gates que corren por el wrapper (los 33 de design.md §«Hechos medidos» + test_document_lines_consistency, H-15, + test_mp_cuota_reconciliacion_cron,
+# Los 48 gates que corren por el wrapper (los 33 de design.md §«Hechos medidos» + test_document_lines_consistency, H-15, + test_mp_cuota_reconciliacion_cron,
 # mp-cuota-acreditacion-resiliente, + test_productos_padre_variantes, productos-padre-variantes, + test_kpi_nc_compensaciones,
 # kpi-nc-compensaciones, + test_presupuesto_a_remito, presupuesto-a-remito, + test_factura_ab_responsable_inscripto, factura-a-b-responsable-inscripto, + test_fiscal_documento_ambiente, su entrega 11.0,
-# + test_fiscal_config_rol_guard, test_fiscal_emision_rol_guard, test_fiscal_profile_upsert_rpc y test_fiscal_profiles_escritura_solo_rpc, fiscal-config-rol-guard, + test_platform_wsaa_tickets_cerrada, v31-wsaa-ticket-cache, + test_receptor_cuit_freno, receptor-cuit-padron-arca, + test_receptor_condiciones_iva, receptor-condiciones-iva-restantes), en orden alfabético.
+# + test_fiscal_config_rol_guard, test_fiscal_emision_rol_guard, test_fiscal_profile_upsert_rpc y test_fiscal_profiles_escritura_solo_rpc, fiscal-config-rol-guard, + test_platform_wsaa_tickets_cerrada, v31-wsaa-ticket-cache, + test_receptor_cuit_freno, receptor-cuit-padron-arca, + test_receptor_condiciones_iva, receptor-condiciones-iva-restantes, + test_fiscal_rechazo_libera_numero, rechazo-arca-libera-numero), en orden alfabético.
 MONEY_GATES = [
     "test_asiento_contable_gastos", "test_asiento_venta_formulario", "test_banco_caja_historial_ajustes",
     "test_bank_default_destination", "test_c30_party_movement_helpers_acl", "test_cash_movement_types",
@@ -36,6 +36,7 @@ MONEY_GATES = [
     "test_cuenta_corriente_party_guard", "test_cuentas_billetera_tipo", "test_delete_guard_ledgers",
     "test_document_lines_consistency", "test_expense_import_batch", "test_factura_ab_responsable_inscripto", "test_fiscal_config_rol_guard",
     "test_fiscal_documento_ambiente", "test_fiscal_emision_rol_guard", "test_fiscal_profile_upsert_rpc", "test_fiscal_profiles_escritura_solo_rpc",
+    "test_fiscal_rechazo_libera_numero",
     "test_gastos_forma_pago",
     "test_kpi_nc_compensaciones", "test_mp_cuota_reconciliacion_cron", "test_operacion_party_guard",
     "test_pagos_cableados_restantes", "test_party_payment_cash", "test_payment_method_operations",
@@ -78,7 +79,7 @@ def _measured_branches(name: str) -> list[str]:
     return out
 
 
-# ── (a) el detector reconoce todas las ramas de degradación de los 47 gates ──────────────────────
+# ── (a) el detector reconoce todas las ramas de degradación de los 48 gates ──────────────────────
 
 
 @pytest.mark.parametrize("gate", MONEY_GATES)
@@ -97,7 +98,7 @@ def test_the_corpus_is_the_one_the_design_measured():
 
 
 def test_the_thirty_nine_money_gates_exist():
-    assert len(MONEY_GATES) == 47 and len(set(MONEY_GATES)) == 47
+    assert len(MONEY_GATES) == 48 and len(set(MONEY_GATES)) == 48
     for gate in MONEY_GATES:
         assert (REPO / "supabase" / "tests" / f"{gate}.sql").is_file(), gate
 
@@ -294,7 +295,7 @@ WORKFLOW = (REPO / ".github" / "workflows" / "KPI_Validation.yml").read_text(enc
 def test_exactly_the_thirty_nine_money_gates_run_through_the_wrapper():
     wrapped = re.findall(r"run: python3 scripts/ci/run_gate_strict\.py supabase/tests/(\w+)\.sql\s*$", WORKFLOW, re.M)
     assert sorted(wrapped) == sorted(MONEY_GATES)
-    assert len(wrapped) == 47
+    assert len(wrapped) == 48
 
 
 @pytest.mark.parametrize("gate", MONEY_GATES)

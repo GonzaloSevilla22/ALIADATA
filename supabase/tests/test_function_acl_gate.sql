@@ -207,6 +207,13 @@ DECLARE
     -- impresa y al QR). NUNCA re-otorgar. Candado de firma: bloque (3) de
     -- supabase/tests/test_factura_fiscal_imprimible.sql.
     'public.rpc_fiscal_document_set_fecha_comprobante(uuid, date)',
+    -- rechazo-arca-libera-numero (20261109000001): cierra un comprobante MARCADO
+    -- como rejected y borra la marca. La prueba de ausencia llega POR PARÁMETRO
+    -- (la consulta la hace el relay): con EXECUTE para `authenticated` cualquiera
+    -- la inventaría, cerraría un envío que ARCA puede haber autorizado y volvería
+    -- a facturar — SEGUNDA factura real. NUNCA otorgar. Candado de comportamiento:
+    -- supabase/tests/test_fiscal_rechazo_libera_numero.sql.
+    'public.rpc_fiscal_document_reject_absent(uuid, bigint, bigint, text, jsonb)',
     -- factura-a-b-responsable-inscripto (20261098000001): helpers internos del
     -- plan de facturación. Reciben el account_id o el perfil POR PARÁMETRO y no
     -- validan tenencia: con EXECUTE para `authenticated` expondrían clientes,
