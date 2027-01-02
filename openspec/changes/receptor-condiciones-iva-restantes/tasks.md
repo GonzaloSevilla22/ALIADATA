@@ -40,12 +40,17 @@
 ## 4. Entrega A — cierre y homologación
 
 - [x] 4.1 Suites completas, gates y PR. Revisar el diff de las tres funciones contra el cuerpo de partida — PR #739
-- [ ] 4.2 Después del merge: md5 vivos, permisos, una sola definición por función y CHECK, con `SELECT` de sólo lectura. Backend desplegado y `/health` en 200
+- [x] 4.2 Después del merge: md5 vivos, permisos, una sola definición por función y CHECK, con `SELECT` de sólo lectura. Backend desplegado y `/health` en 200 — medido el 2027-01-02: las cinco funciones con una sola definición y el cuerpo esperado, sin `EXECUTE` para `anon`, la API guarda las tres condiciones nuevas y `/health` responde 200
 - [x] 4.3 Mover la sonda a `scripts/fiscal/`, corregir su raíz de repo, sumar las tres descripciones y el md5 nuevo. Autoprueba en rojo y en verde. Actualizar las referencias a su ruta
-- [ ] 4.4 Correr la sonda contra homologación: 0 diferencias. Guardar la salida
-- [ ] 4.5 [PO] Cargar los clientes de prueba (tipea los CUIT). Como ninguna pantalla ofrece todavía las opciones, la condición se fija con `PUT /clients/{id}` desde la sesión del PO, sólo en esos clientes de prueba
+- [x] 4.4 Correr la sonda contra homologación: 0 diferencias. Guardar la salida — 2027-01-02 (el servicio de prueba de ARCA estuvo caído el 2027-01-01): autoprueba 33 pasan y 0 fallan; corrida real 29 coinciden y 0 difieren. ARCA asigna 13, 16 y 15 a las tres condiciones nuevas, con clase A, A y B
+- [x] 4.5 [PO] Cargar los clientes de prueba (tipea los CUIT). Como ninguna pantalla ofrece todavía las opciones, la condición se fija con `PUT /clients/{id}` desde la sesión del PO, sólo en esos clientes de prueba — 2027-01-02, con el visto bueno del PO: se reutilizaron tres clientes de prueba que ya tenían CUIT; al terminar, clientes y perfil fiscal quedaron con la misma huella de fila que antes
 - [ ] 4.6 [PO] Emitir en homologación: A a Monotributista Social, A a Promovido, B a no alcanzado y una C a una condición nueva (con el perfil de pruebas como monotributista, y volverlo después)
+  - Hecho el 2027-01-02: las dos Facturas A, autorizadas con CAE al primer envío (condiciones 13 y 16).
+  - Falta: la Factura B a no alcanzado y la Factura C. ARCA las rechazó con el código 10015 porque el CUIT inventado del cliente de prueba no figura en su padrón (en Factura A eso mismo es sólo la observación 10238). Hace falta un cliente de prueba con un CUIT que exista en el padrón de homologación; lo tiene que cargar el PO.
+  - Hallazgo aparte, para un change propio: un comprobante que ARCA rechaza por sus datos sigue reintentando con el número reservado y, mientras tanto, ningún otro comprobante del mismo tipo y punto de venta de la cuenta puede tomar número
 - [ ] 4.7 Comparar cada una con `FECompConsultar` y anotar las observaciones, en particular si ARCA devuelve 10217
+  - Hecho el 2027-01-02 para las dos Facturas A: 73 coinciden y 0 difieren; ARCA guarda `CondicionIVAReceptorId` 13 y 16. Única observación en ambas: 10238 (CUIT de prueba inexistente). ARCA no devolvió 10217.
+  - Falta para la B y la C, cuando se emitan
 
 ## 5. Entrega B — frontend
 
