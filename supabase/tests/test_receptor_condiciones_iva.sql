@@ -437,7 +437,7 @@ ROLLBACK TO SAVEPOINT b3;
 SAVEPOINT b4;
 DO $$
 DECLARE r record; v_doc uuid; v_n int := 0; v_client text; v_want jsonb;
-        v_template CONSTANT jsonb := '{"cae": null, "neto": null, "total": 121.00, "status": "pending_cae", "ambiente": "homologacion", "attempts": 0, "iva_amount": null, "last_error": null, "cae_due_date": null, "iva_breakdown": null, "punto_de_venta": 922, "emisor_snapshot": null, "iva_alicuota_id": null, "next_attempt_at": null, "comprobante_type": "factura_c", "receptor_address": null, "receptor_doc_nro": null, "arca_observado_at": null, "fecha_comprobante": null, "receptor_doc_tipo": null, "arca_observaciones": null, "receptor_legal_name": null, "arca_requested_number": null, "cae_submit_started_at": null, "receptor_iva_condition": null, "subscription_payment_id": null, "cae_submit_unconfirmed_at": null}';
+        v_template CONSTANT jsonb := '{"cae": null, "neto": null, "total": 121.00, "status": "pending_cae", "ambiente": "homologacion", "attempts": 0, "iva_amount": null, "last_error": null, "cae_due_date": null, "iva_breakdown": null, "punto_de_venta": 922, "emisor_snapshot": null, "iva_alicuota_id": null, "next_attempt_at": null, "comprobante_type": "factura_c", "receptor_address": null, "receptor_doc_nro": null, "arca_observado_at": null, "fecha_comprobante": null, "receptor_doc_tipo": null, "arca_observaciones": null, "arca_rechazos": null, "receptor_legal_name": null, "arca_requested_number": null, "cae_submit_started_at": null, "receptor_iva_condition": null, "subscription_payment_id": null, "cae_submit_unconfirmed_at": null}';
 BEGIN
   FOR r IN SELECT * FROM (VALUES
     ('responsable_inscripto', '20-12345678-6', 80, '20-12345678-6'),

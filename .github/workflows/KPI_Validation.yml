@@ -3796,6 +3796,14 @@ jobs:
       - name: Run fiscal documento ambiente gate (strict)
         run: python3 scripts/ci/run_gate_strict.py supabase/tests/test_fiscal_documento_ambiente.sql
 
+      # rechazo-arca-libera-numero, Entrega B1 (governance CRÍTICO): rpc_fiscal_document_reject_absent cierra un comprobante
+      # marcado y libera su número en una sola escritura, sólo con la ausencia demostrada. EJECUTA la función: caso válido con
+      # historial; P0438 sin marca, congelado, con otro número o con último autorizado NULL, igual o mayor; false sobre un
+      # terminal; el número queda libre; la venta se edita y se vuelve a facturar; rpc_fiscal_document_reject sigue negándose;
+      # permisos por rol. BEGIN..ROLLBACK.
+      - name: Run fiscal rechazo libera numero gate (strict)
+        run: python3 scripts/ci/run_gate_strict.py supabase/tests/test_fiscal_rechazo_libera_numero.sql
+
       # fiscal-config-rol-guard, Entrega A (2026-12-31, governance CRÍTICO): la configuración fiscal (perfil y puntos de
       # venta) sólo la escriben el dueño y el administrador, también por la API de datos. Un miembro por cada rol del
       # catálogo: los cinco roles de carga restantes reciben P0403, el observador P0401, y un rol de administrador vencido

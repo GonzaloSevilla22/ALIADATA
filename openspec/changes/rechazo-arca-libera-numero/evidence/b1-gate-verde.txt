@@ -1,0 +1,11 @@
+psql:supabase/tests/test_fiscal_rechazo_libera_numero.sql:140: NOTICE:  PASS (setup): emisor, punto de venta, cliente y producto sintéticos.
+psql:supabase/tests/test_fiscal_rechazo_libera_numero.sql:180: NOTICE:  PASS (0): columna, firma, una sola versión, permisos, COMMENT y lock.
+psql:supabase/tests/test_fiscal_rechazo_libera_numero.sql:225: NOTICE:  PASS (1): cierra, libera, guarda el motivo y registra la transición.
+psql:supabase/tests/test_fiscal_rechazo_libera_numero.sql:246: NOTICE:  PASS (2): sin prueba de ausencia no cierra y no cambia nada.
+psql:supabase/tests/test_fiscal_rechazo_libera_numero.sql:268: NOTICE:  PASS (3): un comprobante terminal o inexistente devuelve false sin escribir.
+psql:supabase/tests/test_fiscal_rechazo_libera_numero.sql:292: NOTICE:  PASS (4): un detalle con forma inesperada no impide cerrar y se guarda NULL.
+psql:supabase/tests/test_fiscal_rechazo_libera_numero.sql:313: NOTICE:  PASS (5): el número queda libre para el siguiente comprobante.
+psql:supabase/tests/test_fiscal_rechazo_libera_numero.sql:359: NOTICE:  PASS (6): la venta rechazada se edita y se vuelve a facturar.
+psql:supabase/tests/test_fiscal_rechazo_libera_numero.sql:374: NOTICE:  PASS (7): el rechazo sin prueba de ausencia sigue negándose sobre un marcado.
+psql:supabase/tests/test_fiscal_rechazo_libera_numero.sql:424: NOTICE:  PASS (8): authenticated y anon no pueden ejecutar; el rol del relay sí.
+test_fiscal_rechazo_libera_numero exit=0
