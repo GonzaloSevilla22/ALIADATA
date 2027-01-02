@@ -1143,33 +1143,61 @@ class WSFEAdapter(FiscalDocumentPort):
                 "Sign": sign,
                 "Cuit": int(invoice_data.cuit_emisor.replace("-", "")),
             }
+        except Exception as exc:
+            return self._consulta_fallida(invoice_data, requested_number, session, exc)
 
-            def consultar():
-                return client.service.FECompConsultar(
-                    Auth=auth,
-                    FeCompConsReq={
-                        "CbteTipo": cbte_tipo,
-                        "CbteNro": requested_number,
-                        "PtoVta": invoice_data.punto_de_venta,
-                    },
-                )
+        return await self._consultar_en(
+            invoice_data, requested_number, cbte_tipo, session, client, auth,
+        )
 
+    @staticmethod
+    def _consulta_fallida(
+        invoice_data: CAERequest,
+        requested_number: int,
+        session: _TicketSession,
+        exc: Exception,
+    ) -> ReconcileResponse:
+        """La consulta no llegó a una respuesta: no hay nada demostrado."""
+        logger.warning(
+            "WSFEAdapter.reconcile_submitted: la consulta del comprobante %s-%s "
+            "falló (%s). El documento %s conserva su marca y NO se emite nada.",
+            invoice_data.punto_de_venta, requested_number,
+            type(exc).__name__, invoice_data.fiscal_document_id,
+        )
+        return ReconcileResponse(
+            outcome="unknown",
+            error_code="RECONCILE_CALL_FAILED",
+            error_detail=f"{type(exc).__name__}: {session.redact(exc)}",
+        )
+
+    async def _consultar_en(
+        self,
+        invoice_data: CAERequest,
+        requested_number: int,
+        cbte_tipo: int,
+        session: _TicketSession,
+        client,
+        auth: dict,
+    ) -> ReconcileResponse:
+        """El núcleo de la consulta, con cliente y autenticación ya armados."""
+
+        def consultar():
+            return client.service.FECompConsultar(
+                Auth=auth,
+                FeCompConsReq={
+                    "CbteTipo": cbte_tipo,
+                    "CbteNro": requested_number,
+                    "PtoVta": invoice_data.punto_de_venta,
+                },
+            )
+
+        try:
             resp = consultar()
             # v31 (D7): TA guardado rechazado → uno nuevo y la consulta una vez más.
             if _ticket_rejected(resp) and await self._renovar_ticket(invoice_data, session, auth):
                 resp = consultar()
         except Exception as exc:
-            logger.warning(
-                "WSFEAdapter.reconcile_submitted: la consulta del comprobante %s-%s "
-                "falló (%s). El documento %s conserva su marca y NO se emite nada.",
-                invoice_data.punto_de_venta, requested_number,
-                type(exc).__name__, invoice_data.fiscal_document_id,
-            )
-            return ReconcileResponse(
-                outcome="unknown",
-                error_code="RECONCILE_CALL_FAILED",
-                error_detail=f"{type(exc).__name__}: {session.redact(exc)}",
-            )
+            return self._consulta_fallida(invoice_data, requested_number, session, exc)
 
         # ── Errores del cuerpo de la respuesta ───────────────────────────────
         try:
