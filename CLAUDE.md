@@ -53,7 +53,7 @@
 | **Cache / rate-limit / idempotencia** | Redis ≥5.0 (Upstash free) | Instancia por env var; no declarada en el repo |
 | **Reintentos** | `tenacity` ≥8.2 | — |
 | **HTTP client** | `httpx` ≥0.27 | — |
-| **PDFs** | `fpdf2` ≥2.7 + `segno` ≥1.6 | Comprobantes, recibos y la Factura C imprimible con el QR de ARCA (RG 4892, dibujado como rectángulos desde la matriz de `segno`); `pypdf` ≥4 sólo en tests/CI |
+| **PDFs** | `fpdf2` ≥2.7 + `segno` ≥1.6 + `Pillow` ≥10,<13 (fijada: la 13.1.0 rompe el logo en WebP) | Comprobantes, recibos y la Factura C imprimible con el QR de ARCA (RG 4892, dibujado como rectángulos desde la matriz de `segno`); `pypdf` ≥4 sólo en tests/CI |
 | **SOAP AFIP/ARCA** | `zeep` ≥4.2,<5 | Facturación electrónica (C-27) |
 | **SDK Supabase** | `supabase-py` ≥2.0 | — |
 | **Testing** | pytest ≥8 + pytest-asyncio (`asyncio_mode=auto`) + httpx + asyncpg-stubs | Coverage ≥87% en CI; `omit` de `tests/` y `.venv/` |

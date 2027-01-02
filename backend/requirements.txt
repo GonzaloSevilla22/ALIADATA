@@ -7,6 +7,10 @@ redis>=5.0
 tenacity>=8.2
 httpx>=0.27
 fpdf2>=2.7
+# Pillow llega por fpdf2 y lo usa el logo de los documentos. La 13.1.0 rompe la lectura
+# de un WebP al que se le vació `info` (AttributeError en WebPImageFile.load): se fija la
+# rama 12, que es la probada, hasta ajustar `commercial_documents/logo.py`.
+Pillow>=10,<13
 segno>=1.6
 zeep>=4.2,<5
 supabase>=2.0
