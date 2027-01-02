@@ -1,0 +1,16 @@
+psql:supabase/tests/test_fiscal_rechazo_libera_numero.sql:140: NOTICE:  PASS (setup): emisor, punto de venta, cliente y producto sintéticos.
+psql:supabase/tests/test_fiscal_rechazo_libera_numero.sql:180: ERROR:  GATE RECHAZO (0) columna: esperaba [jsonb/YES/-], obtuve [<null>]
+psql:supabase/tests/test_fiscal_rechazo_libera_numero.sql:225: ERROR:  function public.rpc_fiscal_document_reject_absent(uuid, integer, integer, unknown, jsonb) does not exist
+psql:supabase/tests/test_fiscal_rechazo_libera_numero.sql:246: ERROR:  GATE RECHAZO (2) sin marca sqlstate (function public.rpc_fiscal_document_reject_absent(uuid, integer, integer, unknown, unknown) does not exist): esperaba [P0438], obtuve [42883]
+psql:supabase/tests/test_fiscal_rechazo_libera_numero.sql:268: ERROR:  function public.rpc_fiscal_document_reject_absent(uuid, integer, unknown, unknown) does not exist
+psql:supabase/tests/test_fiscal_rechazo_libera_numero.sql:292: ERROR:  function public.rpc_fiscal_document_reject_absent(uuid, bigint, bigint, unknown, jsonb) does not exist
+psql:supabase/tests/test_fiscal_rechazo_libera_numero.sql:313: ERROR:  function public.rpc_fiscal_document_reject_absent(uuid, integer, integer, unknown) does not exist
+psql:supabase/tests/test_fiscal_rechazo_libera_numero.sql:359: ERROR:  function public.rpc_fiscal_document_reject_absent(uuid, integer, integer, unknown, jsonb) does not exist
+psql:supabase/tests/test_fiscal_rechazo_libera_numero.sql:374: NOTICE:  PASS (7): el rechazo sin prueba de ausencia sigue negándose sobre un marcado.
+psql:supabase/tests/test_fiscal_rechazo_libera_numero.sql:395: ERROR:  GATE RECHAZO (8) authenticated: esperaba [42501], obtuve [42883]
+psql:supabase/tests/test_fiscal_rechazo_libera_numero.sql:396: ERROR:  current transaction is aborted, commands ignored until end of transaction block
+psql:supabase/tests/test_fiscal_rechazo_libera_numero.sql:408: ERROR:  current transaction is aborted, commands ignored until end of transaction block
+psql:supabase/tests/test_fiscal_rechazo_libera_numero.sql:409: ERROR:  current transaction is aborted, commands ignored until end of transaction block
+psql:supabase/tests/test_fiscal_rechazo_libera_numero.sql:417: ERROR:  current transaction is aborted, commands ignored until end of transaction block
+psql:supabase/tests/test_fiscal_rechazo_libera_numero.sql:418: ERROR:  current transaction is aborted, commands ignored until end of transaction block
+psql:supabase/tests/test_fiscal_rechazo_libera_numero.sql:424: ERROR:  current transaction is aborted, commands ignored until end of transaction block

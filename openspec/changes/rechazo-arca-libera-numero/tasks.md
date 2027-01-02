@@ -34,12 +34,12 @@
 
 ## 3. Entrega B1 — base
 
-- [ ] 3.1 Asignar el próximo número de migración libre mirando `main`, los PR abiertos y las ramas en curso. Tomar los md5 vivos de las funciones del relay: no deben cambiar
-- [ ] 3.2 Red de seguridad: gates SQL fiscales en verde en el stack local
-- [ ] 3.3 (RED) Gate `supabase/tests/test_fiscal_rechazo_libera_numero.sql`, que **ejecuta** la función. Caso válido: estado, marca y número en NULL, `arca_rechazos`, `last_error` e historial con su motivo
-- [ ] 3.4 (RED) Mismo gate, negativas: sin marca, congelado, otro número, último autorizado NULL, igual y mayor; documento ya terminal devuelve `false`; `p_rejections` con forma inesperada cierra igual y guarda NULL
-- [ ] 3.5 (RED) Mismo gate, efectos: otro comprobante toma ese número con `rpc_fiscal_document_mark_submit_started`; la venta se edita; `rpc_emit_sale_invoice` crea uno nuevo; `rpc_fiscal_document_reject` sigue negándose con `P0438` sobre un marcado; permisos por rol
-- [ ] 3.6 (GREEN) Migración: columna `arca_rechazos` y `rpc_fiscal_document_reject_absent`, con `SECURITY DEFINER`, `search_path`, `REVOKE`, `GRANT` y `COMMENT` en el mismo archivo. Reaplicable. Rollback en `supabase/migrations_bak/`
+- [x] 3.1 Asignar el próximo número de migración libre mirando `main`, los PR abiertos y las ramas en curso. Tomar los md5 vivos de las funciones del relay: no deben cambiar — migración `20261109000001`; md5 del relay iguales antes y después en el stack local
+- [x] 3.2 Red de seguridad: gates SQL fiscales en verde en el stack local — 14 en verde antes de tocar
+- [x] 3.3 (RED) Gate `supabase/tests/test_fiscal_rechazo_libera_numero.sql`, que **ejecuta** la función. Caso válido: estado, marca y número en NULL, `arca_rechazos`, `last_error` e historial con su motivo — rojo en `evidence/b1-gate-rojo.txt`
+- [x] 3.4 (RED) Mismo gate, negativas: sin marca, congelado, otro número, último autorizado NULL, igual y mayor; documento ya terminal devuelve `false`; `p_rejections` con forma inesperada cierra igual y guarda NULL
+- [x] 3.5 (RED) Mismo gate, efectos: otro comprobante toma ese número con `rpc_fiscal_document_mark_submit_started`; la venta se edita; `rpc_emit_sale_invoice` crea uno nuevo; `rpc_fiscal_document_reject` sigue negándose con `P0438` sobre un marcado; permisos por rol
+- [x] 3.6 (GREEN) Migración: columna `arca_rechazos` y `rpc_fiscal_document_reject_absent`, con `SECURITY DEFINER`, `search_path`, `REVOKE`, `GRANT` y `COMMENT` en el mismo archivo. Reaplicable. Rollback en `supabase/migrations_bak/`
 - [ ] 3.7 Cablear el gate en `KPI_Validation.yml` con `run_gate_strict.py`, sumarlo a `MONEY_GATES` y a sus conteos, y la función a `test_function_acl_gate.sql`. Regenerar `database.types.ts`
 - [ ] 3.8 PR sólo de base. Después del merge: columna, permisos, una sola definición y md5 del relay sin cambios
 

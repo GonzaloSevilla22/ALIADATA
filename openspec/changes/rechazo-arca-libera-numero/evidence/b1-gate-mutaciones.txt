@@ -1,0 +1,7 @@
+sin control de mayor/igual (>= pasa a >) => GATE RECHAZO (2) último autorizado igual sqlstate (sin error): esperaba [P0438], obtuve [<null>]
+sin control de congelado => GATE RECHAZO (2) congelado sqlstate (sin error): esperaba [P0438], obtuve [<null>]
+sin control de número => GATE RECHAZO (2) otro número sqlstate (sin error): esperaba [P0438], obtuve [<null>]
+sin control de último NULL => GATE RECHAZO (2) último autorizado NULL sqlstate (sin error): esperaba [P0438], obtuve [<null>]
+sin borrar la marca => GATE RECHAZO (1) marca en NULL: esperaba [<null>], obtuve [2027-01-02 18:43:30.988017+00]
+sin FOR UPDATE => GATE RECHAZO (0) FOR UPDATE de la fila: esperaba [true], obtuve [false]
+guarda la forma inesperada => GATE RECHAZO (4) objeto guarda NULL: esperaba [<null>], obtuve [{"code": "10015"}]
