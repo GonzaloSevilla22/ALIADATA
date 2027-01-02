@@ -1,0 +1,71 @@
+# Entrega B2 — salidas en rojo, antes de implementar cada parte
+
+## 4.2 arca_rejection.py
+    from backend.services.fiscal.arca_rejection import (
+E   ModuleNotFoundError: No module named 'backend.services.fiscal.arca_rejection'
+=========================== short test summary info ===========================
+ERROR tests/test_fiscal_rechazo_arca.py
+!!!!!!!!!!!!!!!!!!! Interrupted: 1 error during collection !!!!!!!!!!!!!!!!!!!!
+1 error in 0.63s
+
+## 4.3, 4.5, 4.6 y 4.7: CAEResponse, verificación, presupuesto y stub
+FAILED tests/test_fiscal_rechazo_arca.py::test_a_cae_response_defaults_to_the_current_behaviour
+FAILED tests/test_fiscal_rechazo_arca.py::test_the_rejection_carries_every_code_of_observations_and_errors
+FAILED tests/test_fiscal_rechazo_arca.py::test_any_other_result_is_not_flagged_as_rejected[]
+FAILED tests/test_fiscal_rechazo_arca.py::test_any_other_result_is_not_flagged_as_rejected[P]
+FAILED tests/test_fiscal_rechazo_arca.py::test_any_other_result_is_not_flagged_as_rejected[None]
+FAILED tests/test_fiscal_rechazo_arca.py::test_a_definitive_rejection_is_verified_with_the_same_ticket_and_one_login
+FAILED tests/test_fiscal_rechazo_arca.py::test_the_verification_asks_for_the_number_that_was_sent
+FAILED tests/test_fiscal_rechazo_arca.py::test_a_retryable_rejection_is_not_verified[codes0]
+FAILED tests/test_fiscal_rechazo_arca.py::test_a_retryable_rejection_is_not_verified[codes1]
+FAILED tests/test_fiscal_rechazo_arca.py::test_a_retryable_rejection_is_not_verified[codes2]
+FAILED tests/test_fiscal_rechazo_arca.py::test_a_10016_in_errors_is_not_verified
+FAILED tests/test_fiscal_rechazo_arca.py::test_a_rejected_ticket_during_the_verification_never_logs_in_again[600]
+FAILED tests/test_fiscal_rechazo_arca.py::test_a_rejected_ticket_during_the_verification_never_logs_in_again[601]
+FAILED tests/test_fiscal_rechazo_arca.py::test_the_verification_informs_what_it_saw_and_never_raises[consulta_caida]
+FAILED tests/test_fiscal_rechazo_arca.py::test_the_verification_informs_what_it_saw_and_never_raises[ultimo_caido]
+FAILED tests/test_fiscal_rechazo_arca.py::test_the_verification_informs_what_it_saw_and_never_raises[hay_comprobante]
+FAILED tests/test_fiscal_rechazo_arca.py::test_the_verification_informs_what_it_saw_and_never_raises[respuesta_vacia]
+FAILED tests/test_fiscal_rechazo_arca.py::test_an_exception_inside_the_verification_is_swallowed
+FAILED tests/test_fiscal_rechazo_arca.py::test_the_verification_only_starts_within_180_seconds[0-True]
+FAILED tests/test_fiscal_rechazo_arca.py::test_the_verification_only_starts_within_180_seconds[180-True]
+FAILED tests/test_fiscal_rechazo_arca.py::test_the_verification_only_starts_within_180_seconds[180.5-False]
+FAILED tests/test_fiscal_rechazo_arca.py::test_the_verification_only_starts_within_180_seconds[224-False]
+FAILED tests/test_fiscal_rechazo_arca.py::test_a_rejected_send_adds_exactly_two_queries[sin_ticket]
+FAILED tests/test_fiscal_rechazo_arca.py::test_a_rejected_send_adds_exactly_two_queries[reuso]
+FAILED tests/test_fiscal_rechazo_arca.py::test_a_rejected_send_adds_exactly_two_queries[rechazado_y_renovado]
+FAILED tests/test_fiscal_rechazo_arca.py::test_the_worst_case_with_the_verification_stays_under_the_lease
+FAILED tests/test_fiscal_rechazo_arca.py::test_the_stub_can_reject_with_a_proven_absence
+FAILED tests/test_fiscal_rechazo_arca.py::test_the_stub_does_not_verify_a_10016
+FAILED tests/test_fiscal_rechazo_arca.py::test_the_stub_still_refuses_production_even_when_told_to_reject
+29 failed, 20 passed in 2.03s
+
+## Grupo 5: processor y repository
+FAILED tests/test_fiscal_rechazo_processor.py::test_a_10015_closes_in_the_same_tick_and_frees_the_number
+FAILED tests/test_fiscal_rechazo_processor.py::test_the_reason_keeps_the_code_and_the_numbers_reach_the_function
+FAILED tests/test_fiscal_rechazo_processor.py::test_with_a_working_check_both_parities_close_on_the_first_send[0]
+FAILED tests/test_fiscal_rechazo_processor.py::test_with_a_working_check_both_parities_close_on_the_first_send[1]
+FAILED tests/test_fiscal_rechazo_processor.py::test_with_the_immediate_check_down_nothing_stays_ownerless[0-rejected]
+FAILED tests/test_fiscal_rechazo_processor.py::test_a_check_that_recovers_for_the_last_send_closes_instead_of_freezing
+FAILED tests/test_fiscal_rechazo_processor.py::test_a_proven_absence_closes_below_and_at_the_cap[0]
+FAILED tests/test_fiscal_rechazo_processor.py::test_a_proven_absence_closes_below_and_at_the_cap[9]
+FAILED tests/test_fiscal_rechazo_processor.py::test_absence_without_a_definitive_rejection_only_closes_at_the_cap[9-rejected]
+FAILED tests/test_fiscal_rechazo_processor.py::test_the_stub_rejection_closes_in_homologation
+FAILED tests/test_fiscal_rechazo_processor.py::test_reconciliation_at_the_cap_closes_instead_of_clearing
+FAILED tests/test_fiscal_rechazo_processor.py::test_a_failing_close_keeps_the_mark_and_retries_as_today[0-marked-no_existe]
+FAILED tests/test_fiscal_rechazo_processor.py::test_a_failing_close_keeps_the_mark_and_retries_as_today[0-marked-caida]
+FAILED tests/test_fiscal_rechazo_processor.py::test_a_failing_close_keeps_the_mark_and_retries_as_today[9-frozen-no_existe]
+FAILED tests/test_fiscal_rechazo_processor.py::test_a_failing_close_keeps_the_mark_and_retries_as_today[9-frozen-caida]
+FAILED tests/test_fiscal_rechazo_processor.py::test_a_failing_close_during_reconciliation_freezes_and_never_clears
+FAILED tests/test_fiscal_rechazo_processor.py::test_a_close_that_finds_the_document_terminal_writes_nothing_else[envio]
+FAILED tests/test_fiscal_rechazo_processor.py::test_a_close_that_finds_the_document_terminal_writes_nothing_else[reconciliacion]
+FAILED tests/test_fiscal_rechazo_processor.py::test_rejections_are_logged_with_codes_only[0-cierra]
+FAILED tests/test_fiscal_rechazo_processor.py::test_rejections_are_logged_with_codes_only[0-cierre_falla]
+FAILED tests/test_fiscal_rechazo_processor.py::test_rejections_are_logged_with_codes_only[0-sin_prueba]
+FAILED tests/test_fiscal_rechazo_processor.py::test_rejections_are_logged_with_codes_only[9-cierra]
+FAILED tests/test_fiscal_rechazo_processor.py::test_rejections_are_logged_with_codes_only[9-cierre_falla]
+FAILED tests/test_fiscal_rechazo_processor.py::test_rejections_are_logged_with_codes_only[9-sin_prueba]
+FAILED tests/test_fiscal_rechazo_processor.py::test_reject_absent_calls_the_internal_function[rejections0-[{"code": 10015, "message": "m"}]]
+FAILED tests/test_fiscal_rechazo_processor.py::test_reject_absent_calls_the_internal_function[None-None]
+FAILED tests/test_fiscal_rechazo_processor.py::test_reject_absent_calls_the_internal_function[rejections2-None]
+27 failed, 33 passed in 3.04s
