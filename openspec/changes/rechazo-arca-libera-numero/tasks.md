@@ -71,19 +71,19 @@
 
 ## 7. Entrega C — lectura y textos
 
-- [ ] 7.1 Red de seguridad: suites de ventas, órdenes y componentes fiscales
-- [ ] 7.2 (RED y GREEN) `fiscal_rejections` en `/sales`, `/sales-orders` y la consulta de `/admin/pagos`, sólo con estado `rejected`. Un test impone que `last_error` no salga
-- [ ] 7.3 (RED y GREEN) `lib/types.ts` y tabla de textos en `lib/fiscal-comprobante.ts`: 10015, 10247, código desconocido y sin códigos
+- [x] 7.1 Red de seguridad: suites de ventas, órdenes y componentes fiscales — antes de tocar: 238 de componentes y lib fiscales y 267 de ventas, órdenes y fiscal del backend en verde
+- [x] 7.2 (RED y GREEN) `fiscal_rejections` en `/sales`, `/sales-orders` y la consulta de `/admin/pagos`, sólo con estado `rejected`. Un test impone que `last_error` no salga — incluye `GET /sales-orders/{id}`, que no traía el comprobante: la venta generada se veía siempre «En trámite»; rojo en `evidence/entrega-c-red.txt`
+- [x] 7.3 (RED y GREEN) `lib/types.ts` y tabla de textos en `lib/fiscal-comprobante.ts`: 10015, 10247, código desconocido y sin códigos — `fiscalRejectionNotices`
 
 ## 8. Entrega C — pantallas
 
-- [ ] 8.1 (RED y GREEN) Motivo y acción en `FiscalInvoiceSummary`, compartiendo piezas con `ArcaObservations`. `ClientFixDialog` con la descripción de un rechazo
-- [ ] 8.2 (RED y GREEN) Realtime entrega el motivo; `EmitInvoiceButton` lo muestra y vuelve a ofrecer la emisión
-- [ ] 8.3 (RED y GREEN) «Volver a facturar» en `/ventas/ordenes` para `rejected` y `voided`, sólo para quien puede emitir
-- [ ] 8.4 (RED y GREEN) «Rechazado por ARCA» con tokens semánticos; motivo en `/admin/pagos`, sin ofrecer volver a emitir
-- [ ] 8.5 Comprobar que corregir el CUIT y volver a facturar manda el CUIT nuevo, desde `/ventas` y desde `/ventas/ordenes`
-- [ ] 8.6 Verificación visual en `/ventas`, `/ventas/ordenes`, el detalle de presupuesto y de remito, y `/admin/pagos`: escritorio y móvil, claro y oscuro, contraste y teclado
-- [ ] 8.7 Suites completas, `tsc`, PR, merge y deploy verificado
+- [x] 8.1 (RED y GREEN) Motivo y acción en `FiscalInvoiceSummary`, compartiendo piezas con `ArcaObservations`. `ClientFixDialog` con la descripción de un rechazo — `ArcaRejections`, en el archivo de `ArcaObservations`; al cerrar el diálogo el foco vuelve al botón
+- [x] 8.2 (RED y GREEN) Realtime entrega el motivo; `EmitInvoiceButton` lo muestra y vuelve a ofrecer la emisión
+- [x] 8.3 (RED y GREEN) «Volver a facturar» en `/ventas/ordenes` para `rejected` y `voided`, sólo para quien puede emitir
+- [x] 8.4 (RED y GREEN) «Rechazado por ARCA» con tokens semánticos; motivo en `/admin/pagos`, sin ofrecer volver a emitir
+- [x] 8.5 Comprobar que corregir el CUIT y volver a facturar manda el CUIT nuevo, desde `/ventas` y desde `/ventas/ordenes` — integración contra Postgres local, por los dos caminos, con Factura C
+- [x] 8.6 Verificación visual en `/ventas`, `/ventas/ordenes`, el detalle de presupuesto y de remito, y `/admin/pagos`: escritorio y móvil, claro y oscuro, contraste y teclado — arnés `/dev-harness/rechazo-arca` y `e2e/harness/rechazo-arca-visual.spec.ts`: 20 en verde (5 superficies × 2 anchos × 2 temas), contraste ≥ 4,5 y teclado; con backend simulado
+- [ ] 8.7 Suites completas, `tsc`, PR, merge y deploy verificado — suites, `tsc` y PR hechos; faltan merge y deploy
 
 ## 9. Prueba y casos trabados
 

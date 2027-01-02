@@ -14,6 +14,8 @@
  *   - factura-a-b-responsable-inscripto: con emisor RI abre SIEMPRE la vista
  *     previa (`RiInvoiceDialog`); con cualquier otro emisor no cambia nada.
  *   - Al éxito: muestra el FiscalDocumentBadge con status 'pending_cae'.
+ *   - rechazo-arca-libera-numero: si el comprobante se rechaza, muestra el
+ *     motivo y vuelve a ofrecer la emisión.
  *
  * punto-venta-seleccion (D4, 2026-09-26): el botón resuelve el punto de venta
  * POR SÍ MISMO — las pantallas ya no calculan uno (eso producía los dos bugs:
@@ -42,7 +44,7 @@
  *   />
  */
 
-import { useState } from "react"
+import { useState, type ReactNode } from "react"
 import { useQueryClient } from "@tanstack/react-query"
 import { Receipt, AlertCircle, Loader2 } from "lucide-react"
 import { toast } from "sonner"
@@ -51,7 +53,7 @@ import { Button } from "@/components/ui/button"
 import { FiscalSetupAction } from "@/components/fiscal/FiscalSetupAction"
 import { FiscalDocumentBadge, type FiscalDocumentStatus } from "@/components/fiscal/FiscalDocumentBadge"
 import { EmitirComprobanteDialog } from "@/components/fiscal/EmitirComprobanteDialog"
-import { ArcaObservations } from "@/components/fiscal/ArcaObservations"
+import { ArcaObservations, ArcaRejections } from "@/components/fiscal/ArcaObservations"
 import { RiInvoiceDialog } from "@/components/fiscal/RiInvoiceDialog"
 import { ReceptorBlockDialog } from "@/components/fiscal/ReceptorBlockDialog"
 import { isReceptorBlockCode, type ReceptorBlockCode } from "@/lib/fiscal-receptor-block"
@@ -93,6 +95,8 @@ interface EmitInvoiceButtonProps {
   onEmitFailed?: () => void
   /** Cliente de la venta: la alerta de ARCA permite corregirlo. */
   clientId?: string | null
+  /** La venta ya tuvo un comprobante rechazado o anulado: «Volver a facturar». */
+  reissue?: boolean
 }
 
 // ── Component ─────────────────────────────────────────────────────────────────
@@ -106,6 +110,7 @@ export function EmitInvoiceButton({
   label = "Facturar",
   onEmitFailed,
   clientId,
+  reissue = false,
 }: EmitInvoiceButtonProps) {
   // Estado local del documento fiscal (se actualiza al emitir)
   const [fiscalDocumentId, setFiscalDocumentId] = useState<string | null>(
@@ -122,6 +127,7 @@ export function EmitInvoiceButton({
   const [receptorBlock, setReceptorBlock] = useState<ReceptorBlockCode | null>(null)
   const [comprobanteType, setComprobanteType] = useState<string | null>(null)
   const [observations, setObservations] = useState<ArcaObservation[]>([])
+  const [rejections, setRejections] = useState<ArcaObservation[] | null>(null)
   const queryClient = useQueryClient()
   const isRi = ivaConditionEmisor === "responsable_inscripto"
 
@@ -137,52 +143,66 @@ export function EmitInvoiceButton({
   // Solo mostrar el botón si la orden está confirmada
   if (salesOrderStatus !== "confirmed") return null
 
-  // Si ya hay comprobante, mostrar solo el badge
-  if (fiscalDocumentId && fiscalStatus) {
-    return (
-      <span className="flex min-w-0 flex-wrap items-center gap-2">
-        <FiscalDocumentBadge
-          documentId={fiscalDocumentId}
-          initialStatus={fiscalStatus}
-          verbose
-          onArcaObservations={setObservations}
-        />
-        <ArcaObservations comprobanteType={comprobanteType} observations={observations} clientId={clientId} />
-      </span>
-    )
-  }
+  // Si ya hay comprobante, mostrar su estado. Un rechazado además dice por qué
+  // y deja la emisión disponible, debajo.
+  const rejected = fiscalStatus === "rejected"
+  const currentDocument = fiscalDocumentId && fiscalStatus ? (
+    <span className="flex min-w-0 flex-wrap items-center gap-2">
+      <FiscalDocumentBadge
+        documentId={fiscalDocumentId}
+        initialStatus={fiscalStatus}
+        verbose
+        onStatusChange={setFiscalStatus}
+        onArcaObservations={setObservations}
+        onArcaRejections={setRejections}
+      />
+      <ArcaObservations comprobanteType={comprobanteType} observations={observations} clientId={clientId} />
+      {rejected && <ArcaRejections rejections={rejections} clientId={clientId} />}
+    </span>
+  ) : null
+  if (currentDocument && !rejected) return currentDocument
 
   // fiscal-config-rol-guard: de acá en adelante todo es «facturar».
-  if (!canInvoice) return null
+  if (!canInvoice) return currentDocument
+  const withDocument = (action: ReactNode) =>
+    currentDocument ? (
+      <div className="flex w-full min-w-0 flex-col items-start gap-2">
+        {currentDocument}
+        {action}
+      </div>
+    ) : (
+      action
+    )
+  const isReissue = reissue || rejected
 
   // Si no hay perfil fiscal configurado, mostrar aviso
   if (ivaConditionEmisor === null || ivaConditionEmisor === undefined) {
-    return (
+    return withDocument(
       <div className="flex items-center gap-1.5 text-xs text-muted-foreground">
         <AlertCircle className="h-3.5 w-3.5 shrink-0" />
         <span>Sin perfil fiscal</span>
-      </div>
+      </div>,
     )
   }
 
   if (pvError) {
-    return (
+    return withDocument(
       <div className="flex items-center gap-1.5 text-xs text-muted-foreground">
         <AlertCircle className="h-3.5 w-3.5 shrink-0 text-warning" />
         <span>No se pudieron cargar los puntos de venta</span>
-      </div>
+      </div>,
     )
   }
 
   const activePVs = activePointsOfSale(pointsOfSale)
 
   if (!pvLoading && activePVs.length === 0) {
-    return (
+    return withDocument(
       <div className="flex flex-wrap items-center gap-1.5 text-xs text-muted-foreground">
         <AlertCircle className="h-3.5 w-3.5 shrink-0 text-warning" />
         <span>Sin punto de venta</span>
         <FiscalSetupAction label="Configurar" icon linkClassName="hover:text-foreground" />
-      </div>
+      </div>,
     )
   }
 
@@ -203,6 +223,8 @@ export function EmitInvoiceButton({
       setDialogOpen(false)
       setFiscalDocumentId(result.fiscal_document_id)
       setFiscalStatus("pending_cae")
+      setObservations([])
+      setRejections(null)
       toast.success("Comprobante enviado a ARCA — en trámite")
     } catch (err: unknown) {
       const msg = err instanceof Error ? err.message : "Error al emitir el comprobante"
@@ -238,7 +260,7 @@ export function EmitInvoiceButton({
 
   // ── Render ────────────────────────────────────────────────────────────────
 
-  return (
+  return withDocument(
     <div className={className}>
       <Button
         size="sm"
@@ -246,7 +268,7 @@ export function EmitInvoiceButton({
         onClick={handleClick}
         disabled={emitInvoice.isPending || pvLoading}
         className="gap-1.5 text-xs h-8"
-        aria-label="Emitir comprobante AFIP para esta venta"
+        aria-label={isReissue ? "Volver a facturar esta venta en AFIP" : "Emitir comprobante AFIP para esta venta"}
       >
         {emitInvoice.isPending ? (
           <>
@@ -256,7 +278,7 @@ export function EmitInvoiceButton({
         ) : (
           <>
             <Receipt className="h-3.5 w-3.5" />
-            {label}
+            {isReissue ? "Volver a facturar" : label}
           </>
         )}
       </Button>
@@ -295,6 +317,6 @@ export function EmitInvoiceButton({
           isSubmitting={emitInvoice.isPending}
         />
       )}
-    </div>
+    </div>,
   )
 }

@@ -162,6 +162,9 @@ class SalesRepository(CommercialIssuerMixin, BaseRepository):
                    fd.cae_due_date                          AS fiscal_cae_due_date,
                    fd.comprobante_type                      AS fiscal_comprobante_type,
                    fd.arca_observaciones                    AS fiscal_observaciones,
+                   -- rechazo-arca-libera-numero (D8): por qué ARCA la rechazó; `last_error`
+                   -- es texto interno y no sale.
+                   CASE WHEN fd.status = 'rejected' THEN fd.arca_rechazos END AS fiscal_rejections,
                    (fd.cae_submit_started_at IS NOT NULL)   AS fiscal_submitted_to_arca,
                    -- `fiscal_frozen` replica EXACTAMENTE la condición de
                    -- backend/routers/fiscal.py (`is_frozen`: la marca Y

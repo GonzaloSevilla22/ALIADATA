@@ -9,7 +9,9 @@
  * copiable, su vencimiento y "Verificar en ARCA" (constatación pública).
  *
  * Un pendiente, anulado, rechazado o congelado no muestra CAE ni enlace: no es
- * una factura. En móvil el bloque se parte en renglones (`flex-wrap`) y el CAE
+ * una factura. Un rechazado dice por qué (rechazo-arca-libera-numero, D8), y el
+ * motivo llega con el estado por Realtime. En móvil el bloque se parte en
+ * renglones (`flex-wrap`) y el CAE
  * usa `tabular-nums` + `break-all` para no desbordar a 360 px.
  */
 
@@ -18,7 +20,7 @@ import { Check, Copy, ExternalLink } from "lucide-react"
 import { toast } from "sonner"
 
 import { Button } from "@/components/ui/button"
-import { ArcaObservations } from "@/components/fiscal/ArcaObservations"
+import { ArcaObservations, ArcaRejections } from "@/components/fiscal/ArcaObservations"
 import { FiscalDocumentBadge } from "@/components/fiscal/FiscalDocumentBadge"
 import {
   ARCA_CONSTATACION_URL,
@@ -36,11 +38,27 @@ interface FiscalInvoiceSummaryProps {
   clientId?: string | null
 }
 
+/** Lo que Realtime trajo del comprobante que se está mostrando. */
+interface LiveFiscalState {
+  documentId: string
+  status?: FiscalDocumentStatus
+  observations?: ArcaObservation[]
+  rejections?: ArcaObservation[]
+}
+
 export function FiscalInvoiceSummary({ fiscal, onStatusChange, clientId }: FiscalInvoiceSummaryProps) {
   const [copied, setCopied] = useState(false)
   // Lo que llega en vivo manda sobre la lectura, sólo para el mismo comprobante.
-  const [live, setLive] = useState<{ documentId: string; observations: ArcaObservation[] } | null>(null)
-  const observations = live?.documentId === fiscal.documentId ? live.observations : fiscal.observations
+  const [live, setLive] = useState<LiveFiscalState | null>(null)
+  const current = live?.documentId === fiscal.documentId ? live : null
+  const observations = current?.observations ?? fiscal.observations
+  const status = current?.status ?? fiscal.status
+  const receive = (next: Omit<LiveFiscalState, "documentId">) =>
+    setLive((previous) => ({
+      ...(previous?.documentId === fiscal.documentId ? previous : {}),
+      ...next,
+      documentId: fiscal.documentId,
+    }))
   const name = invoiceDisplayName(fiscal)
   const cae = hasPrintableInvoice(fiscal) ? fiscal.cae ?? null : null
 
@@ -63,8 +81,12 @@ export function FiscalInvoiceSummary({ fiscal, onStatusChange, clientId }: Fisca
         initialStatus={fiscal.status}
         initialFrozen={fiscal.frozen}
         verbose
-        onStatusChange={onStatusChange}
-        onArcaObservations={(next) => setLive({ documentId: fiscal.documentId, observations: next })}
+        onStatusChange={(next) => {
+          receive({ status: next })
+          onStatusChange?.(next)
+        }}
+        onArcaObservations={(next) => receive({ observations: next })}
+        onArcaRejections={(next) => receive({ rejections: next })}
       />
       {name && <span className="text-xs text-muted-foreground tabular-nums">{name}</span>}
       {cae && (
@@ -96,6 +118,9 @@ export function FiscalInvoiceSummary({ fiscal, onStatusChange, clientId }: Fisca
         </span>
       )}
       <ArcaObservations comprobanteType={fiscal.comprobanteType} observations={observations} clientId={clientId} />
+      {status === "rejected" && (
+        <ArcaRejections rejections={current?.rejections ?? fiscal.rejections} clientId={clientId} />
+      )}
     </span>
   )
 }

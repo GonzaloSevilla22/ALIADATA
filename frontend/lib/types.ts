@@ -484,9 +484,11 @@ export interface SaleFiscalState {
   comprobanteType?: string | null
   /** factura-a-b-responsable-inscripto: observaciones de ARCA (sólo se muestran en A y B). */
   observations?: ArcaObservation[]
+  /** rechazo-arca-libera-numero: por qué ARCA la rechazó (sólo con `rejected`). */
+  rejections?: ArcaObservation[]
 }
 
-/** Observación de ARCA sobre un comprobante autorizado. */
+/** Mensaje de ARCA sobre un comprobante: observación o rechazo. */
 export interface ArcaObservation {
   code: number
   message: string

@@ -61,6 +61,11 @@ interface FiscalDocumentBadgeProps {
    * cambio de estado.
    */
   onArcaObservations?: (observations: ArcaObservation[]) => void
+  /**
+   * rechazo-arca-libera-numero (D8): el mismo UPDATE que rechaza trae el
+   * motivo. Se entrega antes que el cambio de estado; sin códigos no se llama.
+   */
+  onArcaRejections?: (rejections: ArcaObservation[]) => void
 }
 
 // ── Config ────────────────────────────────────────────────────────────────────
@@ -81,14 +86,14 @@ const STATUS_CONFIG: Record<
   },
   rejected: {
     label:        "Rechazado",
-    labelVerbose: "Rechazado por AFIP",
-    className:    "bg-red-500/10 text-red-500 border-red-500/30",
+    labelVerbose: "Rechazado por ARCA",
+    className:    "bg-destructive/10 text-destructive border-destructive/30",
   },
   // venta-editable-sin-cae (D1): 4o estado terminal. Un anulado es INERTE, no
   // un error — nunca llegó a ARCA. De ahí el gris de superficie neutra y no el
   // rojo de `rejected`.
-  // Tokens semánticos (regla dura del proyecto). Las 3 entradas de arriba usan
-  // colores literales y NO se reescriben acá (fuera de alcance, mismo criterio
+  // Tokens semánticos (regla dura del proyecto). `pending_cae` y `authorized`
+  // usan colores literales y NO se reescriben acá (fuera de alcance, mismo criterio
   // con el que CustomerAccountBalance quedó como candidato); la entrada nueva
   // sí nace con tokens, así que su contraste lo cubre el gate token-contrast-aa.
   voided: {
@@ -107,6 +112,7 @@ export function FiscalDocumentBadge({
   initialFrozen = false,
   onStatusChange,
   onArcaObservations,
+  onArcaRejections,
 }: FiscalDocumentBadgeProps) {
   const [status, setStatus] = useState<FiscalDocumentStatus>(initialStatus)
   const [frozen, setFrozen] = useState<boolean>(initialFrozen)
@@ -117,10 +123,12 @@ export function FiscalDocumentBadge({
   const instanceId = useId()
   const onStatusChangeRef = useRef(onStatusChange)
   const onArcaObservationsRef = useRef(onArcaObservations)
+  const onArcaRejectionsRef = useRef(onArcaRejections)
   useEffect(() => {
+    onArcaRejectionsRef.current = onArcaRejections
     onStatusChangeRef.current = onStatusChange
     onArcaObservationsRef.current = onArcaObservations
-  }, [onStatusChange, onArcaObservations])
+  }, [onStatusChange, onArcaObservations, onArcaRejections])
 
   useEffect(() => {
     // Reset cuando el documento cambia (ej. la tabla re-renderiza otra fila)
@@ -148,6 +156,8 @@ export function FiscalDocumentBadge({
         (payload) => {
           const observed = payload.new?.arca_observaciones as ArcaObservation[] | null | undefined
           if (Array.isArray(observed)) onArcaObservationsRef.current?.(observed)
+          const rejected = payload.new?.arca_rechazos as ArcaObservation[] | null | undefined
+          if (Array.isArray(rejected)) onArcaRejectionsRef.current?.(rejected)
           const newStatus = payload.new?.status as FiscalDocumentStatus | undefined
           if (newStatus && newStatus !== status) {
             setStatus(newStatus)

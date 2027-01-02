@@ -10,7 +10,8 @@
  *     es el REAL (read model de /sales-orders) — antes se pasaba
  *     `initialStatus="pending_cae"` fijo y una orden autorizada se veía "En
  *     trámite" para siempre (Realtime sólo avisa cambios).
- *   - EmitInvoiceButton si está confirmada y SIN comprobante
+ *   - EmitInvoiceButton si está confirmada y SIN comprobante, o con uno
+ *     rechazado o anulado («Volver a facturar», rechazo-arca-libera-numero)
  *
  * Design ref: D1 (endpoint dedicado), D4 (async), D6 (idempotencia).
  */
@@ -139,6 +140,18 @@ export default function SalesOrdersPage() {
         <div className="flex flex-col gap-2">
           {sortedOrders.map((order) => {
             const fiscal = mapFiscalState(order)
+            // Los dos estados que nunca tuvieron efecto fiscal: se puede re-emitir.
+            const reissue = fiscal?.status === "rejected" || fiscal?.status === "voided"
+            const emitButton = (
+              <EmitInvoiceButton
+                salesOrderId={order.id}
+                salesOrderStatus={order.status}
+                fiscalDocumentId={fiscal ? null : order.fiscal_document_id}
+                ivaConditionEmisor={fiscalProfile?.ivaCondition ?? null}
+                clientId={order.client_id}
+                reissue={reissue}
+              />
+            )
             const createdAt = new Date(order.created_at)
             const dateLabel = createdAt.toLocaleDateString("es-AR", {
               day: "2-digit",
@@ -176,17 +189,21 @@ export default function SalesOrdersPage() {
                 {/* Fiscal section: comprobante OR emit button. En móvil ocupa su
                     propio renglón (basis-full) para que el CAE no desborde. Vacío
                     (quien no factura) no ocupa renglón: `empty:hidden`. */}
-                <div className="flex min-w-0 basis-full items-center empty:hidden sm:basis-auto sm:shrink-0">
+                <div
+                  className={`flex min-w-0 basis-full gap-2 empty:hidden ${
+                    // Con el motivo del rechazo el bloque ocupa su renglón y apila el botón.
+                    fiscal?.status === "rejected"
+                      ? "flex-col items-start"
+                      : "flex-wrap items-center sm:basis-auto sm:shrink-0"
+                  }`}
+                >
                   {fiscal ? (
-                    <FiscalInvoiceSummary fiscal={fiscal} clientId={order.client_id} onStatusChange={refreshOrders} />
+                    <>
+                      <FiscalInvoiceSummary fiscal={fiscal} clientId={order.client_id} onStatusChange={refreshOrders} />
+                      {reissue && emitButton}
+                    </>
                   ) : (
-                    <EmitInvoiceButton
-                      salesOrderId={order.id}
-                      salesOrderStatus={order.status}
-                      fiscalDocumentId={order.fiscal_document_id}
-                      ivaConditionEmisor={fiscalProfile?.ivaCondition ?? null}
-                      clientId={order.client_id}
-                    />
+                    emitButton
                   )}
                 </div>
               </div>

@@ -53,6 +53,7 @@ export interface FiscalReadModelRow {
   fiscal_cae_due_date?: string | null
   fiscal_comprobante_type?: string | null
   fiscal_observaciones?: ArcaObservation[] | null
+  fiscal_rejections?: ArcaObservation[] | null
 }
 
 /**
@@ -77,6 +78,7 @@ export function mapFiscalState(row: FiscalReadModelRow): SaleFiscalState | null 
     caeDueDate:      row.fiscal_cae_due_date ? row.fiscal_cae_due_date.slice(0, 10) : null,
     comprobanteType: row.fiscal_comprobante_type ?? null,
     ...(row.fiscal_observaciones?.length ? { observations: row.fiscal_observaciones } : {}),
+    ...(row.fiscal_rejections?.length ? { rejections: row.fiscal_rejections } : {}),
   }
 }
 
@@ -207,4 +209,57 @@ export function fiscalNotices(
     }))
     .filter((notice) => notice.severity === "alert" || letter !== "C")
     .sort((a, b) => Number(b.severity === "alert") - Number(a.severity === "alert"))
+}
+
+// ── rechazo-arca-libera-numero (D8): por qué ARCA rechazó una factura ─────────
+
+/** ARCA no tiene registrado el CUIT del receptor (Factura B o C). */
+export const ARCA_CUIT_NOT_REGISTERED_CODE = 10015
+/** El CUIT del receptor figura inactivo en ARCA. */
+export const ARCA_CUIT_INACTIVE_CODE = 10247
+
+/** Un código de rechazo con texto propio es una fila de esta tabla. */
+const ARCA_REJECTION_RULES: Record<number, { reason: string; fix: string; action: FiscalNoticeAction }> = {
+  [ARCA_CUIT_NOT_REGISTERED_CODE]: {
+    reason: "ARCA rechazó esta factura: el CUIT del cliente no está en sus registros.",
+    fix: "Corregí el CUIT y volvé a facturar.",
+    action: "edit_client",
+  },
+  [ARCA_CUIT_INACTIVE_CODE]: {
+    reason: "ARCA rechazó esta factura: el CUIT del cliente figura inactivo en ARCA.",
+    fix: "Corregí el CUIT y volvé a facturar.",
+    action: "edit_client",
+  },
+}
+
+const NOTHING_ISSUED = "No se emitió nada."
+
+export interface FiscalRejectionNotice {
+  /** null: se cerró sin códigos (agotó los intentos, o es anterior al motivo guardado). */
+  code: number | null
+  text: string
+  action?: FiscalNoticeAction
+}
+
+/**
+ * Los textos de un comprobante `rejected`. Con `canReissue: false` (pantallas
+ * que no vuelven a facturar) no invitan a hacerlo ni ofrecen corregir.
+ */
+export function fiscalRejectionNotices(
+  rejections: readonly ArcaObservation[] | null | undefined,
+  { canReissue = true }: { canReissue?: boolean } = {},
+): FiscalRejectionNotice[] {
+  if (!rejections?.length) {
+    const text = `No se pudo autorizar esta factura después de varios intentos. ${NOTHING_ISSUED}`
+    return [{ code: null, text: canReissue ? `${text} Podés volver a facturar.` : text }]
+  }
+  return rejections.map(({ code, message }): FiscalRejectionNotice => {
+    const rule = ARCA_REJECTION_RULES[code]
+    if (!rule) {
+      const detail = message.trim().replace(/\.+$/, "")
+      return { code, text: `ARCA rechazó esta factura (código ${code}): ${detail}. ${NOTHING_ISSUED}` }
+    }
+    const text = `${rule.reason} ${NOTHING_ISSUED}`
+    return canReissue ? { code, text: `${text} ${rule.fix}`, action: rule.action } : { code, text }
+  })
 }

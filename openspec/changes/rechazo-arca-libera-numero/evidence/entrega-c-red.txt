@@ -1,0 +1,219 @@
+FFFFFFFFFFFF                                                             [100%]
+================================== FAILURES ===================================
+_ test_the_read_models_expose_codes_and_messages[[{"code": 10015, "message": "DocNro no registrado"}]-SaleItemOut-_sale_row] _
+
+schema = <class 'backend.schemas.sales.SaleItemOut'>
+row = <function _sale_row at 0x000001D07B91B7E0>
+stored = '[{"code": 10015, "message": "DocNro no registrado"}]'
+
+    @pytest.mark.parametrize(("schema", "row"), SCHEMAS)
+    @pytest.mark.parametrize("stored", [json.dumps(REJECTIONS), REJECTIONS])
+    def test_the_read_models_expose_codes_and_messages(schema, row, stored):
+        """asyncpg entrega el jsonb como texto; con codec, como lista."""
+        out = schema.model_validate(row(fiscal_rejections=stored)).model_dump()
+    
+>       assert out["fiscal_rejections"] == REJECTIONS
+               ^^^^^^^^^^^^^^^^^^^^^^^^
+E       KeyError: 'fiscal_rejections'
+
+tests\test_fiscal_rechazo_lectura.py:41: KeyError
+_ test_the_read_models_expose_codes_and_messages[[{"code": 10015, "message": "DocNro no registrado"}]-SalesOrderOut-_order_row] _
+
+schema = <class 'backend.schemas.sales_orders.SalesOrderOut'>
+row = <function _order_row at 0x000001D07B91BA60>
+stored = '[{"code": 10015, "message": "DocNro no registrado"}]'
+
+    @pytest.mark.parametrize(("schema", "row"), SCHEMAS)
+    @pytest.mark.parametrize("stored", [json.dumps(REJECTIONS), REJECTIONS])
+    def test_the_read_models_expose_codes_and_messages(schema, row, stored):
+        """asyncpg entrega el jsonb como texto; con codec, como lista."""
+        out = schema.model_validate(row(fiscal_rejections=stored)).model_dump()
+    
+>       assert out["fiscal_rejections"] == REJECTIONS
+               ^^^^^^^^^^^^^^^^^^^^^^^^
+E       KeyError: 'fiscal_rejections'
+
+tests\test_fiscal_rechazo_lectura.py:41: KeyError
+_ test_the_read_models_expose_codes_and_messages[stored1-SaleItemOut-_sale_row] _
+
+schema = <class 'backend.schemas.sales.SaleItemOut'>
+row = <function _sale_row at 0x000001D07B91B7E0>
+stored = [{'code': 10015, 'message': 'DocNro no registrado'}]
+
+    @pytest.mark.parametrize(("schema", "row"), SCHEMAS)
+    @pytest.mark.parametrize("stored", [json.dumps(REJECTIONS), REJECTIONS])
+    def test_the_read_models_expose_codes_and_messages(schema, row, stored):
+        """asyncpg entrega el jsonb como texto; con codec, como lista."""
+        out = schema.model_validate(row(fiscal_rejections=stored)).model_dump()
+    
+>       assert out["fiscal_rejections"] == REJECTIONS
+               ^^^^^^^^^^^^^^^^^^^^^^^^
+E       KeyError: 'fiscal_rejections'
+
+tests\test_fiscal_rechazo_lectura.py:41: KeyError
+_ test_the_read_models_expose_codes_and_messages[stored1-SalesOrderOut-_order_row] _
+
+schema = <class 'backend.schemas.sales_orders.SalesOrderOut'>
+row = <function _order_row at 0x000001D07B91BA60>
+stored = [{'code': 10015, 'message': 'DocNro no registrado'}]
+
+    @pytest.mark.parametrize(("schema", "row"), SCHEMAS)
+    @pytest.mark.parametrize("stored", [json.dumps(REJECTIONS), REJECTIONS])
+    def test_the_read_models_expose_codes_and_messages(schema, row, stored):
+        """asyncpg entrega el jsonb como texto; con codec, como lista."""
+        out = schema.model_validate(row(fiscal_rejections=stored)).model_dump()
+    
+>       assert out["fiscal_rejections"] == REJECTIONS
+               ^^^^^^^^^^^^^^^^^^^^^^^^
+E       KeyError: 'fiscal_rejections'
+
+tests\test_fiscal_rechazo_lectura.py:41: KeyError
+_ test_the_internal_error_text_never_leaves_the_read_models[SaleItemOut-_sale_row] _
+
+schema = <class 'backend.schemas.sales.SaleItemOut'>
+row = <function _sale_row at 0x000001D07B91B7E0>
+
+    @pytest.mark.parametrize(("schema", "row"), SCHEMAS)
+    def test_the_internal_error_text_never_leaves_the_read_models(schema, row):
+        out = schema.model_validate(row(last_error=INTERNAL, fiscal_last_error=INTERNAL)).model_dump()
+    
+>       assert out["fiscal_rejections"] is None
+               ^^^^^^^^^^^^^^^^^^^^^^^^
+E       KeyError: 'fiscal_rejections'
+
+tests\test_fiscal_rechazo_lectura.py:48: KeyError
+_ test_the_internal_error_text_never_leaves_the_read_models[SalesOrderOut-_order_row] _
+
+schema = <class 'backend.schemas.sales_orders.SalesOrderOut'>
+row = <function _order_row at 0x000001D07B91BA60>
+
+    @pytest.mark.parametrize(("schema", "row"), SCHEMAS)
+    def test_the_internal_error_text_never_leaves_the_read_models(schema, row):
+        out = schema.model_validate(row(last_error=INTERNAL, fiscal_last_error=INTERNAL)).model_dump()
+    
+>       assert out["fiscal_rejections"] is None
+               ^^^^^^^^^^^^^^^^^^^^^^^^
+E       KeyError: 'fiscal_rejections'
+
+tests\test_fiscal_rechazo_lectura.py:48: KeyError
+___________ test_sales_list_reads_the_rejection_only_when_rejected ____________
+
+    async def test_sales_list_reads_the_rejection_only_when_rejected():
+        sql = await _sql(
+            SalesRepository, "list_paginated_by_operation", str(TEST_ACCOUNT_ID), 0, 25)
+    
+>       assert ONLY_REJECTED in sql
+E       assert "CASE WHEN fd.status = 'rejected' THEN fd.arca_rechazos END AS fiscal_rejections" in 'WITH op_page AS ( SELECT COALESCE(operation_id::text, id::text) AS op_key FROM sales WHERE account_id = $1::uuid AND ...AND s.unit_id IS NULL)) ORDER BY soi.id LIMIT 1 ) svc ON TRUE WHERE s.account_id = $1::uuid ORDER BY s.date DESC, s.id'
+
+tests\test_fiscal_rechazo_lectura.py:64: AssertionError
+________ test_sales_orders_list_reads_the_rejection_only_when_rejected ________
+
+    async def test_sales_orders_list_reads_the_rejection_only_when_rejected():
+        sql = await _sql(SalesOrderRepository, "list_orders", str(TEST_ACCOUNT_ID))
+    
+>       assert ONLY_REJECTED in sql
+E       assert "CASE WHEN fd.status = 'rejected' THEN fd.arca_rechazos END AS fiscal_rejections" in 'SELECT so.*, pm.kind AS payment_method, fd.status AS fiscal_document_status, fd.punto_de_venta AS fiscal_punto_de_ven....source_delivery_note_id AND sdn.account_id = so.account_id WHERE so.account_id = $1::uuid ORDER BY so.created_at DESC'
+
+tests\test_fiscal_rechazo_lectura.py:71: AssertionError
+____________________ test_by_receipt_reports_the_rejection ____________________
+
+    async def test_by_receipt_reports_the_rejection():
+        body, sql = await _by_receipt("rejected")
+    
+>       assert body["fiscal_rejections"] == REJECTIONS
+               ^^^^^^^^^^^^^^^^^^^^^^^^^
+E       KeyError: 'fiscal_rejections'
+
+tests\test_fiscal_rechazo_lectura.py:105: KeyError
+________ test_by_receipt_reports_nothing_outside_rejected[pending_cae] ________
+
+status = 'pending_cae'
+
+    @pytest.mark.parametrize("status", ["pending_cae", "authorized", "voided"])
+    async def test_by_receipt_reports_nothing_outside_rejected(status):
+        body, _ = await _by_receipt(status)
+    
+>       assert body["fiscal_rejections"] is None
+               ^^^^^^^^^^^^^^^^^^^^^^^^^
+E       KeyError: 'fiscal_rejections'
+
+tests\test_fiscal_rechazo_lectura.py:114: KeyError
+________ test_by_receipt_reports_nothing_outside_rejected[authorized] _________
+
+status = 'authorized'
+
+    @pytest.mark.parametrize("status", ["pending_cae", "authorized", "voided"])
+    async def test_by_receipt_reports_nothing_outside_rejected(status):
+        body, _ = await _by_receipt(status)
+    
+>       assert body["fiscal_rejections"] is None
+               ^^^^^^^^^^^^^^^^^^^^^^^^^
+E       KeyError: 'fiscal_rejections'
+
+tests\test_fiscal_rechazo_lectura.py:114: KeyError
+__________ test_by_receipt_reports_nothing_outside_rejected[voided] ___________
+
+status = 'voided'
+
+    @pytest.mark.parametrize("status", ["pending_cae", "authorized", "voided"])
+    async def test_by_receipt_reports_nothing_outside_rejected(status):
+        body, _ = await _by_receipt(status)
+    
+>       assert body["fiscal_rejections"] is None
+               ^^^^^^^^^^^^^^^^^^^^^^^^^
+E       KeyError: 'fiscal_rejections'
+
+tests\test_fiscal_rechazo_lectura.py:114: KeyError
+=========================== short test summary info ===========================
+FAILED tests/test_fiscal_rechazo_lectura.py::test_the_read_models_expose_codes_and_messages[[{"code": 10015, "message": "DocNro no registrado"}]-SaleItemOut-_sale_row]
+FAILED tests/test_fiscal_rechazo_lectura.py::test_the_read_models_expose_codes_and_messages[[{"code": 10015, "message": "DocNro no registrado"}]-SalesOrderOut-_order_row]
+FAILED tests/test_fiscal_rechazo_lectura.py::test_the_read_models_expose_codes_and_messages[stored1-SaleItemOut-_sale_row]
+FAILED tests/test_fiscal_rechazo_lectura.py::test_the_read_models_expose_codes_and_messages[stored1-SalesOrderOut-_order_row]
+FAILED tests/test_fiscal_rechazo_lectura.py::test_the_internal_error_text_never_leaves_the_read_models[SaleItemOut-_sale_row]
+FAILED tests/test_fiscal_rechazo_lectura.py::test_the_internal_error_text_never_leaves_the_read_models[SalesOrderOut-_order_row]
+FAILED tests/test_fiscal_rechazo_lectura.py::test_sales_list_reads_the_rejection_only_when_rejected
+FAILED tests/test_fiscal_rechazo_lectura.py::test_sales_orders_list_reads_the_rejection_only_when_rejected
+FAILED tests/test_fiscal_rechazo_lectura.py::test_by_receipt_reports_the_rejection
+FAILED tests/test_fiscal_rechazo_lectura.py::test_by_receipt_reports_nothing_outside_rejected[pending_cae]
+FAILED tests/test_fiscal_rechazo_lectura.py::test_by_receipt_reports_nothing_outside_rejected[authorized]
+FAILED tests/test_fiscal_rechazo_lectura.py::test_by_receipt_reports_nothing_outside_rejected[voided]
+12 failed in 5.93s
+FAILED tests/test_fiscal_rechazo_integration.py::test_the_reason_is_read_and_the_corrected_cuit_travels_on_the_new_invoice[ventas]
+FAILED tests/test_fiscal_rechazo_integration.py::test_the_reason_is_read_and_the_corrected_cuit_travels_on_the_new_invoice[ordenes]
+--- integración (Postgres local real) ---
+FAILED tests/test_fiscal_rechazo_integration.py::test_the_reason_is_read_and_the_corrected_cuit_travels_on_the_new_invoice[ventas]
+FAILED tests/test_fiscal_rechazo_integration.py::test_the_reason_is_read_and_the_corrected_cuit_travels_on_the_new_invoice[ordenes]
+2 failed, 4 passed in 15.02s
+--- frontend (vitest), antes de implementar ---
+⎯⎯⎯⎯⎯⎯ Failed Tests 24 ⎯⎯⎯⎯⎯⎯⎯
+ FAIL  __tests__/components/admin-pagos-rejection.test.tsx > /admin/pagos — comprobante rechazado > muestra el motivo sin invitar a reemitir
+ FAIL  __tests__/components/admin-pagos-rejection.test.tsx > /admin/pagos — comprobante rechazado > el rechazo en vivo trae su motivo
+ FAIL  __tests__/components/arca-rejections.test.tsx > FiscalInvoiceSummary — rechazo > dice el motivo, que no se emitió nada y no muestra CAE
+ FAIL  __tests__/components/arca-rejections.test.tsx > FiscalInvoiceSummary — rechazo > corrige el CUIT ahí mismo, con la descripción de un rechazo, y por teclado
+ FAIL  __tests__/components/arca-rejections.test.tsx > FiscalInvoiceSummary — rechazo > sin cliente a mano lleva a Clientes
+ FAIL  __tests__/components/arca-rejections.test.tsx > FiscalInvoiceSummary — rechazo > sin códigos guardados muestra el texto genérico
+ FAIL  __tests__/components/arca-rejections.test.tsx > FiscalInvoiceSummary — rechazo > el rechazo que llega por Realtime muestra estado y motivo sin recargar
+ FAIL  __tests__/components/arca-rejections.test.tsx > FiscalInvoiceSummary — rechazo > un rechazo en vivo sin códigos cae en el texto genérico
+ FAIL  __tests__/components/arca-rejections.test.tsx > EmitInvoiceButton — rechazo en la misma sesión > muestra el motivo y vuelve a ofrecer la emisión, que arranca limpia
+ FAIL  __tests__/components/arca-rejections.test.tsx > EmitInvoiceButton — rechazo en la misma sesión > quien no factura ve el motivo y ningún botón para volver a hacerlo
+ FAIL  __tests__/components/arca-rejections.test.tsx > /ventas/ordenes — volver a facturar > una orden rechazada muestra el motivo y «Volver a facturar», que emite la misma orden
+ FAIL  __tests__/components/arca-rejections.test.tsx > /ventas/ordenes — volver a facturar > una orden anulada también lo ofrece, sin motivo
+ FAIL  __tests__/components/arca-rejections.test.tsx > /ventas/ordenes — volver a facturar > stock no lo ve
+ FAIL  __tests__/components/arca-rejections.test.tsx > /ventas/ordenes — volver a facturar > viewer no lo ve
+ FAIL  __tests__/lib/fiscal-rejections.test.ts > fiscalRejectionNotices > 10015: el CUIT no está en los registros de ARCA, y se puede corregir
+ FAIL  __tests__/lib/fiscal-rejections.test.ts > fiscalRejectionNotices > 10247: el CUIT figura inactivo, con la misma acción
+ FAIL  __tests__/lib/fiscal-rejections.test.ts > fiscalRejectionNotices > otro código muestra su número y el mensaje de ARCA (Campo DocTipo inválido)
+ FAIL  __tests__/lib/fiscal-rejections.test.ts > fiscalRejectionNotices > otro código muestra su número y el mensaje de ARCA (Campo DocTipo inválido.)
+ FAIL  __tests__/lib/fiscal-rejections.test.ts > fiscalRejectionNotices > sin códigos guardados (null) usa el texto genérico
+ FAIL  __tests__/lib/fiscal-rejections.test.ts > fiscalRejectionNotices > sin códigos guardados (undefined) usa el texto genérico
+ FAIL  __tests__/lib/fiscal-rejections.test.ts > fiscalRejectionNotices > sin códigos guardados (undefined) usa el texto genérico
+ FAIL  __tests__/lib/fiscal-rejections.test.ts > fiscalRejectionNotices > con varios códigos hay un aviso por cada uno
+ FAIL  __tests__/lib/fiscal-rejections.test.ts > fiscalRejectionNotices > donde no se puede volver a facturar no lo invita ni ofrece corregir
+ FAIL  __tests__/lib/fiscal-rejections.test.ts > mapFiscalState — motivo del rechazo > lo lleva con el comprobante rechazado
+ Test Files  3 failed (3)
+      Tests  24 failed | 7 passed (31)
+--- detalle de la orden (GET /sales-orders/{id}), antes de implementar ---
+FAILED tests/test_fiscal_rechazo_lectura.py::test_the_order_detail_reads_the_same_fiscal_state_as_the_list
+FAILED tests/test_fiscal_rechazo_integration.py::test_the_reason_is_read_and_the_corrected_cuit_travels_on_the_new_invoice[ventas]
+FAILED tests/test_fiscal_rechazo_integration.py::test_the_reason_is_read_and_the_corrected_cuit_travels_on_the_new_invoice[ordenes]
+3 failed, 16 passed in 85.75s (0:01:25)
