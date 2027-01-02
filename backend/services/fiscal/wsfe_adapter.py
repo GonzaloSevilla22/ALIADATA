@@ -35,10 +35,15 @@ from __future__ import annotations
 import base64
 import datetime
 import logging
+import time
 from decimal import Decimal
 from typing import TYPE_CHECKING
 
 from backend.core.timezone import today_in_argentina
+from backend.services.fiscal.arca_rejection import (
+    is_definitive_rejection,
+    is_explicit_rejection,
+)
 from backend.services.fiscal.comprobante import COMPROBANTE_AFIP_CODE, resolve_receptor_doc
 from backend.services.fiscal.declared_voucher import (
     CBTE_CON_IVA,
@@ -117,6 +122,12 @@ _SOAP_OPERATION_TIMEOUT_SECONDS = 45
 # `test_wsfe_ticket_policy.py` cuenta las llamadas reales de cada rama.
 _SOAP_WSDL_LOAD_TIMEOUT_SECONDS = 20
 
+# rechazo-arca-libera-numero (D3): tras un rechazo definitivo, el mismo envío
+# consulta si el número existe (hasta 2 operaciones, 90 s). Sólo EMPIEZA si la
+# invocación lleva esto o menos: 180 + 2×45 = 270 s, bajo el lease de 300 s.
+# Más tarde se saltea y resuelve el tick siguiente.
+_ABSENCE_CHECK_DEADLINE_SECONDS = 180
+
 # v31-wsaa-ticket-cache (D6): vigencia del TA guardado. Por encima del margen se
 # usa; entre el piso y el margen se intenta un ingreso y, si falla, se usa; del
 # piso para abajo no se usa nunca. El piso (10 min) es mayor que el lease
@@ -172,7 +183,14 @@ def _parse_cbte_fch(raw: object, *, fallback: datetime.date | None) -> datetime.
 
 
 def _parse_observaciones(det: object) -> list[ArcaObservacion] | None:
-    """Las `Observaciones` de un comprobante de ARCA como código y mensaje (D16).
+    """Las `Observaciones` de un comprobante de ARCA como código y mensaje (D16)."""
+    return _parse_mensajes(det, "Observaciones", "Obs")
+
+
+def _parse_mensajes(
+    source: object, node_name: str, list_name: str,
+) -> list[ArcaObservacion] | None:
+    """`Observaciones.Obs` o `Errors.Err` como código y mensaje.
 
     Nunca levanta: vive dentro del parseo de un aprobado, donde una excepción
     congelaría un documento con un CAE real. Un elemento ilegible se descarta
@@ -180,15 +198,14 @@ def _parse_observaciones(det: object) -> list[ArcaObservacion] | None:
     deja None. En los dos casos queda en el log.
     """
     try:
-        node = getattr(det, "Observaciones", None)
+        node = getattr(source, node_name, None)
         if node is None:
             return None
-        items = list(node.Obs)
+        items = list(getattr(node, list_name))
     except Exception as exc:
         logger.warning(
-            "WSFEAdapter: lista de observaciones ilegible en la respuesta de ARCA "
-            "(%s); el comprobante se autoriza igual, sin observaciones.",
-            type(exc).__name__,
+            "WSFEAdapter: lista %s ilegible en la respuesta de ARCA (%s); se sigue "
+            "sin ella.", node_name, type(exc).__name__,
         )
         return None
 
@@ -200,8 +217,8 @@ def _parse_observaciones(det: object) -> list[ArcaObservacion] | None:
             parsed.append({"code": int(item.Code), "message": message})
         except Exception as exc:
             logger.warning(
-                "WSFEAdapter: observación ilegible de ARCA descartada (%s).",
-                type(exc).__name__,
+                "WSFEAdapter: elemento ilegible de %s descartado (%s).",
+                node_name, type(exc).__name__,
             )
     return parsed or None
 
@@ -354,6 +371,11 @@ class _TicketSession:
         self.from_cache = False
         self.login_attempted = False
         self._secrets: set[str] = set()
+        # Cuándo empezó la invocación, para el plazo de la verificación.
+        self.started = time.monotonic()
+
+    def elapsed(self) -> float:
+        return time.monotonic() - self.started
 
     def remember(self, *secrets: object) -> None:
         self._secrets.update(
@@ -1178,8 +1200,14 @@ class WSFEAdapter(FiscalDocumentPort):
         session: _TicketSession,
         client,
         auth: dict,
+        *,
+        renew_ticket: bool = True,
     ) -> ReconcileResponse:
-        """El núcleo de la consulta, con cliente y autenticación ya armados."""
+        """El núcleo de la consulta, con cliente y autenticación ya armados.
+
+        `renew_ticket=False`: la verificación de un rechazo usa el mismo TA del
+        envío y nunca ingresa de nuevo a WSAA.
+        """
 
         def consultar():
             return client.service.FECompConsultar(
@@ -1194,7 +1222,11 @@ class WSFEAdapter(FiscalDocumentPort):
         try:
             resp = consultar()
             # v31 (D7): TA guardado rechazado → uno nuevo y la consulta una vez más.
-            if _ticket_rejected(resp) and await self._renovar_ticket(invoice_data, session, auth):
+            if (
+                renew_ticket
+                and _ticket_rejected(resp)
+                and await self._renovar_ticket(invoice_data, session, auth)
+            ):
                 resp = consultar()
         except Exception as exc:
             return self._consulta_fallida(invoice_data, requested_number, session, exc)
@@ -1218,9 +1250,14 @@ class WSFEAdapter(FiscalDocumentPort):
             # ataca exactamente esa mentira. Si el cross-check no se puede
             # hacer, no hay nada demostrado: `unknown`.
             try:
-                ultimo = await self._ultimo_autorizado_renovando(
-                    invoice_data, session, client, auth, cbte_tipo,
-                )
+                if renew_ticket:
+                    ultimo = await self._ultimo_autorizado_renovando(
+                        invoice_data, session, client, auth, cbte_tipo,
+                    )
+                else:
+                    ultimo = self._ultimo_autorizado(
+                        client, auth, invoice_data.punto_de_venta, cbte_tipo,
+                    )
             except Exception as exc:
                 logger.warning(
                     "WSFEAdapter.reconcile_submitted: ARCA respondió 602 para %s-%s "
@@ -1316,6 +1353,37 @@ class WSFEAdapter(FiscalDocumentPort):
             comprobante=_parse_comprobante(det, cbte_fch=fecha_comprobante),
         )
 
+    async def _verificar_ausencia(
+        self,
+        invoice_data: CAERequest,
+        number: int,
+        cbte_tipo: int,
+        session: _TicketSession,
+        client,
+        auth: dict,
+    ) -> ReconcileResponse | None:
+        """¿El número que ARCA acaba de rechazar existe? — D3. NUNCA levanta.
+
+        None = no se hizo (se pasó el plazo) o falló: equivale a «sin demostrar».
+        """
+        if session.elapsed() > _ABSENCE_CHECK_DEADLINE_SECONDS:
+            logger.warning(
+                "WSFEAdapter: rechazo del doc %s sin verificar: el envío consumió más de "
+                "%s s. Resuelve el tick siguiente.",
+                invoice_data.fiscal_document_id, _ABSENCE_CHECK_DEADLINE_SECONDS,
+            )
+            return None
+        try:
+            return await self._consultar_en(
+                invoice_data, number, cbte_tipo, session, client, auth, renew_ticket=False,
+            )
+        except Exception as exc:
+            logger.warning(
+                "WSFEAdapter: la verificación del rechazo del doc %s falló (%s).",
+                invoice_data.fiscal_document_id, type(exc).__name__,
+            )
+            return None
+
     async def _call_wsfe(
         self,
         invoice_data: CAERequest,
@@ -1333,6 +1401,7 @@ class WSFEAdapter(FiscalDocumentPort):
         wsfev1_url = _WSFEV1_URLS[invoice_data.ambiente]
         client = _build_zeep_client(wsfev1_url)
 
+        session = session if session is not None else _TicketSession()
         cbte_tipo = _cbte_tipo(invoice_data.comprobante_type)
         # factura-fiscal-imprimible (OQ-7): sin fecha explícita, la del día EN
         # ARGENTINA — nunca `date.today()`, que en un servidor en UTC fecha al
@@ -1377,7 +1446,7 @@ class WSFEAdapter(FiscalDocumentPort):
         # antes de la marca; `FECAESolicitar` sale con el mismo `auth` que ARCA
         # acaba de aceptar acá y no se repite nunca.
         ultimo_arca = await self._ultimo_autorizado_renovando(
-            invoice_data, session or _TicketSession(), client, auth, cbte_tipo,
+            invoice_data, session, client, auth, cbte_tipo,
         )
         cbte_numero = ultimo_arca + 1
 
@@ -1521,12 +1590,17 @@ class WSFEAdapter(FiscalDocumentPort):
             else:
                 # Rechazado: extraer primer error
                 obs = det.Observaciones.Obs[0] if det.Observaciones else None
-                return CAEResponse(
+                rechazo = CAEResponse(
                     cae=None,
                     cae_due_date=None,
                     is_approved=False,
                     error_code=str(obs.Code) if obs else "REJECTED",
                     error_detail=obs.Msg if obs else "Comprobante rechazado por AFIP",
+                    rejected_by_arca=is_explicit_rejection(det.Resultado),
+                    rejections=(
+                        (_parse_observaciones(det) or [])
+                        + (_parse_mensajes(result, "Errors", "Err") or [])
+                    ) or None,
                 )
         except (AttributeError, IndexError, KeyError, ValueError, TypeError) as exc:
             # G4: no se puede parsear la respuesta de un pedido que YA salió →
@@ -1561,3 +1635,12 @@ class WSFEAdapter(FiscalDocumentPort):
                     f"{cae_hint}"
                 ),
             ) from exc
+
+        # rechazo-arca-libera-numero (D3): fuera del try de arriba a propósito —
+        # una falla de la consulta no puede convertir un rechazo interpretado en
+        # un «envío no confirmado».
+        if is_definitive_rejection(rechazo.rejected_by_arca, rechazo.rejections):
+            rechazo.absence_check = await self._verificar_ausencia(
+                invoice_data, cbte_numero, cbte_tipo, session, client, auth,
+            )
+        return rechazo

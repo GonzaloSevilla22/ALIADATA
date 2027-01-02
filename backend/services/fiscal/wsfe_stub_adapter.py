@@ -12,6 +12,7 @@ import datetime
 import hashlib
 
 from backend.core.timezone import today_in_argentina
+from backend.services.fiscal.arca_rejection import is_definitive_rejection
 from backend.services.fiscal.declared_voucher import declared_voucher
 from backend.services.fiscal.fiscal_document_port import (
     ArcaComprobante,
@@ -42,6 +43,7 @@ class WSFEStubAdapter(FiscalDocumentPort):
         submitted_registry: dict[str, int] | None = None,
         reconcile_failure: bool = False,
         comprobante_ajeno: ArcaComprobante | None = None,
+        rejection_codes: tuple[int, ...] = (),
     ) -> None:
         """fiscal-riesgos-residuales (R1): el stub aprende a reconciliar.
 
@@ -55,6 +57,8 @@ class WSFEStubAdapter(FiscalDocumentPort):
                 camino en que no se puede demostrar nada.
             comprobante_ajeno: lo que "ARCA" tiene en el número consultado es
                 la factura de otro sistema (haya llegado o no la nuestra).
+            rejection_codes: "ARCA" rechaza el envío con estos códigos y no se
+                queda con el número (rechazo-arca-libera-numero).
         """
         self._submitted: dict[str, int] = (
             submitted_registry if submitted_registry is not None else {}
@@ -68,6 +72,7 @@ class WSFEStubAdapter(FiscalDocumentPort):
         # envío, para informarlo al reconciliar.
         self._submitted_vouchers: dict[str, ArcaComprobante | None] = {}
         self._comprobante_ajeno = comprobante_ajeno
+        self._rejection_codes = tuple(rejection_codes)
 
     async def request_cae(self, invoice_data: CAERequest) -> CAEResponse:
         """Retorna un CAEResponse ficticio determinístico.
@@ -107,6 +112,9 @@ class WSFEStubAdapter(FiscalDocumentPort):
         if invoice_data.on_submit_start is not None:
             await invoice_data.on_submit_start(invoice_data.number)
 
+        if self._rejection_codes:
+            return self._rechazo(invoice_data.number)
+
         # R1: queda registrado que "llegó a ARCA", para que la reconciliación
         # pueda devolver el MISMO CAE que habría devuelto esta llamada. La clave
         # se normaliza a `str` por lo mismo que `_derive_cae`: el id viaja como
@@ -136,6 +144,28 @@ class WSFEStubAdapter(FiscalDocumentPort):
             # que no tiene otro número que informar).
             number=invoice_data.number,
             fecha_comprobante=fecha_comprobante,
+        )
+
+    def _rechazo(self, number: int) -> CAEResponse:
+        """Un `Resultado='R'` como lo informa el adapter real, con la ausencia
+        demostrada sólo si es definitivo."""
+        rejections = [
+            {"code": code, "message": f"(stub) rechazo {code}"} for code in self._rejection_codes
+        ]
+        absence_check = None
+        if is_definitive_rejection(True, rejections):
+            absence_check = ReconcileResponse(
+                outcome="not_found", ultimo_autorizado=number - 1, error_code="602",
+            )
+        return CAEResponse(
+            cae=None,
+            cae_due_date=None,
+            is_approved=False,
+            error_code=str(self._rejection_codes[0]),
+            error_detail=rejections[0]["message"],
+            rejected_by_arca=True,
+            rejections=rejections,
+            absence_check=absence_check,
         )
 
     async def reconcile_submitted(
