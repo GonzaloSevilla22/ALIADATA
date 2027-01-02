@@ -22,6 +22,22 @@ def _jsonb(value: Any) -> dict:
     return json.loads(value) if isinstance(value, str) else value
 
 
+# El estado del comprobante de una orden, igual en la lista y en el detalle (el
+# detalle alimenta la «Venta generada» de un presupuesto o remito). Exige el
+# cruce `fd` filtrado por la cuenta de la orden.
+_FISCAL_COLUMNS = """
+    fd.status           AS fiscal_document_status,
+    fd.punto_de_venta   AS fiscal_punto_de_venta,
+    fd.number           AS fiscal_number,
+    fd.cae              AS fiscal_cae,
+    fd.cae_due_date     AS fiscal_cae_due_date,
+    fd.comprobante_type AS fiscal_comprobante_type,
+    fd.arca_observaciones AS fiscal_observaciones,
+    CASE WHEN fd.status = 'rejected' THEN fd.arca_rechazos END AS fiscal_rejections,
+    (fd.cae_submit_unconfirmed_at IS NOT NULL AND fd.status = 'pending_cae') AS fiscal_frozen
+""".strip()
+
+
 class SalesOrderRepository(BaseRepository):
     """Repository for sales_orders and sales_order_items."""
 
@@ -154,17 +170,9 @@ class SalesOrderRepository(BaseRepository):
         (`is_frozen`: la marca Y `pending_cae`). El JOIN también exige la
         cuenta: la orden y su comprobante son de la misma."""
         return await self.fetch(
-            """
+            f"""
             SELECT so.*, pm.kind AS payment_method,
-                   fd.status           AS fiscal_document_status,
-                   fd.punto_de_venta   AS fiscal_punto_de_venta,
-                   fd.number           AS fiscal_number,
-                   fd.cae              AS fiscal_cae,
-                   fd.cae_due_date     AS fiscal_cae_due_date,
-                   fd.comprobante_type AS fiscal_comprobante_type,
-                   fd.arca_observaciones AS fiscal_observaciones,
-                   CASE WHEN fd.status = 'rejected' THEN fd.arca_rechazos END AS fiscal_rejections,
-                   (fd.cae_submit_unconfirmed_at IS NOT NULL AND fd.status = 'pending_cae') AS fiscal_frozen,
+                   {_FISCAL_COLUMNS},
                    sq.number           AS source_quote_number,
                    sdn.number          AS source_delivery_note_number
             FROM public.sales_orders so
@@ -185,12 +193,14 @@ class SalesOrderRepository(BaseRepository):
         account_id — GET /sales-orders/{id} era un IDOR (cualquier usuario
         autenticado podía leer la orden de venta de OTRO tenant)."""
         return await self.fetchrow(
-            """
+            f"""
             SELECT so.*, pm.kind AS payment_method,
+                   {_FISCAL_COLUMNS},
                    sq.number AS source_quote_number,
                    sdn.number AS source_delivery_note_number
             FROM public.sales_orders so
             LEFT JOIN public.payment_methods pm ON pm.id = so.payment_method_id
+            LEFT JOIN public.fiscal_documents fd ON fd.id = so.fiscal_document_id AND fd.account_id = so.account_id
             LEFT JOIN public.quotes sq ON sq.id = so.source_quote_id AND sq.account_id = so.account_id
             LEFT JOIN public.delivery_notes sdn ON sdn.id = so.source_delivery_note_id AND sdn.account_id = so.account_id
             WHERE so.id = $1::uuid AND so.account_id = $2::uuid

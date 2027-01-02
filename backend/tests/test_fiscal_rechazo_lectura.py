@@ -112,3 +112,17 @@ async def test_by_receipt_reports_nothing_outside_rejected(status):
     body, _ = await _by_receipt(status)
 
     assert body["fiscal_rejections"] is None
+
+
+async def test_the_order_detail_reads_the_same_fiscal_state_as_the_list():
+    """La venta generada de un presupuesto o remito lee el DETALLE: sin las
+    columnas del comprobante se veía «En trámite» aunque estuviera rechazado."""
+    conn = AsyncMock()
+    conn.fetchrow = AsyncMock(return_value=None)
+    await SalesOrderRepository(conn).get_order(str(uuid.uuid4()), str(TEST_ACCOUNT_ID))
+    sql = _normalized(conn.fetchrow.await_args.args[0])
+
+    assert ONLY_REJECTED in sql
+    assert "fd.status AS fiscal_document_status" in sql
+    assert "AND fd.account_id = so.account_id" in sql
+    assert "fd.last_error" not in sql

@@ -138,6 +138,10 @@ async def test_the_reason_is_read_and_the_corrected_cuit_travels_on_the_new_invo
         assert orders[0]["fiscal_document_status"] == "rejected"
         assert orders[0]["fiscal_rejections"] == expected
         assert sales["items"][0]["fiscal_rejections"] == expected
+        async with _app() as http:
+            detail = (await http.get(f"/sales-orders/{order}", headers=headers)).json()
+        assert (detail["fiscal_document_status"], detail["fiscal_rejections"]) == ("rejected", expected)
+        assert "last_error" not in detail
         assert "last_error" not in orders[0] and "last_error" not in sales["items"][0]
 
         await issuer.conn.execute(
