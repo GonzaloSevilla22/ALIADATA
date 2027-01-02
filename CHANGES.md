@@ -5094,3 +5094,13 @@ Los puntos de venta no pasaron a función propia (design D11).
 **Aprobación.** 2027-01-01, «aprobado con lo recomendado»: OQ-1 a OQ-5 por la recomendada (congelar y explicar; liberación por soporte con procedimiento escrito; guardar el rechazo como prueba; auditoría cuando el ticket se reutilice en producción; comprobar la Factura C antes de A2). Habilita las Entregas A y B.
 **Entrega A1 (2027-01-01, PR #749, en producción).** Falta la verificación con la primera factura real posterior al deploy (tarea 5.3): al medir no se había emitido ninguna. Sólo backend y sin cambio de comportamiento: `declared_voucher.py` (lo declarado a ARCA y el comparador, puros), el pedido a ARCA armado desde ahí con un test de caracterización que compara valor y tipo de cada campo, la consulta que ahora informa el contenido del comprobante (`ReconcileResponse.comprobante`), el stub, y la auditoría de sólo lectura (`reconciliation_audit.py` y `backend/scripts/auditar_comprobantes_autorizados.py`). El diff no toca `cae_relay_processor.py` ni edita ningún test que ya existía. Los dos arneses de la reproducción siguen adoptando el comprobante ajeno, como se espera hasta A2, y la autoprueba de la sonda da lo mismo línea por línea. Ajuste de spec: la auditoría no escribe comprobantes ni secuencias, pero puede guardar el ticket de acceso en su caché; el autorizado sin CUIT emisor congelado cuenta como no auditable.
 **Sigue esperando del PO.** Saber si algún cliente comparte el punto de venta con otro sistema; el OK para consultar una Factura C de producción entre A1 y A2; el visto bueno de la Entrega C; el OK para la corrida de la auditoría; y confirmar que alguien lee el correo de soporte.
+
+---
+
+## Change `rechazo-arca-libera-numero` — 🔨 aprobado por el PO el 2027-01-02 (propose PR #753; governance CRÍTICO; sin aplicar)
+
+Una factura que ARCA rechaza por sus datos seguía «En trámite», se reenviaba igual durante horas y retenía su número: ningún otro comprobante del mismo tipo y punto de venta de la cuenta podía salir, y una factura sana podía terminar rechazada sin haberse enviado. Medido en homologación el 2027-01-02.
+
+Tres entregas: **A** (esperar un número retenido no gasta intentos), **B** (un rechazo con ausencia confirmada por ARCA cierra la factura y libera el número; migración con una columna y una función interna nueva) y **C** (el motivo del rechazo en pantalla y «Volver a facturar» en `/ventas/ordenes`). No cambia la marca previa, la consulta a ARCA en cada reintento ni el congelamiento de un envío sin confirmar.
+
+Las cinco preguntas abiertas quedaron por la opción recomendada. Convive con `reconciliacion-verifica-comprobante`: conviene que A y B entren antes de su A2. Detalle en `openspec/changes/rechazo-arca-libera-numero/`.

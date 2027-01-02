@@ -1,0 +1,99 @@
+# Tasks — rechazo-arca-libera-numero
+
+> **Governance CRÍTICO.** Nada empieza sin la aprobación del PO (0.1). Un solo agente por entrega. Cada PR con CI en verde y verificación en producción antes del siguiente.
+> TDD estricto: red de seguridad → RED → GREEN → triangulación → refactor. La salida en rojo se guarda en `evidence/`.
+> Repo público: nada de CUIT, documentos, CAE, nombres, ids ni importes reales. Producción, sólo con `SELECT`. Migraciones, sólo por el pipeline.
+
+## 0. Antes de escribir código
+
+- [x] 0.1 [PO] Aprobar el proposal y responder OQ-1 a OQ-5. Anotar respuesta y fecha en `proposal.md`; si alguna difiere, ajustar con la tabla final del design — aprobado por el PO el 2027-01-02, las cinco por la opción recomendada (a)
+- [ ] 0.2 Partir de `origin/main` actualizado. Ver si `reconciliacion-verifica-comprobante` mergeó A2 o su Entrega B, y avisar a esa sesión
+
+## 1. Auditoría y manual (sólo lectura)
+
+- [ ] 1.1 Producción, **sólo conteos**, por ambiente y tipo, guardados en `evidence/`:
+  - `rejected` cuyo historial o `last_error` nombra `fiscal_documents_submit_mark_uq`: sanos volteados por un choque
+  - `rejected` por agotar intentos por otra causa
+  - `pending_cae` con `attempts >= 10` y sin congelar: pendientes sin dueño
+  - congelados cuyo `last_error` empieza con un código numérico de ARCA: rechazos congelados
+  - congelados por una respuesta sin detalle (OQ-4)
+  - `pending_cae` y marcas vivas en este momento
+- [ ] 1.2 Revisar la tabla de códigos de rechazo del manual vigente de WSFEv1 y anotar si alguno, además del 10016, es pasajero. Si aparece uno, sumarlo a D2 y avisar al PO
+- [ ] 1.3 Si 1.1 encuentra pendientes sin dueño o rechazos congelados, informar al PO antes de seguir (OQ-5). No se toca ninguno
+
+## 2. Entrega A — esperar no es fallar
+
+- [ ] 2.1 Red de seguridad: suite fiscal del backend completa. Anotar el resultado; si algo falla antes de tocar, detenerse e informarlo
+- [ ] 2.2 (RED) Processor: doce choques seguidos no cambian `attempts` ni rechazan; al liberarse el número, el comprobante se envía
+- [ ] 2.3 (RED) Repository: la violación de `fiscal_documents_submit_mark_uq` se traduce a la excepción de dominio; otra violación única, un `P0437` y una base caída salen sin traducir
+- [ ] 2.4 (GREEN) Excepción de dominio, lectura del próximo intento de quien retiene el número, anotación en `_MarcaDelTick` y rama propia antes de la de error
+- [ ] 2.5 (RED y GREEN) Próximo intento: uno después del de quien retiene, mínimo 1 y máximo 60 minutos; nadie lo retiene, 1 minuto
+- [ ] 2.6 Integración contra Postgres real (`-m "integration and not arca"`): dos comprobantes y la excepción real de asyncpg
+- [ ] 2.7 Log `WARNING` sin datos del cliente. Revisión del diff, PR, merge y deploy de Render verificado
+- [ ] 2.8 Producción, sólo lectura: las siguientes facturas se autorizan con `attempts = 0`
+
+## 3. Entrega B1 — base
+
+- [ ] 3.1 Asignar el próximo número de migración libre mirando `main`, los PR abiertos y las ramas en curso. Tomar los md5 vivos de las funciones del relay: no deben cambiar
+- [ ] 3.2 Red de seguridad: gates SQL fiscales en verde en el stack local
+- [ ] 3.3 (RED) Gate `supabase/tests/test_fiscal_rechazo_libera_numero.sql`, que **ejecuta** la función. Caso válido: estado, marca y número en NULL, `arca_rechazos`, `last_error` e historial con su motivo
+- [ ] 3.4 (RED) Mismo gate, negativas: sin marca, congelado, otro número, último autorizado NULL, igual y mayor; documento ya terminal devuelve `false`; `p_rejections` con forma inesperada cierra igual y guarda NULL
+- [ ] 3.5 (RED) Mismo gate, efectos: otro comprobante toma ese número con `rpc_fiscal_document_mark_submit_started`; la venta se edita; `rpc_emit_sale_invoice` crea uno nuevo; `rpc_fiscal_document_reject` sigue negándose con `P0438` sobre un marcado; permisos por rol
+- [ ] 3.6 (GREEN) Migración: columna `arca_rechazos` y `rpc_fiscal_document_reject_absent`, con `SECURITY DEFINER`, `search_path`, `REVOKE`, `GRANT` y `COMMENT` en el mismo archivo. Reaplicable. Rollback en `supabase/migrations_bak/`
+- [ ] 3.7 Cablear el gate en `KPI_Validation.yml` con `run_gate_strict.py`, sumarlo a `MONEY_GATES` y a sus conteos, y la función a `test_function_acl_gate.sql`. Regenerar `database.types.ts`
+- [ ] 3.8 PR sólo de base. Después del merge: columna, permisos, una sola definición y md5 del relay sin cambios
+
+## 4. Entrega B2 — adaptador y dominio
+
+- [ ] 4.1 Red de seguridad: suite fiscal completa
+- [ ] 4.2 (RED y GREEN) `arca_rejection.py`: definitivo con 10015; no con 10016 solo, en segundo lugar o en `Errors`; no sin códigos legibles; no con `Resultado` vacío o distinto de `R`
+- [ ] 4.3 (RED y GREEN) `CAEResponse`: `rejected_by_arca`, `rejections` y `absence_check`, con valores por omisión que dejan el comportamiento actual. Si la Entrega B del otro change ya agregó el primero, reutilizarlo
+- [ ] 4.4 (REFACTOR) Extraer el núcleo de `_consultar_fecompconsultar` para recibir cliente y autenticación. Commit propio, con los tests de reconciliación en verde sin editarse
+- [ ] 4.5 (RED y GREEN) Verificación dentro del envío rechazado: un solo ingreso a WSAA; nunca levanta; no se hace con 10016 ni pasados 180 s
+- [ ] 4.6 (RED y GREEN) Presupuesto de tiempo: los tests del peor caso cuentan las dos consultas nuevas y quedan bajo el lease
+- [ ] 4.7 (RED y GREEN) Stub: puede simular un rechazo con ausencia demostrada. Sigue negándose en producción
+
+## 5. Entrega B2 — processor
+
+- [ ] 5.1 (RED) Dos comprobantes, adaptador real y SOAP simulado: 10015 termina `rejected` en el mismo tick con un solo envío, y el vecino se autoriza en ese tick
+- [ ] 5.2 (RED) Las dos paridades medidas (0 y 1 intento previo), con la verificación inmediata caída: ninguna termina pendiente con `attempts = 10`, y con ausencia demostrada ninguna se congela
+- [ ] 5.3 (RED) Cada fila de D1 y D3, por debajo del tope y en el tope. Un comprobante encontrado en la verificación no se adopta en ese tick
+- [ ] 5.4 (RED) La función de cierre falla o no existe: la marca queda y el documento sigue el reintento de hoy
+- [ ] 5.5 (GREEN) Repository y processor según D3 a D5. Motivo con número pedido y último autorizado; en los logs, sólo códigos
+- [ ] 5.6 Reglas intactas, con sus tests **sin editar**: marca previa, guard del stub en sus dos capas, envío no confirmado, 602 por debajo del tope, `test_el_error_ordinario_tras_marcar_en_este_tick_congela`. Si uno se pone rojo, parar y revisarlo
+- [ ] 5.7 Integración contra Postgres real, por el repositorio verdadero, con Factura B y Factura C
+
+## 6. Entrega B2 — cierre
+
+- [ ] 6.1 Suite completa y cobertura sobre el umbral. Revisión adversarial del diff con una pregunta: ¿hay algún camino que cierre un comprobante que ARCA pudo autorizar?
+- [ ] 6.2 PR, merge y deploy de Render verificado
+- [ ] 6.3 Producción, sólo lectura: las siguientes facturas con `attempts = 0`, ningún congelado nuevo, ningún pendiente con los intentos agotados
+
+## 7. Entrega C — lectura y textos
+
+- [ ] 7.1 Red de seguridad: suites de ventas, órdenes y componentes fiscales
+- [ ] 7.2 (RED y GREEN) `fiscal_rejections` en `/sales`, `/sales-orders` y la consulta de `/admin/pagos`, sólo con estado `rejected`. Un test impone que `last_error` no salga
+- [ ] 7.3 (RED y GREEN) `lib/types.ts` y tabla de textos en `lib/fiscal-comprobante.ts`: 10015, 10247, código desconocido y sin códigos
+
+## 8. Entrega C — pantallas
+
+- [ ] 8.1 (RED y GREEN) Motivo y acción en `FiscalInvoiceSummary`, compartiendo piezas con `ArcaObservations`. `ClientFixDialog` con la descripción de un rechazo
+- [ ] 8.2 (RED y GREEN) Realtime entrega el motivo; `EmitInvoiceButton` lo muestra y vuelve a ofrecer la emisión
+- [ ] 8.3 (RED y GREEN) «Volver a facturar» en `/ventas/ordenes` para `rejected` y `voided`, sólo para quien puede emitir
+- [ ] 8.4 (RED y GREEN) «Rechazado por ARCA» con tokens semánticos; motivo en `/admin/pagos`, sin ofrecer volver a emitir
+- [ ] 8.5 Comprobar que corregir el CUIT y volver a facturar manda el CUIT nuevo, desde `/ventas` y desde `/ventas/ordenes`
+- [ ] 8.6 Verificación visual en `/ventas`, `/ventas/ordenes`, el detalle de presupuesto y de remito, y `/admin/pagos`: escritorio y móvil, claro y oscuro, contraste y teclado
+- [ ] 8.7 Suites completas, `tsc`, PR, merge y deploy verificado
+
+## 9. Prueba y casos trabados
+
+- [ ] 9.1 [PO] Homologación: facturar una B o una C a un CUIT inexistente y, enseguida, otra a un cliente sano. La primera se rechaza con su motivo; la segunda se autoriza. Corregir el CUIT y volver a facturar
+- [ ] 9.2 Repetir los conteos de 1.1 a los 7 días
+- [ ] 9.3 [PO] Si 1.1 encontró casos trabados: consultar cada número en ARCA y cerrarlos uno por uno con su OK
+
+## 10. Cierre
+
+- [ ] 10.1 KB: `05` (un rechazo de ARCA con el número verificado como inexistente es terminal; esperar un número no gasta intentos) y `07` (flujo de facturación)
+- [ ] 10.2 `CLAUDE.md`, si el PO quiere la regla ahí, con `python scripts/ci/check_docs_sync.py --fix` en el mismo PR. `CHANGES.md`: estado y candidatos
+- [ ] 10.3 Specs: integrar la excepción de «Un rechazo definitivo de ARCA…» al requirement «Un envío a ARCA no confirmado congela el documento». Si `reconciliacion-verifica-comprobante` ya se archivó, con un `MODIFIED` sobre el texto de `main`. Si no, también en su delta, en el mismo PR, para que al archivarse no la borre
+- [ ] 10.4 `openspec validate --specs --strict` y `/opsx:archive`. Verificar en `openspec/specs/` que los requirements modificados conservan todos sus escenarios
