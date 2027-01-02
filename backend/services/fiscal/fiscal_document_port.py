@@ -24,6 +24,21 @@ from typing import TypedDict
 SubmitStartHook = Callable[[int], Awaitable[None]]
 
 
+class SubmitNumberHeldError(Exception):
+    """El número que se iba a pedir lo retiene la marca viva de otro comprobante.
+
+    rechazo-arca-libera-numero (D7): no es un fallo del comprobante ni de ARCA.
+    El envío no sale y el relay lo reprograma sin gastar un intento.
+    """
+
+    def __init__(self, arca_requested_number: int) -> None:
+        super().__init__(
+            f"El número {arca_requested_number} lo retiene otro comprobante del mismo "
+            "punto de venta y tipo."
+        )
+        self.arca_requested_number = arca_requested_number
+
+
 @dataclass(frozen=True)
 class IvaRateAmount:
     """Una alícuota del desglose congelado en el comprobante (`AlicIva`)."""

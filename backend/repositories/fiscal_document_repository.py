@@ -12,7 +12,13 @@ from __future__ import annotations
 import datetime
 import json
 
+import asyncpg
+
 from backend.repositories.base import BaseRepository
+from backend.services.fiscal.fiscal_document_port import SubmitNumberHeldError
+
+# Índice único parcial de las marcas vivas (20261059000001).
+_SUBMIT_MARK_UQ = "fiscal_documents_submit_mark_uq"
 
 
 class FiscalDocumentRepository(BaseRepository):
@@ -270,12 +276,57 @@ class FiscalDocumentRepository(BaseRepository):
         levanta (P0437 — documento inexistente, ya no pending_cae, o con una
         marca viva), el `raise` tiene que llegar hasta `_call_wsfe` para
         ABORTAR el envío. Un booleano que alguien pueda ignorar no serviría.
+
+        rechazo-arca-libera-numero (D7): la única falla que se traduce es la del
+        índice de las marcas vivas (otro comprobante retiene ese número), a
+        `SubmitNumberHeldError`. Se reconoce por nombre de constraint; cualquier
+        otro error sale como vino.
         """
-        await self.execute(
-            "SELECT public.rpc_fiscal_document_mark_submit_started($1::uuid, $2::bigint)",
-            doc_id,
+        try:
+            await self.execute(
+                "SELECT public.rpc_fiscal_document_mark_submit_started($1::uuid, $2::bigint)",
+                doc_id,
+                arca_requested_number,
+            )
+        except asyncpg.UniqueViolationError as exc:
+            if exc.constraint_name != _SUBMIT_MARK_UQ:
+                raise
+            raise SubmitNumberHeldError(arca_requested_number) from exc
+
+    async def get_submit_number_holder(
+        self,
+        *,
+        doc_id: str,
+        account_id: str,
+        point_of_sale_id: str,
+        comprobante_type: str,
+        arca_requested_number: int,
+    ) -> dict | None:
+        """El comprobante que retiene ese número, o None si ya se liberó.
+
+        Mismo predicado que el índice `fiscal_documents_submit_mark_uq`, con
+        filtro explícito por cuenta (el relay corre con BYPASSRLS). Sólo lectura.
+        """
+        row = await self.fetchrow(
+            """
+            SELECT id, next_attempt_at
+            FROM public.fiscal_documents
+            WHERE account_id = $1
+              AND point_of_sale_id = $2
+              AND comprobante_type = $3
+              AND arca_requested_number = $4
+              AND id <> $5
+              AND status = 'pending_cae'
+              AND cae_submit_started_at IS NOT NULL
+              AND cae_submit_unconfirmed_at IS NULL
+            """,
+            account_id,
+            point_of_sale_id,
+            comprobante_type,
             arca_requested_number,
+            doc_id,
         )
+        return dict(row) if row else None
 
     async def clear_submit_mark(self, doc_id: str, detail: str) -> bool:
         """Borra la marca de envío — fiscal-riesgos-residuales (R1).

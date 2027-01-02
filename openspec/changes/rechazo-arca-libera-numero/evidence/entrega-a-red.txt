@@ -1,0 +1,28 @@
+# Entrega A — salida en rojo, antes de implementar
+# Sólo existía la clase SubmitNumberHeldError, sin comportamiento.
+
+## pytest backend/tests/test_fiscal_numero_retenido.py
+FAILED backend/tests/test_fiscal_numero_retenido.py::test_twelve_collisions_keep_attempts_and_never_reject[0]
+FAILED backend/tests/test_fiscal_numero_retenido.py::test_twelve_collisions_keep_attempts_and_never_reject[9]
+FAILED backend/tests/test_fiscal_numero_retenido.py::test_the_stub_adapter_also_waits_for_the_number
+FAILED backend/tests/test_fiscal_numero_retenido.py::test_next_attempt_follows_the_holder[10-11]
+FAILED backend/tests/test_fiscal_numero_retenido.py::test_next_attempt_follows_the_holder[5-6]
+FAILED backend/tests/test_fiscal_numero_retenido.py::test_next_attempt_follows_the_holder[59-60]
+FAILED backend/tests/test_fiscal_numero_retenido.py::test_next_attempt_follows_the_holder[240-60]
+FAILED backend/tests/test_fiscal_numero_retenido.py::test_next_attempt_is_one_minute_when_nobody_holds_the_number_anymore
+FAILED backend/tests/test_fiscal_numero_retenido.py::test_waiting_logs_a_warning_with_internal_ids_and_no_client_data
+FAILED backend/tests/test_fiscal_numero_retenido.py::test_the_submit_mark_violation_becomes_a_domain_error
+FAILED backend/tests/test_fiscal_numero_retenido.py::test_the_holder_query_is_scoped_to_the_account_and_the_live_marks
+FAILED backend/tests/test_fiscal_numero_retenido.py::test_the_holder_query_returns_none_without_a_holder
+12 failed, 11 passed in 10.37s
+
+## pytest backend/tests/test_fiscal_numero_retenido_integration.py (Postgres local)
+FAILED backend/tests/test_fiscal_numero_retenido_integration.py::test_the_real_unique_violation_becomes_the_domain_error
+FAILED backend/tests/test_fiscal_numero_retenido_integration.py::test_the_neighbour_waits_and_is_authorized_when_the_number_is_free
+2 failed in 76.73s (0:01:16)
+
+## Síntomas en la base real (los del problema que se corrige)
+asyncpg.exceptions.UniqueViolationError: duplicate key value violates unique constraint "fiscal_documents_submit_mark_uq"   (sin traducir)
+CAERelayProcessor: doc <vecino> retry 1 ... retry 9
+CAERelayProcessor: doc <vecino> RECHAZADO (attempts=10): duplicate key value violates unique constraint
+E   AssertionError: assert ('rejected', 9) == ('pending_cae', 0)
