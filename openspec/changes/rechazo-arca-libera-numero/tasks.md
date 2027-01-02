@@ -7,7 +7,7 @@
 ## 0. Antes de escribir código
 
 - [x] 0.1 [PO] Aprobar el proposal y responder OQ-1 a OQ-5. Anotar respuesta y fecha en `proposal.md`; si alguna difiere, ajustar con la tabla final del design — aprobado por el PO el 2027-01-02, las cinco por la opción recomendada (a)
-- [ ] 0.2 Partir de `origin/main` actualizado. Ver si `reconciliacion-verifica-comprobante` mergeó A2 o su Entrega B, y avisar a esa sesión
+- [x] 0.2 Partir de `origin/main` actualizado. Ver si `reconciliacion-verifica-comprobante` mergeó A2 o su Entrega B, y avisar a esa sesión — `origin/main` en `bc9239fd`; del otro change sólo A1 está en `main` (ni A2 ni B). Falta avisar a esa sesión
 
 ## 1. Auditoría y manual (sólo lectura)
 
@@ -23,13 +23,13 @@
 
 ## 2. Entrega A — esperar no es fallar
 
-- [ ] 2.1 Red de seguridad: suite fiscal del backend completa. Anotar el resultado; si algo falla antes de tocar, detenerse e informarlo
-- [ ] 2.2 (RED) Processor: doce choques seguidos no cambian `attempts` ni rechazan; al liberarse el número, el comprobante se envía
-- [ ] 2.3 (RED) Repository: la violación de `fiscal_documents_submit_mark_uq` se traduce a la excepción de dominio; otra violación única, un `P0437` y una base caída salen sin traducir
-- [ ] 2.4 (GREEN) Excepción de dominio, lectura del próximo intento de quien retiene el número, anotación en `_MarcaDelTick` y rama propia antes de la de error
-- [ ] 2.5 (RED y GREEN) Próximo intento: uno después del de quien retiene, mínimo 1 y máximo 60 minutos; nadie lo retiene, 1 minuto
-- [ ] 2.6 Integración contra Postgres real (`-m "integration and not arca"`): dos comprobantes y la excepción real de asyncpg
-- [ ] 2.7 Log `WARNING` sin datos del cliente. Revisión del diff, PR, merge y deploy de Render verificado
+- [x] 2.1 Red de seguridad: suite fiscal del backend completa. Anotar el resultado; si algo falla antes de tocar, detenerse e informarlo — antes de tocar: 1228 en verde (archivos fiscales, sin integración)
+- [x] 2.2 (RED) Processor: doce choques seguidos no cambian `attempts` ni rechazan; al liberarse el número, el comprobante se envía — salida en rojo en `evidence/entrega-a-red.txt`
+- [x] 2.3 (RED) Repository: la violación de `fiscal_documents_submit_mark_uq` se traduce a la excepción de dominio; otra violación única, un `P0437` y una base caída salen sin traducir
+- [x] 2.4 (GREEN) Excepción de dominio, lectura del próximo intento de quien retiene el número, anotación en `_MarcaDelTick` y rama propia antes de la de error
+- [x] 2.5 (RED y GREEN) Próximo intento: uno después del de quien retiene, mínimo 1 y máximo 60 minutos; nadie lo retiene, 1 minuto
+- [x] 2.6 Integración contra Postgres real (`-m "integration and not arca"`): dos comprobantes y la excepción real de asyncpg — en local: 76 de integración fiscal en verde
+- [ ] 2.7 Log `WARNING` sin datos del cliente. Revisión del diff, PR, merge y deploy de Render verificado — log hecho y PR abierto; falta revisión, merge y deploy
 - [ ] 2.8 Producción, sólo lectura: las siguientes facturas se autorizan con `attempts = 0`
 
 ## 3. Entrega B1 — base
