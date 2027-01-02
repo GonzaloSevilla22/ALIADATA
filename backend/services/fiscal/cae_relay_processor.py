@@ -29,6 +29,7 @@ from backend.services.fiscal.fiscal_document_port import (
     CAEResponse,
     FiscalDocumentPort,
     IvaRateAmount,
+    SubmitNumberHeldError,
 )
 from backend.services.fiscal.wsfe_adapter import WSFEAdapter
 
@@ -37,6 +38,10 @@ logger = logging.getLogger(__name__)
 # Backoff por intento (en minutos): 1, 2, 5, 15, 60, 60, 60, ...
 _BACKOFF_MINUTES = [1, 2, 5, 15, 60]
 DEFAULT_MAX_ATTEMPTS = 10
+
+# Espera por un número retenido (rechazo-arca-libera-numero, D7).
+_ESPERA_MINIMA = datetime.timedelta(minutes=1)
+_ESPERA_MAXIMA = datetime.timedelta(minutes=60)
 
 def _importe(value: object) -> Decimal | None:
     return None if value is None else Decimal(str(value))
@@ -84,10 +89,12 @@ class _MarcaDelTick:
     ARCA en ese mismo tick (medido por el red team con el stack real).
     """
 
-    __slots__ = ("numero",)
+    __slots__ = ("numero", "retenido")
 
     def __init__(self) -> None:
         self.numero: int | None = None
+        # D7: el número que no se pudo marcar porque lo retiene otro comprobante.
+        self.retenido: int | None = None
 
     @property
     def viva(self) -> bool:
@@ -120,6 +127,8 @@ class CAERelayProcessor:
 
         - Idempotente: documentos ya authorized/rejected → no op.
         - pending_cae + adapter retorna CAE válido → authorized.
+        - pending_cae + el número a pedir lo retiene otro comprobante → espera
+          su turno: se reprograma sin gastar intentos (D7).
         - pending_cae + adapter retorna error transitorio (attempts < max) → retry con backoff.
         - pending_cae + attempts >= max_attempts → rejected.
         """
@@ -239,7 +248,18 @@ class CAERelayProcessor:
             return
         else:
             # Llamar al adapter (stub o real)
-            response = await self._adapter.request_cae(cae_request)
+            try:
+                response = await self._adapter.request_cae(cae_request)
+            except SubmitNumberHeldError as exc:
+                # El adapter real envuelve el error del hook en un WSFE_ERROR; el
+                # stub lo deja salir. Los dos terminan en la misma espera.
+                marca_del_tick.retenido = exc.arca_requested_number
+
+            # rechazo-arca-libera-numero (D7): esperar el número no es un intento.
+            # Se mira ANTES de la rama de error: el envío no salió.
+            if marca_del_tick.retenido is not None:
+                await self._wait_for_number(doc, marca_del_tick.retenido)
+                return
 
         if response.is_approved:
             # ── fiscal-emision-segura (M-1, red team 2026-09-22) ──────────────
@@ -517,6 +537,37 @@ class CAERelayProcessor:
             doc["id"], new_attempts, next_at.isoformat(),
         )
 
+    async def _wait_for_number(self, doc: dict, numero: int) -> None:
+        """Reprograma un comprobante cuyo número retiene otro — D7.
+
+        No toca `attempts` ni rechaza: el comprobante no falló. Quien retiene el
+        número termina siempre (autorizado, limpio, rechazado o congelado, y el
+        índice excluye a los congelados), así que se vuelve un minuto después de
+        su próximo intento.
+        """
+        holder = await self._repo.get_submit_number_holder(
+            doc_id=doc["id"],
+            account_id=doc["account_id"],
+            point_of_sale_id=doc["point_of_sale_id"],
+            comprobante_type=doc["comprobante_type"],
+            arca_requested_number=numero,
+        )
+        next_at = self._next_attempt_after(holder["next_attempt_at"] if holder else None)
+        await self._repo.update_retry(
+            doc_id=doc["id"],
+            attempts=doc.get("attempts", 0),
+            next_attempt_at=next_at,
+            last_error=(
+                f"[ARCA_NUMBER_HELD] Esperando el número {numero}, que retiene otro "
+                "comprobante. No se envió nada a ARCA."
+            ),
+        )
+        logger.warning(
+            "CAERelayProcessor: doc %s espera el número %s, retenido por el doc %s. "
+            "No gasta intentos; vuelve a las %s.",
+            doc["id"], numero, holder["id"] if holder else "(ya liberado)", next_at.isoformat(),
+        )
+
     def _make_submit_hook(self, doc_id: str, marca: _MarcaDelTick):
         """Hook que el adapter awaitea justo antes del FECAESolicitar (R1).
 
@@ -530,10 +581,14 @@ class CAERelayProcessor:
         hay un número pedido a ARCA — el `doc` reclamado no puede saberlo.
         """
         async def _hook(cbte_numero: int) -> None:
-            await self._repo.mark_submit_started(
-                doc_id=doc_id,
-                arca_requested_number=cbte_numero,
-            )
+            try:
+                await self._repo.mark_submit_started(
+                    doc_id=doc_id,
+                    arca_requested_number=cbte_numero,
+                )
+            except SubmitNumberHeldError:
+                marca.retenido = cbte_numero
+                raise
             marca.numero = cbte_numero
 
         return _hook
@@ -560,6 +615,19 @@ class CAERelayProcessor:
             )
             return
         await self.process_document(doc)
+
+    @staticmethod
+    def _next_attempt_after(
+        holder_next_attempt: datetime.datetime | None,
+    ) -> datetime.datetime:
+        """Un minuto después de quien retiene el número, entre 1 y 60 minutos."""
+        now = datetime.datetime.now(datetime.timezone.utc)
+        if holder_next_attempt is None:
+            return now + _ESPERA_MINIMA
+        return min(
+            max(holder_next_attempt + _ESPERA_MINIMA, now + _ESPERA_MINIMA),
+            now + _ESPERA_MAXIMA,
+        )
 
     @staticmethod
     def _next_attempt_at(attempts: int) -> datetime.datetime:
