@@ -6,7 +6,7 @@
 
 ## 0. Antes de escribir código
 
-- [ ] 0.1 [PO] Aprobar el proposal y responder OQ-1 a OQ-5. Anotar respuesta y fecha en `proposal.md`; si alguna difiere, ajustar con la tabla final del design
+- [x] 0.1 [PO] Aprobar el proposal y responder OQ-1 a OQ-5. Anotar respuesta y fecha en `proposal.md`; si alguna difiere, ajustar con la tabla final del design — aprobado por el PO el 2027-01-02, las cinco por la opción recomendada (a)
 - [ ] 0.2 Partir de `origin/main` actualizado. Ver si `reconciliacion-verifica-comprobante` mergeó A2 o su Entrega B, y avisar a esa sesión
 
 ## 1. Auditoría y manual (sólo lectura)

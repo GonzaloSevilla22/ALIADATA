@@ -94,6 +94,8 @@ _(ninguna)_
 
 ## Open Questions
 
+> **Resueltas el 2027-01-02.** El PO aprobó el proposal y respondió las cinco por la opción recomendada (a).
+
 | # | Pregunta | Opciones | Recomendación |
 |---|---|---|---|
 | OQ-1 | ¿Qué rechazos terminan la factura? | (a) Todos los que ARCA responde con un código, menos el 10016. (b) Sólo una lista de códigos conocidos | **(a).** Si un rechazo resultara pasajero, el costo es tocar «Volver a facturar». Con (b), cada código que falte en la lista vuelve a frenar el punto de venta por horas |
