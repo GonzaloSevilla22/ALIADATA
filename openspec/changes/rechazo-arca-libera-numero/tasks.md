@@ -29,8 +29,8 @@
 - [x] 2.4 (GREEN) Excepción de dominio, lectura del próximo intento de quien retiene el número, anotación en `_MarcaDelTick` y rama propia antes de la de error
 - [x] 2.5 (RED y GREEN) Próximo intento: uno después del de quien retiene, mínimo 1 y máximo 60 minutos; nadie lo retiene, 1 minuto
 - [x] 2.6 Integración contra Postgres real (`-m "integration and not arca"`): dos comprobantes y la excepción real de asyncpg — en local: 76 de integración fiscal en verde
-- [ ] 2.7 Log `WARNING` sin datos del cliente. Revisión del diff, PR, merge y deploy de Render verificado — log hecho y PR abierto; falta revisión, merge y deploy
-- [ ] 2.8 Producción, sólo lectura: las siguientes facturas se autorizan con `attempts = 0`
+- [x] 2.7 Log `WARNING` sin datos del cliente. Revisión del diff, PR, merge y deploy de Render verificado — PR #754, deploy de Render verificado 2027-01-02
+- [ ] 2.8 Producción, sólo lectura: las siguientes facturas se autorizan con `attempts = 0` — al 2027-01-02 no hubo facturas nuevas desde el deploy; repetir
 
 ## 3. Entrega B1 — base
 
@@ -41,7 +41,7 @@
 - [x] 3.5 (RED) Mismo gate, efectos: otro comprobante toma ese número con `rpc_fiscal_document_mark_submit_started`; la venta se edita; `rpc_emit_sale_invoice` crea uno nuevo; `rpc_fiscal_document_reject` sigue negándose con `P0438` sobre un marcado; permisos por rol
 - [x] 3.6 (GREEN) Migración: columna `arca_rechazos` y `rpc_fiscal_document_reject_absent`, con `SECURITY DEFINER`, `search_path`, `REVOKE`, `GRANT` y `COMMENT` en el mismo archivo. Reaplicable. Rollback en `supabase/migrations_bak/`
 - [x] 3.7 Cablear el gate en `KPI_Validation.yml` con `run_gate_strict.py`, sumarlo a `MONEY_GATES` y a sus conteos, y la función a `test_function_acl_gate.sql`. Regenerar `database.types.ts` — `database.types.ts` editado a mano (columna y función); además, los dos gates de receptor que comparan la fila entera suman `arca_rechazos`
-- [ ] 3.8 PR sólo de base. Después del merge: columna, permisos, una sola definición y md5 del relay sin cambios
+- [x] 3.8 PR sólo de base. Después del merge: columna, permisos, una sola definición y md5 del relay sin cambios — PR #756; verificado en producción 2027-01-02
 
 ## 4. Entrega B2 — adaptador y dominio
 
@@ -65,9 +65,9 @@
 
 ## 6. Entrega B2 — cierre
 
-- [ ] 6.1 Suite completa y cobertura sobre el umbral. Revisión adversarial del diff con una pregunta: ¿hay algún camino que cierre un comprobante que ARCA pudo autorizar?
-- [ ] 6.2 PR, merge y deploy de Render verificado
-- [ ] 6.3 Producción, sólo lectura: las siguientes facturas con `attempts = 0`, ningún congelado nuevo, ningún pendiente con los intentos agotados
+- [x] 6.1 Suite completa y cobertura sobre el umbral. Revisión adversarial del diff con una pregunta: ¿hay algún camino que cierre un comprobante que ARCA pudo autorizar? — revisión hecha: ningún camino nuevo cierra un comprobante que ARCA pudo autorizar
+- [x] 6.2 PR, merge y deploy de Render verificado — PR #757, deploy verificado 2027-01-02
+- [ ] 6.3 Producción, sólo lectura: las siguientes facturas con `attempts = 0`, ningún congelado nuevo, ningún pendiente con los intentos agotados — al 2027-01-02: ningún congelado; un único pendiente con intentos agotados, de prueba en homologación, anterior al deploy (ver 9.3); sin facturas nuevas, repetir
 
 ## 7. Entrega C — lectura y textos
 
@@ -83,7 +83,7 @@
 - [x] 8.4 (RED y GREEN) «Rechazado por ARCA» con tokens semánticos; motivo en `/admin/pagos`, sin ofrecer volver a emitir
 - [x] 8.5 Comprobar que corregir el CUIT y volver a facturar manda el CUIT nuevo, desde `/ventas` y desde `/ventas/ordenes` — integración contra Postgres local, por los dos caminos, con Factura C
 - [x] 8.6 Verificación visual en `/ventas`, `/ventas/ordenes`, el detalle de presupuesto y de remito, y `/admin/pagos`: escritorio y móvil, claro y oscuro, contraste y teclado — arnés `/dev-harness/rechazo-arca` y `e2e/harness/rechazo-arca-visual.spec.ts`: 20 en verde (5 superficies × 2 anchos × 2 temas), contraste ≥ 4,5 y teclado; con backend simulado
-- [ ] 8.7 Suites completas, `tsc`, PR, merge y deploy verificado — suites, `tsc` y PR hechos; faltan merge y deploy
+- [x] 8.7 Suites completas, `tsc`, PR, merge y deploy verificado — PR #758, deploy de Render y Vercel verificado 2027-01-02
 
 ## 9. Prueba y casos trabados
 
