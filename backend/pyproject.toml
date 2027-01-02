@@ -11,6 +11,8 @@ dependencies = [
     "redis>=5.0",
     "tenacity>=8.2",
     "fpdf2>=2.7",
+    # Transitiva de fpdf2; la 13.1.0 rompe el logo en WebP (ver requirements.txt).
+    "Pillow>=10,<13",
     # factura-fiscal-imprimible (D3): QR de ARCA (RG 4892). Puro Python, sin
     # dependencias transitivas; el QR se dibuja como rectángulos con fpdf2.
     "segno>=1.6",
