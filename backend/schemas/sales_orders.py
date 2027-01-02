@@ -129,6 +129,8 @@ class SalesOrderOut(BaseModel):
     fiscal_comprobante_type: Optional[str] = None
     # factura-a-b-responsable-inscripto (D16): sólo la lista las trae.
     fiscal_observaciones:    ArcaObservaciones = None
+    # rechazo-arca-libera-numero (D8): sólo con el comprobante `rejected`.
+    fiscal_rejections:       ArcaObservaciones = None
     fiscal_frozen:           bool = False
     created_by:         uuid.UUID
     created_at:         datetime.datetime

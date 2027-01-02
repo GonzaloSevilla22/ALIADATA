@@ -13,6 +13,7 @@ import pytest
 
 from backend.repositories.fiscal_document_repository import FiscalDocumentRepository
 from backend.tests.test_factura_ab_integration import (
+    CLIENT_CUIT,
     _app,
     _document,
     _emit_path,
@@ -109,3 +110,50 @@ async def test_when_the_base_refuses_to_close_the_mark_stays():
         assert refused.value.sqlstate == "P0438"
         document = await _document(issuer.conn, document_id)
         assert (document["status"], document["arca_requested_number"]) == ("pending_cae", 1)
+
+
+# ── Entrega C — la lectura dice por qué, y corregir el CUIT alcanza (7.2, 8.5) ─
+
+CORRECTED_CUIT = "20422662457"
+
+
+@pytest.mark.parametrize("surface", ["ventas", "ordenes"])
+async def test_the_reason_is_read_and_the_corrected_cuit_travels_on_the_new_invoice(surface):
+    """El receptor se resuelve al emitir: corregir el cliente y volver a facturar
+    manda el CUIT nuevo, desde `/ventas` (prepara la venta y emite) y desde
+    `/ventas/ordenes` (emite la orden)."""
+    async with _issuers("monotributista") as (issuer,):
+        client_id = await issuer.client("responsable_inscripto", CLIENT_CUIT)
+        order = await issuer.sale(client_id, (await issuer.product(None), "1500"))
+        rejected_id = await _emit(issuer, order)
+        headers = _headers(issuer.user_id, issuer.account_id)
+
+        with _arca(Arca().client) as (adapter, _urls, _token):
+            await _relay(issuer, adapter, rejected_id)
+
+        async with _app() as http:
+            orders = (await http.get("/sales-orders", headers=headers)).json()
+            sales = (await http.get("/sales", headers=headers)).json()
+        expected = [{"code": 10015, "message": ARCA_TEXT}]
+        assert orders[0]["fiscal_document_status"] == "rejected"
+        assert orders[0]["fiscal_rejections"] == expected
+        assert sales["items"][0]["fiscal_rejections"] == expected
+        assert "last_error" not in orders[0] and "last_error" not in sales["items"][0]
+
+        await issuer.conn.execute(
+            "UPDATE public.clients SET tax_id = $2 WHERE id = $1", client_id, CORRECTED_CUIT)
+        if surface == "ventas":
+            operation_id = sales["items"][0]["operation_id"]
+            async with _app() as http:
+                promoted = await http.post(
+                    f"/sales/{operation_id}/promote-to-order", headers=headers)
+            assert promoted.status_code == 200, promoted.text
+            assert promoted.json()["sales_order_id"] == str(order)
+        again = await _emit(issuer, order)
+
+        assert (await _document(issuer.conn, rejected_id))["receptor_doc_nro"] == CLIENT_CUIT
+        assert (await _document(issuer.conn, again))["receptor_doc_nro"] == CORRECTED_CUIT
+        async with _app() as http:
+            orders = (await http.get("/sales-orders", headers=headers)).json()
+        assert orders[0]["fiscal_document_status"] == "pending_cae"
+        assert orders[0]["fiscal_rejections"] is None

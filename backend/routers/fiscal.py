@@ -57,6 +57,7 @@ from backend.repositories.fiscal_document_repository import FiscalDocumentReposi
 from backend.repositories.fiscal_profile_repository import FiscalProfileRepository
 from backend.repositories.fiscal_receptor_repository import FiscalReceptorRepository
 from backend.repositories.point_of_sale_repository import PointOfSaleRepository
+from backend.schemas.common import arca_messages
 from backend.schemas.fiscal import (
     EmitPendingCAERequest,
     EmitSubscriptionPaymentRequest,
@@ -236,7 +237,7 @@ async def get_fiscal_doc_by_receipt(
         """
         SELECT id, status, cae, cae_due_date, comprobante_type, total,
                subscription_payment_id, punto_de_venta, number,
-               cae_submit_unconfirmed_at
+               cae_submit_unconfirmed_at, arca_rechazos
         FROM   public.fiscal_documents
         WHERE  subscription_payment_id = $1
         LIMIT  1
@@ -256,6 +257,11 @@ async def get_fiscal_doc_by_receipt(
         "subscription_payment_id": doc["subscription_payment_id"],
         "punto_de_venta":         doc["punto_de_venta"],
         "number":                 doc["number"],
+        # rechazo-arca-libera-numero (D8): por qué ARCA la rechazó; `last_error`
+        # es texto interno y no sale.
+        "fiscal_rejections": (
+            arca_messages(doc.get("arca_rechazos")) if doc["status"] == "rejected" else None
+        ),
         # B2-3 (segundo red team, 2026-09-22): la bandera vale MIENTRAS el
         # documento siga esperando CAE. `cae_submit_unconfirmed_at` no la limpia
         # ningún camino (todas las escrituras son `COALESCE(..., now())`), así

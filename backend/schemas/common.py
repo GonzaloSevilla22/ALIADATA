@@ -13,7 +13,7 @@ import json
 from decimal import Decimal
 from typing import Annotated, Generic, TypeVar
 
-from pydantic import AfterValidator, BaseModel, BeforeValidator
+from pydantic import AfterValidator, BaseModel, BeforeValidator, TypeAdapter
 
 T = TypeVar("T")
 
@@ -46,7 +46,7 @@ IvaRate = Annotated[Decimal, AfterValidator(_iva_rate_in_catalog)]
 
 
 class ArcaObservacionOut(BaseModel):
-    """Observación de ARCA sobre un comprobante autorizado (D16)."""
+    """Mensaje de ARCA sobre un comprobante: observación (D16) o rechazo."""
 
     code: int
     message: str
@@ -58,3 +58,10 @@ def _jsonb_text(value: object) -> object:
 
 
 ArcaObservaciones = Annotated[list[ArcaObservacionOut] | None, BeforeValidator(_jsonb_text)]
+
+_ARCA_MESSAGES = TypeAdapter(ArcaObservaciones)
+
+
+def arca_messages(value: object) -> list[ArcaObservacionOut] | None:
+    """Los mensajes de ARCA de una fila suelta (sin `response_model`)."""
+    return _ARCA_MESSAGES.validate_python(value)

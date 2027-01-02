@@ -163,6 +163,7 @@ class SalesOrderRepository(BaseRepository):
                    fd.cae_due_date     AS fiscal_cae_due_date,
                    fd.comprobante_type AS fiscal_comprobante_type,
                    fd.arca_observaciones AS fiscal_observaciones,
+                   CASE WHEN fd.status = 'rejected' THEN fd.arca_rechazos END AS fiscal_rejections,
                    (fd.cae_submit_unconfirmed_at IS NOT NULL AND fd.status = 'pending_cae') AS fiscal_frozen,
                    sq.number           AS source_quote_number,
                    sdn.number          AS source_delivery_note_number
